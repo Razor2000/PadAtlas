@@ -241,7 +241,8 @@ An emulator that stores its controls some other way needs a new adapter in
 Changes are welcome: a config file for a controller or an emulator is the easiest place to start.
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to build, test and send a change,
 [docs/architecture.md](docs/architecture.md) how the code is put together, and
-[docs/coding-standards.md](docs/coding-standards.md) the rules it follows. Security problems go
+[docs/coding-standards.md](docs/coding-standards.md) the rules it follows and
+[docs/releasing.md](docs/releasing.md) how a version is published. Security problems go
 through [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Trademarks

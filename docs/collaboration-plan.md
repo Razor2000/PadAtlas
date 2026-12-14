@@ -11,7 +11,7 @@ are cleared, so CI treats every warning as an error.
 From section 4, done: the tests moved to TUnit with coverage, a Linux job, the format check,
 Dependabot, CodeQL, actions pinned to commits, and cancelling of superseded runs. Not done: ESLint is
 in CI but not yet required and Prettier has not been run (no Node.js on the machine this was
-written on); luacheck; the config schema check; release checksums and signing. Branch protection is
+written on); luacheck; the config schema check; code signing. Branch protection is
 on for `main` (a pull request and the Windows and Linux jobs, no approval), labels are created, and
 private vulnerability reporting is on. The Linux job passes; its first runs found three tests that
 assumed Windows, now fixed. ESLint has had its first run in CI, with no errors.
@@ -34,6 +34,14 @@ replaced, and restore from backup with a limit of 50 copies a file. The log is a
 Core, not `Microsoft.Extensions.Logging`, so Core still has no dependencies. Not done: a link to the
 repository on the About card (there is no repository yet), and a way to change `BackupsKept` or the
 log level from the page, which waits for the settings page.
+
+From step 7, done: a release takes its version from the tag, has SHA-256 checksums and a build
+provenance attestation, and uses the changelog section as its notes; `docs/releasing.md` says how
+to publish one. ESLint now fails its job on an error. Translation groundwork: `lang/en.js` and
+`t()`, with one module moved and a test that keeps the two in step. Not done: code signing (needs
+a certificate or a SignPath application), the winget manifest (needs a first release), moving the
+rest of the page's wording and the core's messages, and Prettier's first run. The release job has
+not run yet: its first run is the first version tag.
 
 Where things stand (December 2026): about 3,600 lines; no commits yet and no remote; one CI
 workflow that checks config, runs the tests, builds on Windows and publishes a release on a tag;

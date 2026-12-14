@@ -8,6 +8,8 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- Releases come with `SHA256SUMS.txt` and a build provenance attestation, so a download can be
+  checked. [docs/releasing.md](docs/releasing.md) says how.
 - A light theme. The page follows the system's light or dark setting, and a Theme list in the header
   chooses one or the other; in the Windows app the title bar matches.
 - Every control has a name for screen readers, what is being asked for and saved is announced,

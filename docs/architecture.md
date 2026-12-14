@@ -35,7 +35,7 @@ things live and which rules hold it together.
   in `js/`, which the browser loads as they are. It has no framework and no build step. `main.js`
   is where it starts; `render.js` draws everything from `state` (what the user chose) and `data`
   (what the app answered); `capture.js` changes a mapping; `mame.js` and `ini.js` know the two kinds
-  of emulator.
+  of emulator; `text.js` looks up wording in `lang/en.js`.
 - **`plugins/mame/padatlas`** is a Lua plugin that runs inside MAME and draws the controls overlay.
 - **`config/`** is data: one JSON file per controller and per emulator, the drawings, the key
   names. It is copied beside whatever is built.
