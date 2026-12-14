@@ -208,7 +208,8 @@ public static class Finder
             if (clock.Elapsed > MaxTime) return true;
             look(at.Dir);
             if (at.Depth >= depth) continue;
-            try { foreach (var sub in Directory.EnumerateDirectories(at.Dir, "*", inside)) queue.Enqueue((sub, at.Depth + 1)); }
+            // In name order: Linux hands folders back in no order, and what is found should list the same way everywhere
+            try { foreach (var sub in Directory.EnumerateDirectories(at.Dir, "*", inside).Order(StringComparer.OrdinalIgnoreCase)) queue.Enqueue((sub, at.Depth + 1)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return false;

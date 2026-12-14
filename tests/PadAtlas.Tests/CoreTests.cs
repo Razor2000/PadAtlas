@@ -311,6 +311,7 @@ public class CoreTests
     {
         using var tmp = new Temp();
         var def = Config.Load(Shipped).Emulator("retroarch");
+        def.ConfigFolders = ["{dir}"];      // the test's own folder, whichever system's folders the config gives
         File.WriteAllText(Path.Combine(tmp.Path, "retroarch.cfg"), Lines(RetroArchCfg));
         var p1 = IniEmulator.Read(def, "retropad", tmp.Path, 1);
         Check.True(p1.File.StartsWith(tmp.Path, StringComparison.Ordinal), "the file is the one in the folder given: " + p1.File);
@@ -328,6 +329,7 @@ public class CoreTests
     {
         using var tmp = new Temp();
         var def = Config.Load(Shipped).Emulator("retroarch");
+        def.ConfigFolders = ["{dir}"];      // the test's own folder, whichever system's folders the config gives
         var file = Path.Combine(tmp.Path, "retroarch.cfg");
         File.WriteAllText(file, Lines(RetroArchCfg));
         var original = File.ReadAllLines(file);
