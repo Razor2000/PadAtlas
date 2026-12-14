@@ -6,6 +6,16 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-14
+
+First version.
+
+- Shows how your controllers, keyboard and mouse are mapped in MAME, Dolphin and RetroArch, and
+  changes one mapping or a whole player's.
+- Windows app, and a web host for systems without it.
+- An in-game controls overlay for MAME.
+- Controllers, emulators and drawings are files in the `config` folder.
+
 ### Added
 
 - Releases come with `SHA256SUMS.txt` and a build provenance attestation, so a download can be
@@ -33,14 +43,3 @@ What changed in each version, for people who use PadAtlas. The format follows
   says so, where before it was silently replaced.
 - An unexpected error now closes the Windows app with a message saying where the log is.
 - Numbers and dates written to emulator settings and backup names no longer depend on the
-  language Windows is set to.
-
-## 0.1.0
-
-First version.
-
-- Shows how your controllers, keyboard and mouse are mapped in MAME, Dolphin and RetroArch, and
-  changes one mapping or a whole player's.
-- Windows app, and a web host for systems without it.
-- An in-game controls overlay for MAME.
-- Controllers, emulators and drawings are files in the `config` folder.
