@@ -1,5 +1,9 @@
 # PadAtlas
 
+[![Build](https://github.com/Razor2000/PadAtlas/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Razor2000/PadAtlas/actions/workflows/build.yml)
+[![CodeQL](https://github.com/Razor2000/PadAtlas/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Razor2000/PadAtlas/actions/workflows/codeql.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 **Controller mapping for emulators.** See, and change, how your controller is mapped in your
 emulators.
 
