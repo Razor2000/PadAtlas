@@ -47,7 +47,7 @@ for the first time for 0.1.0 and passed; the checksums and attestation were chec
 After 0.1.0: an Inno Setup installer (`packaging/installer`), built on every push and tried by CI
 (installed, checked, removed). Code signing is to go through SignPath Foundation; the application
 is the maintainer's to make. The winget manifest moves to the installer from the next version and
-is submitted after signing.
+is submitted after signing. 0.2.0 is released with the installer, and its manifest is written.
 
 Where things stand (December 2026): about 3,600 lines; no commits yet and no remote; one CI
 workflow that checks config, runs the tests, builds on Windows and publishes a release on a tag;

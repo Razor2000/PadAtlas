@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: Razor2000.PadAtlas
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: Razor2000
+PublisherUrl: https://github.com/Razor2000
+PublisherSupportUrl: https://github.com/Razor2000/PadAtlas/issues
+PackageName: PadAtlas
+PackageUrl: https://github.com/Razor2000/PadAtlas
+License: MIT
+LicenseUrl: https://github.com/Razor2000/PadAtlas/blob/main/LICENSE
+Copyright: Copyright (c) 2026 PadAtlas contributors
+ShortDescription: Controller mapping for emulators. See, and change, how your controller is mapped in MAME, Dolphin and RetroArch.
+Description: |-
+  PadAtlas shows and edits the button mapping between a gamepad, arcade stick, keyboard or mouse
+  and the controls of MAME, Dolphin and RetroArch. It reads and writes the emulators' own settings
+  files, keeps a backup before each change, and sends nothing anywhere.
+Moniker: padatlas
+Tags:
+- arcade
+- controller
+- dolphin
+- emulator
+- gamepad
+- input-mapping
+- mame
+- retroarch
+ReleaseNotesUrl: https://github.com/Razor2000/PadAtlas/releases/tag/v0.2.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

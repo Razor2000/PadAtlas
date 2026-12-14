@@ -69,19 +69,17 @@ has not been submitted there yet, so `winget install` does not find PadAtlas.
 
 What the manifest says:
 
-- For 0.1.0, which has no installer, the download is `PadAtlas.zip` holding a portable program
-  (`InstallerType: zip`, `NestedInstallerType: portable`). winget unpacks it and adds a `padatlas`
-  command, with no Start menu entry.
-- From the next version the download should be `PadAtlas-setup.exe`: `InstallerType: inno` and
-  `Scope: user`, without the two `NestedInstaller` entries. winget knows Inno Setup's switches for
-  a silent install. That is the one to submit.
+- From 0.2.0 the download is `PadAtlas-setup.exe` (`InstallerType: inno`), once for the current
+  user and once for all users. winget knows Inno Setup's switches for a silent install. This is
+  the one to submit.
+- 0.1.0 had no installer, so its manifest is `PadAtlas.zip` as a portable program. It is kept for
+  the record and is not meant to be submitted.
 - The .NET 10 Desktop Runtime and the WebView2 Runtime are dependencies, so winget installs them
   if they are missing.
 
 For a new version, after the release is published:
 
-1. Copy the last version's folder to one named for the new version (and make the change above
-   the first time).
+1. Copy the last version's folder to one named for the new version.
 2. Change `PackageVersion` in all three files, and `InstallerUrl`, `InstallerSha256` (from the
    release's `SHA256SUMS.txt`, in capitals), `ReleaseDate` and `ReleaseNotesUrl`.
 3. Check it: `winget validate --manifest packaging\winget\0.2.0`
