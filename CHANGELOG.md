@@ -6,6 +6,14 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+### Added
+
+- The MAME overlay lights up each button while it is held and shows which way the stick is pushed.
+  A button also lights up when the mouse or a key mapped to the same game input is pressed, and the
+  top line names that input and everything mapped to it.
+- The MAME overlay lists, under each button's name, what each player presses for it, and lights a
+  player's line in their own colour while they press.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
