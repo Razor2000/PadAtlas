@@ -5,7 +5,7 @@ Each item says what is there now and what is missing.
 
 **Progress (14 December 2026):** the repository is on GitHub (public), with the first commits
 pushed. Section 1 is done. Section 2 is done apart from `CODEOWNERS` (waiting for a second
-maintainer) and a screenshot in the README. The analyzer and formatting warnings found on the way
+maintainer). The analyzer and formatting warnings found on the way
 are cleared, so CI treats every warning as an error.
 
 From section 4, done: the tests moved to TUnit with coverage, a Linux job, the format check,
