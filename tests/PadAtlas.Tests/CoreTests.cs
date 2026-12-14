@@ -683,6 +683,26 @@ public class CoreTests
         Check.True(!Config.Load(Shipped).Keys.ContainsKey("$schema"), "\"$schema\" in keys.json is not a key");
     }
 
+    // ---- The page's wording: a line asked for must be in the language file, and none is left unused ----
+    [Test, DisplayName("every line of wording the page asks for is in lang/en.js, and every line there is used")]
+    public void WordingLinesMatchTheirUses()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "PadAtlas.slnx"))) root = root.Parent;
+        Check.True(root is not null, "the repository's folder was not found above " + AppContext.BaseDirectory);
+        var page = Path.Combine(root!.FullName, "src", "PadAtlas.App", "wwwroot");
+
+        var lines = Regex.Matches(File.ReadAllText(Path.Combine(page, "lang", "en.js")), @"^\s*'([\w.]+)':", RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToList();
+        Check.True(lines.Count > 0, "lang/en.js has no lines");
+        Check.Equal(lines.Count, lines.Distinct().Count(), "a name is in lang/en.js twice");
+
+        var asked = Directory.GetFiles(Path.Combine(page, "js"), "*.js")
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\bt\('([\w.]+)'").Select(m => m.Groups[1].Value)).Distinct().ToList();
+        Check.Equal("", string.Join(", ", asked.Except(lines).Order(StringComparer.Ordinal)), "asked for but not in lang/en.js");
+        Check.Equal("", string.Join(", ", lines.Except(asked).Order(StringComparer.Ordinal)), "in lang/en.js but never asked for");
+    }
+
     [Test, DisplayName("a file written for a later format is left out and says why")]
     public void LaterFormatVersionIsRefused()
     {

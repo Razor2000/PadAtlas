@@ -50,12 +50,17 @@ Checked by the build (`EnforceCodeStyleInBuild`, analyzers at `latest-recommende
   light theme depends on this.
 - Every button, list and box has an accessible name (the page test fails otherwise), state is never
   shown by colour alone, and anything that moves stops under `prefers-reduced-motion`.
+- New wording goes in `wwwroot/lang/en.js` and is shown with `t('name', { values })` from `js/text.js`,
+  so the page can be translated later. The lines are plain text; HTML stays in the code. Only
+  `support.js` has been moved so far: move a module's wording when you are changing it anyway. A
+  test checks that every line asked for exists and every line is used. Messages written by the
+  core (`Api.cs` and the emulator classes) are not in a table yet.
 - Two spaces of indentation, single quotes, semicolons.
 
 The page is ES modules in `wwwroot/js`, loaded by the browser as they are. A value another module
 needs is exported; one that changes is only assigned in the module that declares it.
 
-ESLint (`npm run lint`, rules in `eslint.config.js`) runs in CI but does not yet fail the build.
+ESLint (`npm run lint`, rules in `eslint.config.js`) runs in CI and an error fails its job.
 Prettier is set up (`npm run format`) but has not been run over the page: its first run rewrites
 most of the page's code, so it wants a commit of its own.
 

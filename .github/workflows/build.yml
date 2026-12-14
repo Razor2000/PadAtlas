@@ -55,12 +55,20 @@ jobs:
           name: test-results-windows
           path: TestResults
 
+      # A release takes its version from the tag (v0.2.0 gives 0.2.0); any other build keeps the one in Directory.Build.props
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          $arg = if ($env:GITHUB_REF -like "refs/tags/v*") { "-p:Version=" + $env:GITHUB_REF_NAME.Substring(1) } else { "" }
+          "arg=$arg" >> $env:GITHUB_OUTPUT
+
       - name: Build the app
-        run: dotnet publish src/PadAtlas.App -c Release -o publish
+        run: dotnet publish src/PadAtlas.App -c Release -o publish ${{ steps.version.outputs.arg }}
 
       # The web host is not tied to Windows: this build runs anywhere the .NET runtime does
       - name: Build the web host
-        run: dotnet publish src/PadAtlas.Web -c Release -o publish-web
+        run: dotnet publish src/PadAtlas.Web -c Release -o publish-web ${{ steps.version.outputs.arg }}
 
       - name: Zip them
         run: |
@@ -108,9 +116,6 @@ jobs:
   page:
     name: Page lint
     runs-on: ubuntu-latest
-    # Not yet a required check: the rules have still to be run over the page for the first time.
-    # Remove this line once "npm run lint" passes.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -128,12 +133,42 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write        # for the signed statement of where the zips were built
+      attestations: write
     steps:
+      # For the changelog only
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: PadAtlas
 
+      # So a download can be checked: sha256sum -c SHA256SUMS.txt
+      - name: Write the checksums
+        run: sha256sum PadAtlas.zip PadAtlas-web.zip > SHA256SUMS.txt
+
+      # A statement, signed by GitHub, that these zips were built by this workflow from this commit.
+      # Checked with: gh attestation verify PadAtlas.zip --repo Razor2000/PadAtlas
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            PadAtlas.zip
+            PadAtlas-web.zip
+
+      # The notes are the changelog section for this version ("## 0.2.0" or "## [0.2.0]"); without one, GitHub writes them
+      - name: Take the notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { on = ($2 == v || $2 == "[" v "]"); next }
+            on { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > notes.md
+          if [ -s notes.md ]; then echo "NOTES=--notes-file notes.md" >> "$GITHUB_ENV"; else echo "NOTES=--generate-notes" >> "$GITHUB_ENV"; fi
+
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" PadAtlas.zip PadAtlas-web.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" PadAtlas.zip PadAtlas-web.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" $NOTES
         env:
           GH_TOKEN: ${{ github.token }}
