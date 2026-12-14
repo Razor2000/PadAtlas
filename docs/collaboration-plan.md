@@ -3,17 +3,18 @@
 What to add before and after other people start working on this, in the order it should be done.
 Each item says what is there now and what is missing.
 
-**Progress (14 December 2026):** section 1 is done apart from the first commit and creating the
-GitHub repository. Section 2 is done apart from `CODEOWNERS` (waiting for a second maintainer) and
-the README badges and screenshot (waiting for the repository). The analyzer and formatting warnings
-found on the way are cleared, so CI treats every warning as an error.
+**Progress (14 December 2026):** the repository is on GitHub (public), with the first commits
+pushed. Section 1 is done. Section 2 is done apart from `CODEOWNERS` (waiting for a second
+maintainer) and a screenshot in the README. The analyzer and formatting warnings found on the way
+are cleared, so CI treats every warning as an error.
 
 From section 4, done: the tests moved to TUnit with coverage, a Linux job, the format check,
 Dependabot, CodeQL, actions pinned to commits, and cancelling of superseded runs. Not done: ESLint is
 in CI but not yet required and Prettier has not been run (no Node.js on the machine this was
-written on); luacheck; the config schema check; release checksums and signing; branch protection
-and labels (these need the GitHub repository). The Linux job has not run yet, so its first run may
-find tests that assume Windows.
+written on); luacheck; the config schema check; release checksums and signing. Branch protection is
+on for `main` (a pull request and the Windows and Linux jobs, no approval), labels are created, and
+private vulnerability reporting is on. The Linux job passes; its first runs found three tests that
+assumed Windows, now fixed. ESLint has had its first run in CI, with no errors.
 
 From step 4, done: `app.js` is split into ES modules in `wwwroot/js` with no change to what the
 code does, and each kind of config file has a JSON Schema in `config/schema`, kept in step with the
