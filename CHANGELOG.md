@@ -6,6 +6,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+### Added
+
+- An installer, `PadAtlas-setup.exe`, beside the zip in each release. It installs for the current
+  user without asking for administrator rights, adds PadAtlas to the Start menu and can be removed
+  from Windows' list of installed apps. Settings and logs are kept when it is removed.
+
 ## [0.1.0] - 2026-12-14
 
 First version.

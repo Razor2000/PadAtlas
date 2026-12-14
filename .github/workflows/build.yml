@@ -60,11 +60,43 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $arg = if ($env:GITHUB_REF -like "refs/tags/v*") { "-p:Version=" + $env:GITHUB_REF_NAME.Substring(1) } else { "" }
+          $tagged = $env:GITHUB_REF -like "refs/tags/v*"
+          $number = if ($tagged) { $env:GITHUB_REF_NAME.Substring(1) } else { (Select-Xml -Path Directory.Build.props -XPath "//Version").Node.InnerText }
+          $arg = if ($tagged) { "-p:Version=$number" } else { "" }
+          "number=$number" >> $env:GITHUB_OUTPUT
           "arg=$arg" >> $env:GITHUB_OUTPUT
 
       - name: Build the app
         run: dotnet publish src/PadAtlas.App -c Release -o publish ${{ steps.version.outputs.arg }}
+
+      # The runner has Inno Setup; if an image ever drops it, it is fetched
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.number }}" packaging\installer\PadAtlas.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Installs it for this user without a window, looks for what it should have put there, and removes it again
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "PadAtlas-installed"
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\PadAtlas.lnk"
+          $p = Start-Process .\PadAtlas-setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$env:RUNNER_TEMP\install.log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 40; throw "The installer ended with $($p.ExitCode)" }
+          foreach ($f in "PadAtlas.exe", "PadAtlas.dll", "PadAtlas.Core.dll", "wwwroot\index.html", "config\keys.json", "plugins\mame\padatlas\init.lua", "unins000.exe") {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "Not installed: $f" }
+          }
+          if (-not (Test-Path $shortcut)) { throw "No Start menu entry at $shortcut" }
+          if ((Get-Item (Join-Path $dir "PadAtlas.exe")).VersionInfo.ProductVersion -notlike "${{ steps.version.outputs.number }}*") { throw "The installed app is not version ${{ steps.version.outputs.number }}" }
+          $p = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller ended with $($p.ExitCode)" }
+          Start-Sleep -Seconds 3      # the uninstaller finishes from a copy of itself
+          if (Test-Path (Join-Path $dir "PadAtlas.exe")) { throw "The uninstaller left PadAtlas.exe behind" }
+          if (Test-Path $shortcut) { throw "The uninstaller left the Start menu entry behind" }
+          "Installed, checked and removed PadAtlas ${{ steps.version.outputs.number }}"
 
       # The web host is not tied to Windows: this build runs anywhere the .NET runtime does
       - name: Build the web host
@@ -81,6 +113,7 @@ jobs:
           path: |
             PadAtlas.zip
             PadAtlas-web.zip
+            PadAtlas-setup.exe
 
   linux:
     name: Linux
@@ -148,7 +181,7 @@ jobs:
 
       # So a download can be checked: sha256sum -c SHA256SUMS.txt
       - name: Write the checksums
-        run: sha256sum PadAtlas.zip PadAtlas-web.zip > SHA256SUMS.txt
+        run: sha256sum PadAtlas.zip PadAtlas-web.zip PadAtlas-setup.exe > SHA256SUMS.txt
 
       # A statement, signed by GitHub, that these zips were built by this workflow from this commit.
       # Checked with: gh attestation verify PadAtlas.zip --repo Razor2000/PadAtlas
@@ -157,6 +190,7 @@ jobs:
           subject-path: |
             PadAtlas.zip
             PadAtlas-web.zip
+            PadAtlas-setup.exe
 
       # The notes are the changelog section for this version ("## 0.2.0" or "## [0.2.0]"); without one, GitHub writes them
       - name: Take the notes from the changelog
@@ -169,6 +203,6 @@ jobs:
           if [ -s notes.md ]; then echo "NOTES=--notes-file notes.md" >> "$GITHUB_ENV"; else echo "NOTES=--generate-notes" >> "$GITHUB_ENV"; fi
 
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" PadAtlas.zip PadAtlas-web.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" $NOTES
+        run: gh release create "$GITHUB_REF_NAME" PadAtlas-setup.exe PadAtlas.zip PadAtlas-web.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" $NOTES
         env:
           GH_TOKEN: ${{ github.token }}

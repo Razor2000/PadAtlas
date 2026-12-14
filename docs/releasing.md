@@ -20,16 +20,19 @@ The Build workflow does the rest. On a tag it:
 
 - builds and tests on Windows and Linux, as for any push;
 - builds the app and the web host with the tag's version (`v0.2.0` gives `0.2.0`);
-- writes `SHA256SUMS.txt` for the two zips;
-- records a build provenance attestation for each zip;
-- creates the GitHub release with the zips and the checksums, using the changelog section for
+- builds the installer from [`packaging/installer/PadAtlas.iss`](../packaging/installer/PadAtlas.iss)
+  with Inno Setup, then installs it, checks what it put there and removes it again (it does this on
+  every push, not only for a release);
+- writes `SHA256SUMS.txt` for the installer and the two zips;
+- records a build provenance attestation for each of them;
+- creates the GitHub release with those files and the checksums, using the changelog section for
   that version as the notes (GitHub's generated notes if there is no such section).
 
 A release can't be published from a commit whose checks fail: the release job needs both build jobs.
 
 ## Checking a download
 
-Either of these, in the folder the zips were downloaded to:
+Either of these, in the folder the files were downloaded to:
 
 ```
 sha256sum -c SHA256SUMS.txt
@@ -53,8 +56,10 @@ that needs a decision and an account that only a maintainer can make:
 | Azure Trusted Signing | A monthly fee | Needs an Azure account and identity checks. Check its current name, price and whether it is offered to individuals where you are. |
 | A certificate from a certificate authority | Yearly fee | The key has to live on a hardware token or a cloud HSM. |
 
-Whichever is chosen, the signing step goes in the Windows job after "Build the app" and before
-"Zip them", so the checksums and the attestation cover the signed files.
+Whichever is chosen, there are two things to sign in the Windows job: `PadAtlas.exe` after "Build
+the app" (so the installer and the zip both hold the signed one), and `PadAtlas-setup.exe` after
+"Build the installer". Both come before
+"Zip them" and the upload, so the checksums and the attestation cover the signed files.
 
 ### winget
 
@@ -64,15 +69,19 @@ has not been submitted there yet, so `winget install` does not find PadAtlas.
 
 What the manifest says:
 
-- The download is the release's `PadAtlas.zip`, holding a portable program (`InstallerType: zip`,
-  `NestedInstallerType: portable`). winget unpacks it and adds a `padatlas` command. A portable
-  package gets no Start menu entry; that needs an installer (see below).
+- For 0.1.0, which has no installer, the download is `PadAtlas.zip` holding a portable program
+  (`InstallerType: zip`, `NestedInstallerType: portable`). winget unpacks it and adds a `padatlas`
+  command, with no Start menu entry.
+- From the next version the download should be `PadAtlas-setup.exe`: `InstallerType: inno` and
+  `Scope: user`, without the two `NestedInstaller` entries. winget knows Inno Setup's switches for
+  a silent install. That is the one to submit.
 - The .NET 10 Desktop Runtime and the WebView2 Runtime are dependencies, so winget installs them
   if they are missing.
 
 For a new version, after the release is published:
 
-1. Copy the last version's folder to one named for the new version.
+1. Copy the last version's folder to one named for the new version (and make the change above
+   the first time).
 2. Change `PackageVersion` in all three files, and `InstallerUrl`, `InstallerSha256` (from the
    release's `SHA256SUMS.txt`, in capitals), `ReleaseDate` and `ReleaseNotesUrl`.
 3. Check it: `winget validate --manifest packaging\winget\0.2.0`

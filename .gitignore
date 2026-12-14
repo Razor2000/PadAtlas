@@ -2,6 +2,7 @@
 publish/
 publish-web/
 /*.zip
+/PadAtlas-setup.exe
 
 # Editors: personal settings stay out, shared ones may be added by name
 .idea/

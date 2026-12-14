@@ -44,6 +44,11 @@ a certificate or a SignPath application), submitting the winget manifest (it is 
 rest of the page's wording and the core's messages, and Prettier's first run. The release job ran
 for the first time for 0.1.0 and passed; the checksums and attestation were checked on the download.
 
+After 0.1.0: an Inno Setup installer (`packaging/installer`), built on every push and tried by CI
+(installed, checked, removed). Code signing is to go through SignPath Foundation; the application
+is the maintainer's to make. The winget manifest moves to the installer from the next version and
+is submitted after signing.
+
 Where things stand (December 2026): about 3,600 lines; no commits yet and no remote; one CI
 workflow that checks config, runs the tests, builds on Windows and publishes a release on a tag;
 a README, a config guide and two roadmap docs; MIT licence. Dark theme only.
