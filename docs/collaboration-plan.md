@@ -39,9 +39,10 @@ From step 7, done: a release takes its version from the tag, has SHA-256 checksu
 provenance attestation, and uses the changelog section as its notes; `docs/releasing.md` says how
 to publish one. ESLint now fails its job on an error. Translation groundwork: `lang/en.js` and
 `t()`, with one module moved and a test that keeps the two in step. Not done: code signing (needs
-a certificate or a SignPath application), the winget manifest (needs a first release), moving the
-rest of the page's wording and the core's messages, and Prettier's first run. The release job has
-not run yet: its first run is the first version tag.
+a certificate or a SignPath application), submitting the winget manifest (it is written, in
+`packaging/winget`, and validated, but not sent to winget-pkgs or tried with a real install), moving the
+rest of the page's wording and the core's messages, and Prettier's first run. The release job ran
+for the first time for 0.1.0 and passed; the checksums and attestation were checked on the download.
 
 Where things stand (December 2026): about 3,600 lines; no commits yet and no remote; one CI
 workflow that checks config, runs the tests, builds on Windows and publishes a release on a tag;

@@ -218,6 +218,7 @@ window, and real controllers.
 | `src/PadAtlas.Cli` | Calls the same API from the command line, and checks config files: `padatlas-cli validate config`. |
 | `plugins/mame/padatlas` | The MAME plugin (Lua): the in-game controls overlay. |
 | `.github/workflows` | Checks the config and builds the app on every push; a version tag publishes a release. |
+| `packaging/winget` | The winget manifest for each release. |
 
 ## Adding a controller or an emulator
 

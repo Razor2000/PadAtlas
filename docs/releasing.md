@@ -58,16 +58,35 @@ Whichever is chosen, the signing step goes in the Windows job after "Build the a
 
 ### winget
 
-A manifest can be sent to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) once
-there is a release to point at, because it holds the release's download address and its SHA-256.
-Things to settle when writing it:
+The manifest for each version is in [`packaging/winget`](../packaging/winget), one folder a
+version, in the layout [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) wants. It
+has not been submitted there yet, so `winget install` does not find PadAtlas.
 
-- The download is a zip holding a portable program, which winget supports
-  (`InstallerType: zip` with `NestedInstallerType: portable`).
-- The app needs the .NET 10 Desktop Runtime and the WebView2 Runtime. Both are winget packages and
-  can be named as dependencies.
-- [`wingetcreate`](https://github.com/microsoft/winget-create) writes and submits the manifest
-  from a download address, and can update it from the release workflow for later versions.
+What the manifest says:
+
+- The download is the release's `PadAtlas.zip`, holding a portable program (`InstallerType: zip`,
+  `NestedInstallerType: portable`). winget unpacks it and adds a `padatlas` command. A portable
+  package gets no Start menu entry; that needs an installer (see below).
+- The .NET 10 Desktop Runtime and the WebView2 Runtime are dependencies, so winget installs them
+  if they are missing.
+
+For a new version, after the release is published:
+
+1. Copy the last version's folder to one named for the new version.
+2. Change `PackageVersion` in all three files, and `InstallerUrl`, `InstallerSha256` (from the
+   release's `SHA256SUMS.txt`, in capitals), `ReleaseDate` and `ReleaseNotesUrl`.
+3. Check it: `winget validate --manifest packaging\winget\0.2.0`
+4. Try it, in a terminal run as administrator the first time:
+
+   ```
+   winget settings --enable LocalManifestFiles
+   winget install --manifest packaging\winget\0.2.0
+   ```
+
+To submit, the folder goes to `manifests/r/Razor2000/PadAtlas/<version>` in a fork of
+winget-pkgs and a pull request is opened there;
+[`wingetcreate submit`](https://github.com/microsoft/winget-create) does both. Microsoft's checks
+install the package on a clean machine, and a person reviews the first submission.
 
 An unsigned exe is accepted, but signing first avoids the SmartScreen warning for people who
 install that way.
