@@ -52,7 +52,7 @@ that needs a decision and an account that only a maintainer can make:
 
 | Route | Cost | Notes |
 | --- | --- | --- |
-| [SignPath Foundation](https://signpath.org) | Free for open source | Apply with the repository; signing then runs from the workflow. The usual choice for a project like this. |
+| [SignPath Foundation](https://signpath.org) | Free for open source | **Chosen.** Apply with the repository; signing then runs from the workflow. The README's "Code signing policy" section is what they ask a project to publish. |
 | Azure Trusted Signing | A monthly fee | Needs an Azure account and identity checks. Check its current name, price and whether it is offered to individuals where you are. |
 | A certificate from a certificate authority | Yearly fee | The key has to live on a hardware token or a cloud HSM. |
 
