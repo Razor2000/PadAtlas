@@ -240,6 +240,7 @@ public sealed class PageTests
         var psi = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in new[] { dll, "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) }) psi.ArgumentList.Add(a);
         psi.Environment["PADATLAS_HOME"] = box.Home;
+        psi.Environment["PADATLAS_SYSTEM"] = "windows";     // the pretend emulators are laid out as Windows ones (retroarch.exe, settings beside it)
         var p = Process.Start(psi) ?? throw new Failed("the web host couldn't be started");
         var ready = new ManualResetEventSlim();
         var said = new StringBuilder();
