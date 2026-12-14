@@ -257,6 +257,32 @@ Changes are welcome: a config file for a controller or an emulator is the easies
 [docs/releasing.md](docs/releasing.md) how a version is published. Security problems go
 through [SECURITY.md](SECURITY.md), not a public issue.
 
+## Code signing policy
+
+Releases are not signed yet. PadAtlas is applying for free code signing for open source projects;
+once that is in place this section describes how signed releases are made.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- **What is signed:** `PadAtlas.exe` and the installer `PadAtlas-setup.exe`, built from this
+  repository's source by its [Build workflow](.github/workflows/build.yml) on GitHub's runners
+  when a version tag is pushed. Nothing built on a contributor's own computer is signed.
+- **Committers and reviewers:** changes reach `main` only through a pull request that passes the
+  checks. The people who can merge are the
+  [repository's maintainers](https://github.com/Razor2000/PadAtlas/graphs/contributors); at
+  present that is [Razor2000](https://github.com/Razor2000).
+- **Approvers:** each release is approved for signing by a maintainer:
+  [Razor2000](https://github.com/Razor2000).
+- **Checking a release:** every release also carries SHA-256 checksums and a build provenance
+  attestation. [docs/releasing.md](docs/releasing.md#checking-a-download) says how to check them.
+
+### Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically
+requested by the user or the person installing or operating it. The Windows app opens no network
+port. The web host listens only on the computer it runs on unless it is started with `--lan`.
+
 ## Trademarks
 
 PadAtlas is not affiliated with or endorsed by the MAME team, the Dolphin Emulator Project,
