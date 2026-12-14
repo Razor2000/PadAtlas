@@ -142,6 +142,21 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
   "Show now".
 - The labels are asked of MAME as the game runs, so they are the mappings in use, including a
   game's own. It shows the first controller.
+- The stick's box is named after what it moves in the game ("Stick", "Lightgun", "Paddle") and
+  has the same line a player, saying what they move it with: "Mouse", "Arrow keys", "R F D G keys".
+  Anything else the stick does, such as a pedal on up, is listed under it. A "Mouse" line lights
+  up while the mouse is moving.
+- A button lights up while it is held, and the stick shows which way it is pushed, so you can
+  find a button by pressing it. Buttons the game doesn't use light up too.
+- A button also lights up when anything else mapped to the same game input is pressed, such as
+  the mouse in a light gun game. The top line then says what was pressed and everything that
+  does the same, for example "Button 1 = Left Ctrl = Mouse left click = Pad button 1".
+- The names are MAME's own for the game. Under each name is a line for every player who has that
+  input, player 1 at the top, saying what they press for it: the mouse if MAME is listening to
+  it, otherwise another controller, otherwise a key, or a dash where nothing they can press is
+  mapped. Only the game's players get a line, so a one-player game with several coin slots shows
+  one. Each player has a colour, and their line
+  fills with it while they press. The panel grows taller to fit a game with more players.
 - Where the buttons are drawn comes from the same controller files as the app. Saving a layout in
   the app updates the plugin's copy.
 - Adding it copies `plugins/mame/padatlas` into MAME's `plugins` folder and adds `padatlas 1` to
