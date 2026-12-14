@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Razor2000.PadAtlas
+PackageVersion: 0.1.0
+MinimumOSVersion: 10.0.17763.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: PadAtlas.exe
+  PortableCommandAlias: padatlas
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+  - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+ReleaseDate: 2026-12-14
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/Razor2000/PadAtlas/releases/download/v0.1.0/PadAtlas.zip
+  InstallerSha256: 19DA82019EE4FC9356C1A62D58430A9703DF4C4A770989E0B0D8FF9B606C2F2C
+ManifestType: installer
+ManifestVersion: 1.10.0
