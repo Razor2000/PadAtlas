@@ -1,0 +1,17 @@
+{
+  "name": "padatlas-page-tools",
+  "private": true,
+  "description": "Checks for the page's JavaScript. Nothing here is shipped: the page has no build step.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint src/PadAtlas.App/wwwroot",
+    "format": "prettier --write src/PadAtlas.App/wwwroot",
+    "format:check": "prettier --check src/PadAtlas.App/wwwroot"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.0.0"
+  }
+}

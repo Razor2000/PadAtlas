@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PadAtlas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<!-- A theme the user chose is put on before anything is drawn, so the page never flashes the other one -->
+<script>try { var t = JSON.parse(localStorage.getItem("padatlas.v1") || "{}").theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }</script>
+</head>
+<body>
+<header>
+  <h1>PadAtlas</h1>
+  <span id="status"><span class="dot" id="dot"></span><span id="statusText" role="status">Press any button on your controller to connect it</span></span>
+  <span class="spacer"></span>
+  <label class="toggle mainonly"><input type="checkbox" id="hideUnconfirmed"> Hide buttons not pressed yet</label>
+  <label class="toggle mainonly"><input type="checkbox" id="showLines" checked> Show lines</label>
+  <button class="small mainonly" id="resetFound">Start detection again</button>
+  <button class="small mainonly" id="resetLayout">Reset layout</button>
+  <label id="themeBox">Theme
+    <select id="themeSel"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  </label>
+  <button class="small" id="manageToggle" title="Where each emulator is installed">Emulators…</button>
+</header>
+
+<!-- The Emulators page: which emulators are set up and where. Shown instead of the mapping page below. -->
+<div id="manage" hidden>
+  <div class="colhead"><h2>Emulators</h2><span class="sub">Where each one is installed on this computer</span></div>
+  <div class="card">
+    <div id="emulators"></div>
+  </div>
+  <div class="card" id="findCard">
+    <h3>Find emulators on this computer</h3>
+    <p>Looks at the emulators running now, the programs installed on this computer, and the places emulators are usually kept: Steam, package managers, frontends such as RetroBat and LaunchBox, and an Emulators folder on any drive. If one isn't found, start it and look again, or look in the folder it is in. Nothing is added until you say so.</p>
+    <div class="findbuttons">
+      <button class="small" id="scanAll">Find emulators</button>
+      <button class="small" id="scanFolder">Look in a folder…</button>
+    </div>
+    <div id="scanResults"></div>
+  </div>
+  <div class="card" id="configCard">
+    <h3>Config files</h3>
+    <p id="cfgNote"></p>
+    <div id="cfgProblems"></div>
+    <div class="findbuttons">
+      <button class="small" id="cfgAdd" title="An emulator or controller file (.json), with its drawing (.svg) if it has one of its own. You can also drop the files here.">Add a config file…</button>
+      <button class="small" id="cfgReload" title="Reads the config folders again, to pick up a file you added or changed by hand">Reload config files</button>
+    </div>
+    <input type="file" id="cfgFiles" accept=".json,.svg" multiple hidden>
+  </div>
+  <div class="card" id="backupCard">
+    <h3>Backups</h3>
+    <p>Before PadAtlas changes one of an emulator's settings files it keeps a copy of it. Restoring a copy puts that file back as it was then. The file as it is now is copied first, so a restore can be undone. The newest <span id="backupKept">50</span> copies of each file are kept.</p>
+    <label class="pick">Emulator <select id="backupSel"></select></label>
+    <div id="backupList"></div>
+  </div>
+  <div class="card" id="aboutCard">
+    <h3>About PadAtlas</h3>
+    <p id="aboutText"></p>
+    <p>If something goes wrong, "Copy diagnostics" gathers what a bug report needs: the versions in use, any config problems and the end of the log. Your own folder's name is left out. Nothing is sent anywhere; you choose where to paste it.</p>
+    <div class="findbuttons"><button class="small" id="diagCopy">Copy diagnostics</button></div>
+    <textarea id="diagText" readonly hidden rows="10" spellcheck="false" aria-label="Diagnostics"></textarea>
+  </div>
+</div>
+
+<div id="wrap">
+  <div id="cols">
+    <section id="left">
+      <div class="colhead"><h2>My devices</h2><span class="sub">Tick the ones you want to map</span></div>
+      <div id="deviceList"></div>
+      <div id="panels"></div>
+    </section>
+    <section id="right">
+      <div class="colhead">
+        <h2>Acts as</h2>
+        <select id="targetSel" title="Emulator" aria-label="Emulator">
+          <option value="mame">MAME</option>
+          <option value="dolphin">Dolphin</option>
+        </select>
+        <select id="versionSel" title="Installed version" aria-label="Installed version"></select>
+        <select id="typeSel" title="Controller type" aria-label="Controller type"></select>
+        <span id="gameBox">
+          <input id="gameInput" list="gameList" aria-label="MAME game, by its short name" placeholder="game, e.g. sf2ce" spellcheck="false" autocomplete="off">
+          <datalist id="gameList"></datalist>
+          <button class="small" id="gameLoad">Load</button>
+        </span>
+        <span id="playerBox"><span id="playerLabel">Player</span><span id="players" role="group" aria-labelledby="playerLabel"></span></span>
+      </div>
+      <div id="target" role="group" aria-label="Picture of the controller the emulator sees. Every control in it is also in the list of mappings below."></div>
+    </section>
+  </div>
+  <svg id="links" aria-hidden="true"></svg>
+
+  <div id="below">
+    <div class="card">
+      <div class="maphead"><h3 id="mapTitle">Mappings</h3>
+        <button class="small" id="setAll" title="Goes through every control for this player in turn and asks you to press or click the input for each">Set all controls…</button></div>
+      <p class="maphint">To change one control, click it in the picture above or in this list, then press the input you want or click it on the left.</p>
+      <table aria-labelledby="mapTitle"><thead><tr><th scope="col">From</th><th><span class="sr">drives</span></th><th scope="col">Becomes</th><th scope="col">Other inputs</th><th><span class="sr">Change</span></th></tr></thead><tbody id="mapRows"></tbody></table>
+    </div>
+    <div>
+      <div class="card">
+        <h3>About this setup</h3>
+        <p id="about"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" hidden>
+  <div class="dialog" role="dialog" aria-labelledby="modalTitle" aria-describedby="modalText">
+    <h3 id="modalTitle"></h3>
+    <p id="modalNow"></p>
+    <p id="modalText"></p>
+    <p id="pickWarn" hidden></p>
+    <div id="mouseZone" hidden>Click here with the mouse button to use</div>
+    <button class="small" id="mouseMove" hidden>Use mouse movement</button>
+    <label id="scopeRow">Apply to
+      <select id="scopeSel"><option value="game">this game only</option><option value="all">all MAME games</option></select>
+    </label>
+    <div class="buttons">
+      <span id="modalRemoves"></span>
+      <button class="small" id="pickAnyway" hidden>Use it for both</button>
+      <button class="small" id="pickSkip" hidden>Skip</button>
+      <button class="small" id="modalCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<div id="announce" class="sr" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

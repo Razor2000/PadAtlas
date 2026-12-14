@@ -1,0 +1,8 @@
+<Window x:Class="PadAtlas.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="PadAtlas" Width="1400" Height="950" MinWidth="800" MinHeight="600"
+        Background="#14161b" WindowStartupLocation="CenterScreen">
+    <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#14161b" />
+</Window>

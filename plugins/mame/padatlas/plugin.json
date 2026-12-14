@@ -1,0 +1,10 @@
+{
+	"plugin": {
+		"name": "padatlas",
+		"description": "PadAtlas controls overlay",
+		"version": "0.1.0",
+		"author": "PadAtlas contributors",
+		"type": "plugin",
+		"start": "false"
+	}
+}

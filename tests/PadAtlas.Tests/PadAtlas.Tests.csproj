@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>padatlas-tests</AssemblyName>
+    <RootNamespace>PadAtlas.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="..\..\src\PadAtlas.Core\PadAtlas.Core.csproj" />
+    <!-- The page tests start the web host, so it is built first; its code isn't used here -->
+    <ProjectReference Include="..\..\src\PadAtlas.Web\PadAtlas.Web.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <Content Include="page\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PadAtlas places.json",
+  "description": "Where many programs are kept on each system, looked through when the user asks the app to find emulators.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "type": "integer", "const": 1, "default": 1, "description": "The version of the file format. Leave it out, or give 1." },
+    "windows": { "type": "array", "items": { "$ref": "#/$defs/place" } },
+    "linux": { "type": "array", "items": { "$ref": "#/$defs/place" } },
+    "macos": { "type": "array", "items": { "$ref": "#/$defs/place" } }
+  },
+  "$defs": {
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "folders"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "What to call it: shown beside an emulator found there." },
+        "folders": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Folders to look in. Takes the {…} names an emulator's \"find\" takes, {anydrive}, and * for any folder."
+        },
+        "depth": { "type": "integer", "minimum": 0, "maximum": 4, "default": 0, "description": "How many levels below each folder to look; 0 is the folder itself." }
+      }
+    }
+  }
+}

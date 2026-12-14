@@ -1,0 +1,20 @@
+# Every text file is stored and checked out with LF line endings, on every system,
+# so a Windows and a Linux contributor never produce whole-file diffs.
+* text=auto eol=lf
+
+# Scripts Windows itself runs need CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Text that git might not recognise as text
+*.svg   text
+*.slnx  text
+*.xaml  text
+*.lua   text
+
+# Never touched
+*.png  binary
+*.jpg  binary
+*.gif  binary
+*.ico  binary
+*.zip  binary

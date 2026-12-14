@@ -1,0 +1,94 @@
+{
+  "$schema": "../schema/emulator.schema.json",
+  // RetroArch keeps one settings file with no sections. A control has a line for each kind of device:
+  //   input_player1_a = "x"          the keyboard key
+  //   input_player1_a_btn = "0"      the controller button (or a d-pad direction, "h0up")
+  //   input_player1_a_axis = "+0"    the controller axis and its direction
+  // The names and values here were checked against RetroArch's own source and sample settings file.
+  "id": "retroarch",
+  "name": "RetroArch",
+  "adapter": "ini",
+  "exe": ["retroarch.exe"],
+  "process": "retroarch",
+  "configFolders": ["{dir}", "{appdata}\\RetroArch"],
+
+  // Looked at by "Find emulators": the installer's usual folder (Steam and the package managers are looked at for every emulator)
+  "find": [
+    "{systemdrive}\\RetroArch-Win64"
+  ],
+
+  // RetroPie keeps the settings every core shares in /opt/retropie/configs/all
+  "linux": {
+    "exe": ["retroarch"],
+    "configFolders": ["/opt/retropie/configs/all", "{home}/.config/retroarch"]
+  },
+
+  "syntax": {
+    "style": "perDevice",
+    "quote": "\"{input}\"",
+    "none": "nul",
+    "keyboardSuffix": "",
+    "padButtonSuffix": "_btn",
+    "padAxisSuffix": "_axis",
+    "padButton": "{n0}",
+    "padHat": { "left": "h0left", "right": "h0right", "up": "h0up", "down": "h0down" },
+    "padStick": { "left": "-0", "right": "+0", "up": "-1", "down": "+1" }
+  },
+
+  "types": [
+    {
+      "id": "retropad",
+      "name": "RetroPad (every core)",
+      "drawing": "retropad.svg",
+      "file": "retroarch.cfg",
+      "ports": 4,
+      "note": "RetroArch gives player 1 the first controller, player 2 the second, and so on. A control with nothing set here uses RetroArch's own default: its built-in key, or the controller's autoconfig profile. Buttons are numbered as RetroArch's controller driver numbers them, which can differ from the numbers shown here.",
+      "controls": [
+        { "key": "input_player{port}_up",     "name": "D-pad up",    "target": "dpad" },
+        { "key": "input_player{port}_down",   "name": "D-pad down",  "target": "dpad" },
+        { "key": "input_player{port}_left",   "name": "D-pad left",  "target": "dpad" },
+        { "key": "input_player{port}_right",  "name": "D-pad right", "target": "dpad" },
+        { "key": "input_player{port}_a",      "name": "A (right)",   "target": "a" },
+        { "key": "input_player{port}_b",      "name": "B (bottom)",  "target": "b" },
+        { "key": "input_player{port}_x",      "name": "X (top)",     "target": "x" },
+        { "key": "input_player{port}_y",      "name": "Y (left)",    "target": "y" },
+        { "key": "input_player{port}_l",      "name": "L",           "target": "l" },
+        { "key": "input_player{port}_r",      "name": "R",           "target": "r" },
+        { "key": "input_player{port}_l2",     "name": "L2",          "target": "l2" },
+        { "key": "input_player{port}_r2",     "name": "R2",          "target": "r2" },
+        { "key": "input_player{port}_select", "name": "Select",      "target": "select" },
+        { "key": "input_player{port}_start",  "name": "Start",       "target": "start" },
+        { "key": "input_player{port}_l3",     "name": "L3 (left stick click)",  "target": "lstick" },
+        { "key": "input_player{port}_r3",     "name": "R3 (right stick click)", "target": "rstick" },
+        { "key": "input_player{port}_l_x_minus", "name": "Left stick left",   "target": "lstick" },
+        { "key": "input_player{port}_l_x_plus",  "name": "Left stick right",  "target": "lstick" },
+        { "key": "input_player{port}_l_y_minus", "name": "Left stick up",     "target": "lstick" },
+        { "key": "input_player{port}_l_y_plus",  "name": "Left stick down",   "target": "lstick" },
+        { "key": "input_player{port}_r_x_minus", "name": "Right stick left",  "target": "rstick" },
+        { "key": "input_player{port}_r_x_plus",  "name": "Right stick right", "target": "rstick" },
+        { "key": "input_player{port}_r_y_minus", "name": "Right stick up",    "target": "rstick" },
+        { "key": "input_player{port}_r_y_plus",  "name": "Right stick down",  "target": "rstick" }
+      ]
+    }
+  ],
+
+  "keys": {
+    "KeyA": "a", "KeyB": "b", "KeyC": "c", "KeyD": "d", "KeyE": "e", "KeyF": "f", "KeyG": "g", "KeyH": "h", "KeyI": "i",
+    "KeyJ": "j", "KeyK": "k", "KeyL": "l", "KeyM": "m", "KeyN": "n", "KeyO": "o", "KeyP": "p", "KeyQ": "q", "KeyR": "r",
+    "KeyS": "s", "KeyT": "t", "KeyU": "u", "KeyV": "v", "KeyW": "w", "KeyX": "x", "KeyY": "y", "KeyZ": "z",
+    "Digit0": "num0", "Digit1": "num1", "Digit2": "num2", "Digit3": "num3", "Digit4": "num4",
+    "Digit5": "num5", "Digit6": "num6", "Digit7": "num7", "Digit8": "num8", "Digit9": "num9",
+    "Numpad0": "keypad0", "Numpad1": "keypad1", "Numpad2": "keypad2", "Numpad3": "keypad3", "Numpad4": "keypad4",
+    "Numpad5": "keypad5", "Numpad6": "keypad6", "Numpad7": "keypad7", "Numpad8": "keypad8", "Numpad9": "keypad9",
+    "NumpadEnter": "kp_enter",
+    "F1": "f1", "F2": "f2", "F3": "f3", "F4": "f4", "F5": "f5", "F6": "f6",
+    "F7": "f7", "F8": "f8", "F9": "f9", "F10": "f10", "F11": "f11", "F12": "f12",
+    "ArrowUp": "up", "ArrowDown": "down", "ArrowLeft": "left", "ArrowRight": "right",
+    "Enter": "enter", "Space": "space", "Tab": "tab", "Backspace": "backspace",
+    "ControlLeft": "ctrl", "ControlRight": "rctrl", "ShiftLeft": "shift", "ShiftRight": "rshift",
+    "AltLeft": "alt", "AltRight": "ralt",
+    "Minus": "minus", "Equal": "equals", "Comma": "comma", "Period": "period", "Slash": "slash", "Semicolon": "semicolon",
+    "BracketLeft": "leftbracket", "BracketRight": "rightbracket",
+    "Insert": "insert", "Delete": "del", "Home": "home", "End": "end", "PageUp": "pageup", "PageDown": "pagedown"
+  }
+}

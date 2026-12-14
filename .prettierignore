@@ -1,0 +1,6 @@
+# Prettier is only for the page's own files
+*
+!src/
+!src/PadAtlas.App/
+!src/PadAtlas.App/wwwroot/
+!src/PadAtlas.App/wwwroot/**

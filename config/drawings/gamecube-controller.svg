@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" text-anchor="middle">
+  <!-- A GameCube-style controller. Each data-c matches a "target" in emulators/dolphin.json. -->
+  <path d="M150 90 Q300 60 450 90 Q560 110 560 230 Q560 340 470 340 Q420 340 390 280 L210 280 Q180 340 130 340 Q40 340 40 230 Q40 110 150 90 Z" fill="#4c3f8f" stroke="#30285c" stroke-width="3"/>
+  <rect data-c="l" x="95" y="52" width="110" height="34" rx="14" fill="#7d73b8"/><text x="150" y="75" font-size="15">L</text>
+  <rect data-c="r" x="395" y="52" width="110" height="34" rx="14" fill="#7d73b8"/><text x="450" y="75" font-size="15">R</text>
+  <rect data-c="z" x="420" y="92" width="70" height="20" rx="8" fill="#9b8fe0"/><text x="455" y="107" font-size="13">Z</text>
+  <circle data-c="stick" cx="140" cy="175" r="44" fill="#8c8fa0"/><text class="d" x="140" y="181" font-size="12">stick</text>
+  <rect data-c="dpad" x="185" y="230" width="58" height="58" rx="8" fill="#3a3050"/><text x="214" y="264" font-size="12">D-pad</text>
+  <circle data-c="c" cx="380" cy="250" r="30" fill="#f2c200"/><text class="d" x="380" y="256" font-size="15">C</text>
+  <circle data-c="a" cx="460" cy="180" r="34" fill="#2fb36b"/><text x="460" y="187" font-size="20">A</text>
+  <circle data-c="b" cx="400" cy="210" r="18" fill="#e03131"/><text x="400" y="216" font-size="14">B</text>
+  <ellipse data-c="x" cx="515" cy="160" rx="16" ry="26" fill="#c4c7d4"/><text class="d" x="515" y="166" font-size="13">X</text>
+  <ellipse data-c="y" cx="455" cy="128" rx="26" ry="14" fill="#c4c7d4"/><text class="d" x="455" y="133" font-size="13">Y</text>
+  <circle data-c="start" cx="300" cy="170" r="14" fill="#c4c7d4"/><text class="m" x="300" y="205" font-size="11">START</text>
+</svg>

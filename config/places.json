@@ -1,0 +1,32 @@
+{
+  "$schema": "schema/places.schema.json",
+  // Where "Find emulators" looks besides each emulator's own "find" list: folders that hold many
+  // programs, any of which may be an emulator PadAtlas knows. A folder that isn't there is passed
+  // over, so a wrong guess costs nothing. See README.md in this folder.
+  //
+  // Steam's libraries and Windows' list of installed programs are looked at too; those are read by
+  // the app itself, because they aren't folders that can be written here.
+  "windows": [
+    // Package managers
+    { "name": "Scoop",      "folders": ["{home}\\scoop\\apps\\*\\current", "{programdata}\\scoop\\apps\\*\\current"], "depth": 0 },
+    { "name": "WinGet",     "folders": ["{localappdata}\\Microsoft\\WinGet\\Packages", "{programfiles}\\WinGet\\Packages"], "depth": 2 },
+    { "name": "Chocolatey", "folders": ["{programdata}\\chocolatey\\lib", "{systemdrive}\\tools"], "depth": 3 },
+
+    // Frontends that bring their own emulators
+    { "name": "RetroBat",   "folders": ["{anydrive}\\RetroBat\\emulators"], "depth": 2 },
+    { "name": "LaunchBox",  "folders": ["{home}\\LaunchBox\\Emulators", "{anydrive}\\LaunchBox\\Emulators"], "depth": 3 },
+    { "name": "EmuDeck",    "folders": ["{appdata}\\emudeck\\Emulators"], "depth": 2 },
+
+    // Where people tend to keep them by hand, on any drive
+    { "name": "an Emulators folder", "folders": ["{anydrive}\\Emulators", "{anydrive}\\Emulation", "{anydrive}\\Games\\Emulators", "{home}\\Emulators"], "depth": 2 }
+  ],
+
+  "linux": [
+    { "name": "the system's programs", "folders": ["/usr/games", "/usr/local/bin", "/usr/local/games", "{home}/.local/bin"], "depth": 0 },
+    { "name": "RetroPie", "folders": ["/opt/retropie/emulators"], "depth": 2 }
+  ],
+
+  "macos": [
+    { "name": "Homebrew", "folders": ["/opt/homebrew/bin", "/usr/local/bin"], "depth": 0 }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "$schema": "../schema/emulator.schema.json",
+  "id": "dolphin",
+  "name": "Dolphin",
+  "adapter": "ini",
+  "exe": ["Dolphin.exe"],
+  "process": "Dolphin",
+
+  "version": {
+    "exeText": [
+      "Dolphin[ /](\\d{4}[a-z]?(?:-\\d+)?)(?![\\w.])",
+      "Dolphin[ /](\\d\\.\\d(?:-\\d+)?)(?![\\w.])"
+    ]
+  },
+
+  "portable": { "marker": "portable.txt", "folder": "{dir}\\User\\Config" },
+  "configFolders": [
+    "{appdata}\\Dolphin Emulator\\Config",
+    "{documents}\\Dolphin Emulator\\Config"
+  ],
+
+  // Looked at by "Find emulators": the old installer's folder, and the folder the download unpacks as (places.json has the package managers)
+  "find": [
+    "{programfiles}\\Dolphin",
+    "{programfiles}\\Dolphin-x64"
+  ],
+
+  "syntax": {
+    "or": " | ",
+    "quote": "`{input}`",
+    "onOtherDevice": "{device}:{input}",
+    "padDevice": "DInput/{index0}/{name}",
+    "keyboardDevice": "DInput/0/Keyboard Mouse",
+    "mouseDevice": "DInput/0/Keyboard Mouse",
+    "padButton": "Button {n0}",
+    "padStick": { "left": "Axis X-", "right": "Axis X+", "up": "Axis Y-", "down": "Axis Y+" },
+    "mouseButton": "Click {n0}",
+    "mouseOther": "^(Cursor|Axis) "
+  },
+
+  "types": [
+    {
+      "id": "gc",
+      "name": "GameCube controller",
+      "drawing": "gamecube-controller.svg",
+      "file": "GCPadNew.ini",
+      "section": "GCPad{port}",
+      "ports": 4,
+      "deviceKey": "Device",
+      "plugged": {
+        "file": "Dolphin.ini",
+        "section": "Core",
+        "key": "SIDevice{port0}",
+        "unplugged": "0",
+        "default": ["6", "0", "0", "0"],
+        "hint": "In Dolphin, open Controllers and set Port {port} to Standard Controller."
+      },
+      "controls": [
+        { "key": "Main Stick/Up",    "name": "Main stick up",    "target": "stick" },
+        { "key": "Main Stick/Down",  "name": "Main stick down",  "target": "stick" },
+        { "key": "Main Stick/Left",  "name": "Main stick left",  "target": "stick" },
+        { "key": "Main Stick/Right", "name": "Main stick right", "target": "stick" },
+        { "key": "Buttons/A",        "name": "A",                "target": "a" },
+        { "key": "Buttons/B",        "name": "B",                "target": "b" },
+        { "key": "Buttons/X",        "name": "X",                "target": "x" },
+        { "key": "Buttons/Y",        "name": "Y",                "target": "y" },
+        { "key": "Buttons/Z",        "name": "Z",                "target": "z" },
+        { "key": "Buttons/Start",    "name": "Start / pause",    "target": "start" },
+        { "key": "Triggers/L",       "name": "L trigger",        "target": "l", "also": ["Triggers/L-Analog"] },
+        { "key": "Triggers/R",       "name": "R trigger",        "target": "r", "also": ["Triggers/R-Analog"] },
+        { "key": "D-Pad/Up",         "name": "D-pad up",         "target": "dpad" },
+        { "key": "D-Pad/Down",       "name": "D-pad down",       "target": "dpad" },
+        { "key": "D-Pad/Left",       "name": "D-pad left",       "target": "dpad" },
+        { "key": "D-Pad/Right",      "name": "D-pad right",      "target": "dpad" },
+        { "key": "C-Stick/Up",       "name": "C-stick up",       "target": "c" },
+        { "key": "C-Stick/Down",     "name": "C-stick down",     "target": "c" },
+        { "key": "C-Stick/Left",     "name": "C-stick left",     "target": "c" },
+        { "key": "C-Stick/Right",    "name": "C-stick right",    "target": "c" }
+      ]
+    }
+  ],
+
+  "keys": {
+    "KeyA": "A", "KeyB": "B", "KeyC": "C", "KeyD": "D", "KeyE": "E", "KeyF": "F", "KeyG": "G", "KeyH": "H", "KeyI": "I",
+    "KeyJ": "J", "KeyK": "K", "KeyL": "L", "KeyM": "M", "KeyN": "N", "KeyO": "O", "KeyP": "P", "KeyQ": "Q", "KeyR": "R",
+    "KeyS": "S", "KeyT": "T", "KeyU": "U", "KeyV": "V", "KeyW": "W", "KeyX": "X", "KeyY": "Y", "KeyZ": "Z",
+    "Digit0": "0", "Digit1": "1", "Digit2": "2", "Digit3": "3", "Digit4": "4",
+    "Digit5": "5", "Digit6": "6", "Digit7": "7", "Digit8": "8", "Digit9": "9",
+    "Numpad0": "NUMPAD0", "Numpad1": "NUMPAD1", "Numpad2": "NUMPAD2", "Numpad3": "NUMPAD3", "Numpad4": "NUMPAD4",
+    "Numpad5": "NUMPAD5", "Numpad6": "NUMPAD6", "Numpad7": "NUMPAD7", "Numpad8": "NUMPAD8", "Numpad9": "NUMPAD9",
+    "NumpadEnter": "NUMPADENTER",
+    "F1": "F1", "F2": "F2", "F3": "F3", "F4": "F4", "F5": "F5", "F6": "F6",
+    "F7": "F7", "F8": "F8", "F9": "F9", "F10": "F10", "F11": "F11", "F12": "F12",
+    "ArrowUp": "UP", "ArrowDown": "DOWN", "ArrowLeft": "LEFT", "ArrowRight": "RIGHT",
+    "Enter": "RETURN", "Space": "SPACE", "Tab": "TAB", "Backspace": "BACK",
+    "ControlLeft": "LCONTROL", "ControlRight": "RCONTROL", "ShiftLeft": "LSHIFT", "ShiftRight": "RSHIFT",
+    "AltLeft": "LMENU", "AltRight": "RMENU",
+    "Minus": "MINUS", "Equal": "EQUALS", "Comma": "COMMA", "Period": "PERIOD", "Slash": "SLASH", "Semicolon": "SEMICOLON",
+    "BracketLeft": "LBRACKET", "BracketRight": "RBRACKET",
+    "Insert": "INSERT", "Delete": "DELETE", "Home": "HOME", "End": "END", "PageUp": "PRIOR", "PageDown": "NEXT"
+  }
+}

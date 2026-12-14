@@ -1,0 +1,9 @@
+{
+  "$schema": "../schema/controller.schema.json",
+  "name": "Game controller",
+  "match": ["*"],
+  "buttons": 12,
+  "layout": {
+    "stick": [20, 56]
+  }
+}

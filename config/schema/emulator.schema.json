@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A PadAtlas emulator file",
+  "description": "An emulator and the controller types it offers. The values are for Windows; \"linux\" and \"macos\" give what differs there. See config/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "exe", "types"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "type": "integer", "const": 1, "default": 1, "description": "The version of the file format. Leave it out, or give 1." },
+    "id": { "$ref": "#/$defs/id", "description": "A short lower-case name, such as \"dolphin\". No two emulator files share one." },
+    "name": { "type": "string", "minLength": 1, "description": "The emulator's name, as shown in the app." },
+    "adapter": {
+      "enum": ["ini", "mame"],
+      "default": "ini",
+      "description": "How its settings are read and written: \"ini\" for a settings file of key = value lines, \"mame\" for MAME alone."
+    },
+    "exe": { "$ref": "#/$defs/exe" },
+    "process": { "type": "string", "description": "The name of its running process, where that is not the program's file name." },
+    "perGame": { "type": "boolean", "default": false, "description": "Whether it keeps settings for each game as well as for all games." },
+    "version": { "$ref": "#/$defs/version" },
+    "portable": { "$ref": "#/$defs/portable" },
+    "configFolders": { "$ref": "#/$defs/configFolders" },
+    "find": { "$ref": "#/$defs/find" },
+    "syntax": { "$ref": "#/$defs/syntax" },
+    "types": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/type" }, "description": "The kinds of controller it can be set up as." },
+    "keys": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "The emulator's name for each key, by the browser's key code. Every code must be in keys.json."
+    },
+    "linux": { "$ref": "#/$defs/system" },
+    "macos": { "$ref": "#/$defs/system" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+    "exe": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
+      "description": "The program's file name, or names where it has had several. No folders."
+    },
+    "configFolders": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Where its settings may be, tried in order. {dir} is the program's folder, {home} the user's."
+    },
+    "find": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Folders it is often installed in, looked at when the user asks the app to find emulators. The same {…} names as configFolders; the last part can have a * in it."
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exeText": {
+          "type": "array",
+          "items": { "type": "string", "format": "regex" },
+          "description": "Patterns searched for in the program file's text; the first group of the first match is the version."
+        }
+      }
+    },
+    "portable": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the settings are when the emulator is in portable mode.",
+      "properties": {
+        "marker": { "type": "string", "description": "A file beside the program that switches portable mode on." },
+        "folder": { "type": "string", "description": "The settings folder in portable mode." }
+      }
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What differs on another operating system. Anything given here replaces the emulator's own value there.",
+      "properties": {
+        "exe": { "$ref": "#/$defs/exe" },
+        "process": { "type": "string" },
+        "portable": { "$ref": "#/$defs/portable" },
+        "configFolders": { "$ref": "#/$defs/configFolders", "minItems": 1 },
+        "find": { "$ref": "#/$defs/find" },
+        "syntax": { "$ref": "#/$defs/syntax" }
+      }
+    },
+    "syntax": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "For the \"ini\" adapter: how the emulator writes a button, a key and a device in its settings file.",
+      "properties": {
+        "style": {
+          "enum": ["expression", "perDevice"],
+          "default": "expression",
+          "description": "\"expression\": every input for a control is in one value (Dolphin). \"perDevice\": each kind of device has a key of its own for a control (RetroArch)."
+        },
+        "or": { "type": "string", "default": " | ", "description": "What joins two inputs that both drive a control." },
+        "quote": { "type": "string", "default": "{input}", "description": "How one input is written, with {input} for the input." },
+        "onOtherDevice": { "type": "string", "default": "{device}:{input}", "description": "How an input on a device other than the port's own is written." },
+        "padDevice": { "type": "string", "default": "{name}", "description": "How a controller is named as a device." },
+        "keyboardDevice": { "type": "string", "description": "The keyboard's device name." },
+        "mouseDevice": { "type": "string", "description": "The mouse's device name." },
+        "padButton": { "type": "string", "description": "How a controller button is written: {n0} is its number counting from 0, {n1} from 1." },
+        "padStick": { "type": "object", "additionalProperties": { "type": "string" }, "description": "How each direction of the stick is written: up, down, left, right." },
+        "padHat": { "type": "object", "additionalProperties": { "type": "string" }, "description": "How each direction of the d-pad (hat) is written." },
+        "mouseButton": { "type": "string", "description": "How a mouse button is written." },
+        "mouseOther": { "type": "string", "description": "How any other mouse input is written." },
+        "none": { "type": "string", "description": "What is written for a control with nothing set." },
+        "keyboardSuffix": { "type": "string", "description": "perDevice: what is added to a control's key for its keyboard line." },
+        "padButtonSuffix": { "type": "string", "description": "perDevice: what is added to a control's key for its controller button line." },
+        "padAxisSuffix": { "type": "string", "description": "perDevice: what is added to a control's key for its controller axis line." }
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "drawing"],
+      "description": "One kind of controller the emulator can be set up as.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "not": { "const": "game" }, "description": "A short lower-case name, not \"game\"." },
+        "name": { "type": "string", "minLength": 1, "description": "The type's name, as shown in the app." },
+        "drawing": { "type": "string", "pattern": "\\.svg$", "description": "A file in the drawings folder. Its parts are marked data-c=\"…\"." },
+        "note": { "type": "string", "description": "Anything the user should know about this type, shown under the mappings." },
+        "show": { "type": "string", "format": "regex", "description": "mame adapter: a pattern for the MAME inputs this type shows." },
+        "usedWhen": { "type": "string", "format": "regex", "description": "mame adapter: a pattern for the inputs a game must have for this type to be the one drawn." },
+        "targets": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "format": "regex" },
+          "description": "mame adapter: for each part of the drawing, a pattern for the inputs that join it."
+        },
+        "file": { "type": "string", "pattern": "^[^/\\\\]+$", "description": "ini adapter: the settings file's name." },
+        "section": { "type": "string", "description": "ini adapter: the section holding a port's controls, with {port} for its number." },
+        "ports": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "ini adapter: how many ports or players it has." },
+        "deviceKey": { "type": "string", "description": "ini adapter: the key that holds a port's own device." },
+        "plugged": { "$ref": "#/$defs/plugged" },
+        "controls": { "type": "array", "items": { "$ref": "#/$defs/control" }, "description": "ini adapter: the controls in the settings file." }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "target"],
+      "properties": {
+        "key": { "$ref": "#/$defs/settingKey", "description": "The control's key in the settings file. {port} is the port's number, {port0} one less." },
+        "name": { "type": "string", "minLength": 1, "description": "The control's name, as shown in the app." },
+        "target": { "type": "string", "minLength": 1, "description": "The part of the drawing it joins: a data-c value in the type's drawing." },
+        "also": { "type": "array", "items": { "$ref": "#/$defs/settingKey" }, "description": "Other keys in the file that always take the same value." }
+      }
+    },
+    "settingKey": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\[\\]=]{1,80}$" },
+    "plugged": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "ini adapter: where the emulator records whether a port has a controller plugged in.",
+      "properties": {
+        "file": { "type": "string", "description": "The settings file that says so." },
+        "section": { "type": "string", "description": "Its section." },
+        "key": { "type": "string", "description": "Its key: {port} is the port's number from 1, {port0} from 0." },
+        "unplugged": { "type": "string", "default": "0", "description": "The value that means nothing is plugged in." },
+        "default": { "type": "array", "items": { "type": "string" }, "description": "The value for each port, in order, when the file doesn't say." },
+        "hint": { "type": "string", "description": "What to tell the user to do in the emulator to plug the port in." }
+      }
+    }
+  }
+}

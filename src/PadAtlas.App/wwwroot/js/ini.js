@@ -1,0 +1,102 @@
+// ---- "ini" emulators: the syntax in the emulator's config file says how an input is written ----
+// For example Dolphin writes a control as `Name` on the port's own device, or `Device:Name` on any other
+import { emuDef, keyCode } from './config.js';
+import { ctlLabel, device, iniDevice, padDevices } from './devices.js';
+import { has } from './mame.js';
+import { MOUSE_BUTTONS, data, state } from './state.js';
+import { $, fill, nums, unfill } from './util.js';
+
+export function iniAlt(raw, pad, syn) {
+  const [pre, post] = syn.quote.split('{input}');
+  let body = raw.trim();
+  if (pre && body.startsWith(pre)) body = body.slice(pre.length);
+  if (post && body.endsWith(post)) body = body.slice(0, -post.length);
+  const a = { raw, dev: null, ctl: null, text: body, gone: false };
+  const sep = syn.onOtherDevice.replace('{device}', '').replace('{input}', '');
+  const i = sep ? body.indexOf(sep) : -1;
+  const devStr = i > 0 ? body.slice(0, i) : pad.device, name = i > 0 ? body.slice(i + sep.length) : body;
+  let n;
+  if (devStr && (devStr === syn.keyboardDevice || devStr === syn.mouseDevice)) {
+    if (devStr === syn.mouseDevice && (n = unfill(syn.mouseButton, name)) !== null) { a.dev = 'mouse'; a.ctl = MOUSE_BUTTONS[n] || null; }
+    else if (devStr === syn.mouseDevice && syn.mouseOther && new RegExp(syn.mouseOther).test(name)) a.dev = 'mouse';
+    else if (devStr === syn.keyboardDevice) { a.dev = 'kb'; a.ctl = keyCode(state.target, name) || null; }
+  } else {
+    const d = padDevices().find(x => iniDevice(x) === devStr);
+    if (d) {
+      a.dev = d.id;
+      if ((n = unfill(syn.padButton, name)) !== null) a.ctl = 'b' + n;
+      else a.ctl = Object.keys(syn.padStick || {}).find(k => syn.padStick[k] === name) || null;
+    }
+  }
+  if (a.dev && a.ctl) a.text = ctlLabel(a.dev, a.ctl);
+  return a;
+}
+// The other style: a control has a key of its own for each kind of device, such as RetroArch's
+// input_player1_a (a key), input_player1_a_btn (a controller button) and input_player1_a_axis.
+// A player's controller is the one with that player's number.
+export const portPad = () => padDevices().find(d => d.n === state.player) || padDevices()[0];
+export function perDeviceRows(pad, type, syn) {
+  const [pre, post] = syn.quote.split('{input}');
+  const val = key => {
+    let v = (pad.map[key] || '').trim();
+    if (pre && v.startsWith(pre)) v = v.slice(pre.length);
+    if (post && v.endsWith(post)) v = v.slice(0, -post.length);
+    return v && v !== syn.none ? v : '';
+  };
+  const dirOf = (table, v) => Object.keys(table || {}).find(k => table[k] === v) || null;
+  const p = portPad();
+  return type.controls.map(c => {
+    const key = c.key.replace('{port}', pad.port), alts = [];
+    const add = (suffix, dev, ctl, v, what) =>
+      alts.push({ raw: v, slot: key + suffix, dev, ctl, gone: false, text: ctl ? ctlLabel(dev, ctl) : `${what} ${v}` });
+    let v, n;
+    if ((v = val(key + syn.keyboardSuffix))) add(syn.keyboardSuffix, 'kb', keyCode(state.target, v) || null, v, 'Key');
+    if ((v = val(key + syn.padButtonSuffix))) add(syn.padButtonSuffix, p.id, (n = unfill(syn.padButton, v)) !== null ? 'b' + n : dirOf(syn.padHat, v), v, 'Controller button');
+    if ((v = val(key + syn.padAxisSuffix))) add(syn.padAxisSuffix, p.id, dirOf(syn.padStick, v), v, 'Controller axis');
+    return { alts, dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key } };
+  });
+}
+// What to write so that one device drives a control (ctl null: so that it doesn't): [{ key, value }]
+export function perDeviceWrites(row, d, ctl) {
+  const def = emuDef(state.target), syn = def.syntax;
+  if (d.kind === 'mouse') throw new Error(`The mouse can't be mapped in ${def.name} from here yet.`);
+  if (d.kind === 'pad' && d !== portPad()) throw new Error(`${def.name} gives player ${state.player} controller ${portPad().n}, so only that one can be mapped here.`);
+  const slots = d.kind === 'keyboard' ? [syn.keyboardSuffix] : [syn.padButtonSuffix, syn.padAxisSuffix];
+  let slot = null, value = '';
+  if (ctl && d.kind === 'keyboard') {
+    slot = syn.keyboardSuffix; value = def.keys[ctl];
+    if (!value) throw new Error(`That key has no ${def.name} name yet. Add it to "keys" in the emulator's config file.`);
+  }
+  else if (ctl && /^b\d+$/.test(ctl) && syn.padButton) { slot = syn.padButtonSuffix; value = fill(syn.padButton, nums(+ctl.slice(1))); }
+  else if (ctl && d.hat && syn.padHat && syn.padHat[ctl]) { slot = syn.padButtonSuffix; value = syn.padHat[ctl]; }
+  else if (ctl && syn.padStick && syn.padStick[ctl]) { slot = syn.padAxisSuffix; value = syn.padStick[ctl]; }
+  else if (ctl) throw new Error(`That can't drive this control in ${def.name}.`);
+  // The device's other key for this control is switched off, so that the two don't both drive it
+  const had = s => row.alts.some(a => a.slot === row.edit.key + s);
+  return slots.filter(s => s === slot || had(s))
+    .map(s => ({ key: row.edit.key + s, value: syn.quote.replace('{input}', () => s === slot ? value : syn.none) }));
+}
+export function iniRows(pad, type, syn) {
+  if (syn.style === 'perDevice') return perDeviceRows(pad, type, syn);
+  const or = syn.or.trim();
+  return type.controls.map(c => ({
+    alts: (pad.map[c.key] || '').split(or).map(s => s.trim()).filter(Boolean).map(raw => iniAlt(raw, pad, syn)),
+    dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key: c.key } }));
+}
+
+// How an "ini" emulator writes one of a device's controls, from the syntax in its config file
+export function iniCode(d, ctl) {
+  const def = emuDef(state.target), syn = def.syntax;
+  let name;
+  if (d.kind === 'keyboard') { name = def.keys[ctl]; if (!name) throw new Error(`That key has no ${def.name} name yet. Add it to "keys" in the emulator's config file.`); }
+  else if (d.kind === 'mouse') {
+    if (!MOUSE_BUTTONS.includes(ctl) || !syn.mouseButton) throw new Error(`Mouse movement can't drive this control in ${def.name}.`);
+    name = fill(syn.mouseButton, nums(MOUSE_BUTTONS.indexOf(ctl)));
+  }
+  else if (/^b\d+$/.test(ctl) && syn.padButton) name = fill(syn.padButton, nums(+ctl.slice(1)));
+  else if (syn.padStick && syn.padStick[ctl]) name = syn.padStick[ctl];
+  else throw new Error(`That can't drive this control in ${def.name}.`);
+  const mine = iniDevice(d), own = data.pad.device || mine;
+  const quote = s => syn.quote.replace('{input}', () => s);
+  return { code: quote(mine === own ? name : fill(syn.onOtherDevice, { device: mine, input: name })), device: data.pad.device ? '' : mine };
+}

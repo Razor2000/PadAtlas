@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace PadAtlas.Core.Emulators;
+
+/// <summary>
+/// One controller port. Device is the port's default input device, where the emulator has one;
+/// a control on any other device is written in full. KnownDevices are the device names used by any port.
+/// </summary>
+public record IniPad(string File, int Port, bool Plugged, string PluggedHint, string Device, Dictionary<string, string> Map, List<string> KnownDevices);
+
+/// <summary>
+/// Reads and changes the controller mappings of any emulator that keeps them as "key = value" lines
+/// in sections of an ini file. Which file, section and keys comes from the emulator's config file,
+/// so this has no knowledge of a particular emulator.
+/// </summary>
+public static partial class IniEmulator
+{
+    // A value or device name goes on one line of an ini file, so the only danger is a line break
+    [GeneratedRegex(@"^[^\x00-\x1f]{0,300}$")] private static partial Regex ValueRx();
+    [GeneratedRegex(@"^[^\x00-\x1f\[\]=]{1,120}$")] private static partial Regex DeviceRx();
+
+    public static string? FindExe(EmulatorDef def, string dir) =>
+        def.Exe.Select(n => Path.Combine(dir, n)).FirstOrDefault(File.Exists);
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Versions = new();
+
+    /// <summary>The emulator's version, or "" if unknown: from text in the exe where the config says how, otherwise from the exe's properties.</summary>
+    public static string Version(EmulatorDef def, string dir)
+    {
+        var exe = FindExe(def, dir);
+        if (exe is null) return "";
+        return Versions.GetOrAdd($"{exe}|{File.GetLastWriteTimeUtc(exe).Ticks}", _ =>
+        {
+            try
+            {
+                if (def.Version is { ExeText.Count: > 0 })
+                {
+                    var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(exe));
+                    foreach (var pattern in def.Version.ExeText)
+                    {
+                        var m = Regex.Match(text, pattern, RegexOptions.None, TimeSpan.FromSeconds(10));
+                        if (m.Success) return m.Groups[m.Groups.Count > 1 ? 1 : 0].Value;
+                    }
+                }
+                return FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? "";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or RegexMatchTimeoutException) { return ""; }
+        });
+    }
+
+    /// <summary>Fills in a folder from a config file. Either slash can be written; the system's own is used.</summary>
+    public static string Expand(string template, string dir)
+    {
+        var path = template
+            .Replace("{dir}", dir)
+            .Replace("{appdata}", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData))
+            .Replace("{localappdata}", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
+            .Replace("{documents}", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))
+            .Replace("{home}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+            .Replace("{programfiles}", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
+            .Replace("{programdata}", Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData))
+            .Replace("{programfilesx86}", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86))
+            .Replace("{systemdrive}", Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\', '/') ?? "");
+        return OperatingSystem.IsWindows() ? path.Replace('/', '\\') : path.Replace('\\', '/');
+    }
+
+    /// <summary>Beside the exe when the emulator is in portable mode, otherwise the first of its usual folders that exists.</summary>
+    static string ConfigFolder(EmulatorDef def, string dir)
+    {
+        var portable = def.Portable is { Folder.Length: > 0 } ? Expand(def.Portable.Folder, dir) : null;
+        if (portable is not null && def.Portable!.Marker.Length > 0 && File.Exists(Path.Combine(dir, def.Portable.Marker))) return portable;
+        var usual = def.ConfigFolders.Select(f => Expand(f, dir)).ToList();
+        return usual.FirstOrDefault(Directory.Exists) ?? portable ?? usual[0];
+    }
+
+    static TypeDef Type(EmulatorDef def, string? typeId) =>
+        def.Types.FirstOrDefault(t => t.Id == typeId) ?? throw new AppException($"{def.Name} has no controller type \"{typeId}\".");
+
+    /// <summary>The section a port's settings are in, with its brackets, or "" for a file that has no sections.</summary>
+    static string Section(EmulatorDef def, TypeDef type, int port) =>
+        port < 1 || port > type.Ports ? throw new AppException($"{def.Name} has controller ports 1 to {type.Ports}.")
+        : string.IsNullOrEmpty(type.Section) ? "" : $"[{type.Section.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))}]";
+
+    /// <summary>
+    /// Every key the config file lets this port use for a control: its key and its "also" keys, and,
+    /// where the emulator keeps a key for each kind of device, the key with each kind's ending.
+    /// </summary>
+    static HashSet<string> Keys(EmulatorDef def, TypeDef type, ControlDef control, int port)
+    {
+        string At(string key) => key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture));
+        string[] suffixes = def.Syntax is { Style: "perDevice" } s ? [s.KeyboardSuffix, s.PadButtonSuffix, s.PadAxisSuffix] : [""];
+        return [.. suffixes.Select(s => At(control.Key) + s), .. control.Also.Select(At)];
+    }
+
+    /// <summary>All "key = value" lines of an ini file, by section name (with its brackets).</summary>
+    static Dictionary<string, Dictionary<string, string>> ReadIni(string file)
+    {
+        // Lines before any section, or all of a file that has none, are under ""
+        var all = new Dictionary<string, Dictionary<string, string>> { [""] = [] };
+        if (!File.Exists(file)) return all;
+        var current = all[""];
+        foreach (var raw in File.ReadAllLines(file))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith('[')) { all[line] = current = []; continue; }
+            var eq = line.IndexOf('=');
+            if (eq > 0) current[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+        }
+        return all;
+    }
+
+    public static IniPad Read(EmulatorDef def, string? typeId, string dir, int port)
+    {
+        var type = Type(def, typeId);
+        var section = Section(def, type, port);
+        var folder = ConfigFolder(def, dir);
+        var file = Path.Combine(folder, type.File!);
+        var ini = ReadIni(file);
+        var found = ini.GetValueOrDefault(section) ?? [];
+        // Only the keys the config file names are passed on: a settings file can hold a great deal else
+        var wanted = type.Controls.SelectMany(c => Keys(def, type, c, port)).ToHashSet();
+        var map = found.Where(kv => wanted.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var device = type.DeviceKey is null ? null : found.GetValueOrDefault(type.DeviceKey);
+
+        // Some emulators only use a port once a controller is plugged into it, which is a setting of its own
+        var plugged = true;
+        if (type.Plugged is { } p)
+        {
+            var key = p.Key.Replace("{port0}", (port - 1).ToString(CultureInfo.InvariantCulture)).Replace("{port}", port.ToString(CultureInfo.InvariantCulture));
+            var value = ReadIni(Path.Combine(folder, p.File)).GetValueOrDefault($"[{p.Section}]")?.GetValueOrDefault(key)
+                        ?? p.Default.ElementAtOrDefault(port - 1) ?? p.Unplugged;
+            plugged = value != p.Unplugged;
+        }
+
+        var sections = Enumerable.Range(1, type.Ports).Select(n => Section(def, type, n)).ToHashSet();
+        var known = type.DeviceKey is null ? [] : ini.Where(s => sections.Contains(s.Key))
+            .Select(s => s.Value.GetValueOrDefault(type.DeviceKey) ?? "").Where(d => d.Length > 0).Distinct().ToList();
+        return new IniPad(file, port, plugged, type.Plugged?.Hint.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ?? "", device ?? "", map, known);
+    }
+
+    /// <summary>
+    /// Sets one control, keeping a backup of the file. If the port has no default device yet,
+    /// <paramref name="device"/> becomes it. Returns the backup folder.
+    /// </summary>
+    public static string Write(EmulatorDef def, string? typeId, string dir, int port, string key, string value, string? device = null)
+    {
+        var type = Type(def, typeId);
+        var section = Section(def, type, port);
+        var control = type.Controls.FirstOrDefault(c => Keys(def, type, c, port).Contains(key));      // only the keys the config lists can be written
+        if (control is null || !ValueRx().IsMatch(value) || (device is not null && !DeviceRx().IsMatch(device)))
+            throw new AppException("That mapping isn't valid.");
+        RefuseIfRunning(def);
+
+        var file = Path.Combine(ConfigFolder(def, dir), type.File!);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
+        Backups.Take(file, backup);
+
+        var lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+        if (device is not null && type.DeviceKey is not null && Read(def, typeId, dir, port).Device.Length == 0)
+            SetLine(lines, section, type.DeviceKey, device, first: true);
+        var also = key == control.Key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ? control.Also.Select(k => k.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))) : [];
+        foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false);
+        File.WriteAllLines(file, lines);
+        return backup;
+    }
+
+    /// <summary>An emulator overwrites its settings when it exits, so nothing of its is changed while it runs.</summary>
+    public static void RefuseIfRunning(EmulatorDef def)
+    {
+        var process = def.Process ?? Path.GetFileNameWithoutExtension(def.Exe[0]);
+        if (Process.GetProcessesByName(process).Length > 0)
+            throw new AppException($"{def.Name} is running. Close it first, because it overwrites its settings when it exits.");
+    }
+
+    /// <summary>
+    /// The copies kept of this emulator's settings files, newest first, each with the folder it is in.
+    /// Only copies of the files the config names are listed, so only those can be put back.
+    /// </summary>
+    public static List<(string Folder, BackupInfo Copy)> CopiesKept(EmulatorDef def, string dir)
+    {
+        var files = def.Types.Where(t => t.File is not null).Select(t => Path.Combine(ConfigFolder(def, dir), t.File!)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. files.Select(f => Path.Combine(Path.GetDirectoryName(f)!, Backups.Folder)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(folder => Backups.List(folder, (name, ext) => files.FirstOrDefault(f =>
+                    Path.GetFileName(f).Equals(name + ext, StringComparison.OrdinalIgnoreCase) && Path.Combine(Path.GetDirectoryName(f)!, Backups.Folder).Equals(folder, StringComparison.OrdinalIgnoreCase)))
+                .Select(copy => (folder, copy)))
+            .OrderByDescending(b => b.copy.When)];
+    }
+
+    static void SetLine(List<string> lines, string section, string key, string value, bool first)
+    {
+        var start = section.Length == 0 ? -1 : lines.FindIndex(l => l.Trim() == section);      // -1: the part before any section
+        if (start < 0 && section.Length > 0) { lines.Add(section); start = lines.Count - 1; }
+        var end = lines.FindIndex(start + 1, l => l.TrimStart().StartsWith('['));
+        if (end < 0) end = lines.Count;
+        var text = $"{key} = {value}";
+        for (var i = start + 1; i < end; i++)
+        {
+            var eq = lines[i].IndexOf('=');
+            if (eq > 0 && lines[i][..eq].Trim() == key) { lines[i] = text; return; }
+        }
+        // The device leads its section; everything else goes at the end of it
+        lines.Insert(first ? start + 1 : end, text);
+    }
+}

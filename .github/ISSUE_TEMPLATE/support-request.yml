@@ -1,0 +1,42 @@
+name: Support a controller or an emulator
+description: Ask for a controller, an emulator or a drawing to be added.
+labels: [config]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Many of these need only a file and no code. config/README.md shows how, and a pull request
+        with the file is very welcome.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What should be added
+      options:
+        - A controller
+        - An emulator
+        - A drawing of a controller type
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Its name, and version if it has one
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you know about it
+      description: >
+        For a controller: how many buttons, and the name MAME or Windows gives it. For an emulator:
+        where it keeps its controls (the file's name and a few lines from it are ideal) and which
+        systems it runs on.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I have one and can try a file out
+        - label: I can write the config file

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" text-anchor="middle">
+  <!-- A light gun: the barrel is where it points, button 1 is the trigger, then up to four more buttons. -->
+  <text class="m" x="250" y="70" font-size="14">Light gun</text>
+  <path d="M300 180 H400 L440 330 Q444 350 424 350 H366 Q350 350 346 334 Z" fill="#2b2f38" stroke="#5c6375" stroke-width="2"/>
+  <rect data-c="GUN" x="70" y="110" width="350" height="78" rx="16" fill="#3a4050" stroke="#5c6375" stroke-width="2"/>
+  <rect x="50" y="130" width="30" height="38" rx="6" fill="#e8590c"/>
+  <text x="215" y="155" font-size="15">Aim</text>
+
+  <g data-if="BUTTON1"><path data-c="BUTTON1" d="M262 190 H306 L318 236 Q296 262 272 240 Z" fill="#c8282e"/><text class="m" x="250" y="285" font-size="12">Trigger</text></g>
+  <g data-if="BUTTON2"><circle data-c="BUTTON2" cx="110" cy="230" r="20" fill="#495057"/><text x="110" y="236" font-size="14">2</text><text class="m" data-name="BUTTON2" x="110" y="268" font-size="10.5"/></g>
+  <g data-if="BUTTON3"><circle data-c="BUTTON3" cx="166" cy="230" r="20" fill="#495057"/><text x="166" y="236" font-size="14">3</text><text class="m" data-name="BUTTON3" x="166" y="268" font-size="10.5"/></g>
+  <g data-if="BUTTON4"><circle data-c="BUTTON4" cx="110" cy="300" r="20" fill="#495057"/><text x="110" y="306" font-size="14">4</text><text class="m" data-name="BUTTON4" x="110" y="338" font-size="10.5"/></g>
+  <g data-if="BUTTON5"><circle data-c="BUTTON5" cx="166" cy="300" r="20" fill="#495057"/><text x="166" y="306" font-size="14">5</text><text class="m" data-name="BUTTON5" x="166" y="338" font-size="10.5"/></g>
+
+  <g data-if="START"><rect data-c="START" x="430" y="60" width="64" height="30" rx="15" fill="#2f9e44"/><text x="462" y="80" font-size="12">START</text></g>
+  <g data-if="COIN"><rect data-c="COIN" x="510" y="60" width="64" height="30" rx="15" fill="#f08c00"/><text x="542" y="80" font-size="12">COIN</text></g>
+</svg>

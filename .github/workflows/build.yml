@@ -1,0 +1,139 @@
+# Checks and builds everything on each push and pull request:
+#   windows  formatting, the config files, the tests, and the builds that are released
+#   linux    the core, the web host and the tests where the Windows app can't run
+#   page     ESLint on the page's JavaScript
+# Pushing a version tag (for example v0.2.0) also publishes the build as a release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request replaces the run in progress; a release is never cut short
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+
+jobs:
+  build:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Every warning is an error here (Directory.Build.props), so this is also the analyzer check
+      - name: Build everything
+        run: dotnet build PadAtlas.slnx -c Release
+
+      - name: Check the formatting
+        run: dotnet format PadAtlas.slnx --verify-no-changes --no-restore
+
+      - name: Check the config files
+        run: dotnet run --project src/PadAtlas.Cli -c Release --no-build -- validate config
+
+      # The core, the web host, and the page itself in a headless browser (the runner has Edge and Chrome)
+      - name: Run the tests
+        run: dotnet run --project tests/PadAtlas.Tests -c Release --no-build -- --report-trx --results-directory TestResults
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-windows
+          path: TestResults
+
+      - name: Build the app
+        run: dotnet publish src/PadAtlas.App -c Release -o publish
+
+      # The web host is not tied to Windows: this build runs anywhere the .NET runtime does
+      - name: Build the web host
+        run: dotnet publish src/PadAtlas.Web -c Release -o publish-web
+
+      - name: Zip them
+        run: |
+          Compress-Archive -Path publish\* -DestinationPath PadAtlas.zip
+          Compress-Archive -Path publish-web\* -DestinationPath PadAtlas-web.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PadAtlas
+          path: |
+            PadAtlas.zip
+            PadAtlas-web.zip
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Not the solution: the Windows app can't be built here. The tests bring in the core and the web host.
+      - name: Build the core, the web host, the command line and the tests
+        run: |
+          dotnet build src/PadAtlas.Cli -c Release
+          dotnet build tests/PadAtlas.Tests -c Release
+
+      - name: Check the config files
+        run: dotnet run --project src/PadAtlas.Cli -c Release --no-build -- validate config
+
+      # The runner has Chrome, so the page tests run here as well
+      - name: Run the tests
+        run: >
+          dotnet run --project tests/PadAtlas.Tests -c Release --no-build --
+          --report-trx --coverage --coverage-output-format cobertura --results-directory TestResults
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-linux
+          path: TestResults
+
+  page:
+    name: Page lint
+    runs-on: ubuntu-latest
+    # Not yet a required check: the rules have still to be run over the page for the first time.
+    # Remove this line once "npm run lint" passes.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      - run: npm install --no-audit --no-fund
+
+      - run: npm run lint
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PadAtlas
+
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" PadAtlas.zip PadAtlas-web.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,246 @@
+# PadAtlas
+
+**Controller mapping for emulators.** See, and change, how your controller is mapped in your
+emulators.
+
+PadAtlas is a controller mapper: it shows and edits the button mapping (also called input mapping,
+remapping, key bindings or binds) between a gamepad, joypad, arcade stick, keyboard or mouse and
+the controls of MAME, Dolphin and RetroArch. The name is "pad", the short word for a game
+controller in much of the world, and "atlas", a book of maps.
+
+Your devices are on the left: game controllers, the keyboard and the mouse, ticked from a list. The
+controller the emulator thinks it has (an arcade panel, a steering wheel and pedals, a light gun, a
+GameCube pad) is on the right, for player 1 to 4. Lines join each of your buttons and keys to the
+control it drives, and both ends light up when you press it. The mappings are read live from each
+emulator's own settings. Click a control to change it, then press the input you want or click it in
+the picture of your device; "Set all controls…" asks for each of a player's controls in turn.
+
+> Early version. It currently supports MAME and Dolphin on Windows.
+
+## What it does
+
+- **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
+  and you can drag them to where they sit on your real controller.
+- **Shows the real mapping.** For MAME it asks MAME itself for a game's controls, so it sees the
+  built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini`.
+- **Uses several devices at once.** Tick a controller, the keyboard and the mouse together, for
+  example mouse and keyboard for a light-gun game. Each ticked device gets its own panel.
+- **Changes one mapping.** Click a control in the right-hand picture or in the list. A bar docks at
+  the bottom and the control pulses. Then either use the input (press a button, move the stick,
+  press a key, click a mouse button) or click it in the left-hand picture of your device. It
+  replaces what that one device does for the control and leaves the others alone. For MAME you can
+  apply it to one game or to all games. A control with several parts, such as the stick, asks for
+  each part in turn.
+- **Sets a whole player in one go.** "Set all controls…" walks through every control for the
+  player being shown, one at a time. Choose the input for each, Skip to leave one as it is, or
+  Stop. Each choice is saved as you make it.
+- **Warns when an input is used twice.** Choosing an input that already drives another control,
+  for this player or another, shows which one and saves nothing until you pick a different input
+  or choose "Use it for both". Controls that already share an input are marked in the list.
+  MAME's general controls give some inputs to controls that no game has together (a pedal and
+  Button 1, a paddle and a dial); those are not flagged.
+- **Starts simple.** Pick an emulator, the installed copy of it (by version), and a controller type:
+  for MAME an arcade stick and buttons, a steering wheel and pedals, or a light gun. Those are
+  MAME's general controls, used by every game without settings of its own, so no game has to be
+  named. "One game…" is there for a game that needs something different.
+- **Players 1 to 4**, on any device: player 2 can be set up on the keyboard with no second
+  controller connected. Dolphin has its four controller ports.
+- **Lists your devices.** Controllers, keyboards and the mouse as MAME reports them, including
+  how many buttons each has (all five mouse buttons can be mapped).
+- **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
+  at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
+- **Draws the right controller.** No game is special-cased. MAME labels every input with a generic
+  type (joystick, button, pedal, paddle, dial, light gun, trackball), and the drawing is chosen
+  from the types the player has.
+- **Light and dark.** The page follows your system's theme, or the one you pick from the Theme
+  list. Pictures of devices are drawn dark in both.
+- **Keeps backups, and puts them back.** The previous settings file is copied to a `padatlas_backup`
+  folder before every change, and the Emulators page lists those copies with a **Restore** button.
+  The newest 50 of each file are kept.
+- **Keeps set-up out of the way.** Where each emulator is installed is on a page of its own,
+  behind the **Emulators…** button, so the main screen is only about mapping. There you add a
+  copy, choose which copy is in use, or remove one (PadAtlas forgets the folder; nothing is
+  deleted). The main screen's list offers only the emulators that are set up.
+- **Finds your emulators.** On that page, **Find emulators** looks at the ones running now, the
+  programs installed on the computer, Steam's libraries, package managers (Scoop, WinGet,
+  Chocolatey), frontends that bring their own (RetroBat, LaunchBox, EmuDeck) and an `Emulators`
+  folder on any drive. **Look in a folder…** searches a folder you choose four levels down. It
+  reads folder and file names and, on Windows, the list of installed programs; it runs nothing,
+  and lists what it found with tick boxes: nothing is added until you click **Add ticked**.
+  The places are a file, [`config/places.json`](config/places.json), so more can be added.
+- **Extends with a file.** Every controller, emulator and drawing is a file in the [`config`](config)
+  folder. Add one to support something new; see [Adding a controller or an emulator](#adding-a-controller-or-an-emulator).
+
+## How changes are made
+
+| Emulator | Read | Write |
+|---|---|---|
+| MAME | Runs MAME briefly, with no window, and a small Lua script that lists the inputs and what they are mapped to. For the general controls it runs `pong`, a machine built into MAME that needs no ROMs. | The same way: the script sets the mapping and MAME saves its own `cfg` files on exit, so PadAtlas never writes MAME's file format. The game is then re-read to confirm the change was kept. |
+| Dolphin (and any ini-file emulator) | Reads `[GCPad1]` to `[GCPad4]` in `GCPadNew.ini` (beside the exe in portable mode, otherwise in your user profile). | Edits that one line in place. A control on the port's own device is written as `` `Button 0` ``, one on another device in full, as `` `DInput/0/Keyboard Mouse:Q` ``. |
+
+PadAtlas refuses to change an emulator's settings while that emulator is running, because both
+overwrite their settings when they exit.
+
+The Windows app opens no network port and sends nothing anywhere. The interface is a local page
+inside the app's own window.
+
+## Without a window: the web host
+
+`padatlas-web` serves the same page and the same core over HTTP, so PadAtlas can run where there
+is no Windows desktop (Linux, a Raspberry Pi) and be used from any browser.
+
+```powershell
+dotnet run --project src\PadAtlas.Web
+```
+
+It prints an address such as `http://localhost:8377/#key=…`. Open that address: the key in it is
+what lets a browser change emulator settings, so a web page you happen to have open can't. The key
+is kept in your settings, so the address stays the same between runs.
+
+- `--lan` also listens to other devices on your network, and prints the address for them. Anyone
+  with that address can change your emulator settings, and it isn't encrypted, so use it only on a
+  network you trust.
+- `--port 9000` uses another port.
+- A browser has no folder picker on the computer the emulators are on, so an emulator's folder is typed.
+- Opened from another device, the page shows the controllers plugged into the computer running
+  `padatlas-web`, which is where the emulators are. Opened on that computer itself, it uses the
+  browser's own view of them. Adding `?input=host` or `?input=browser` to the address chooses.
+  Keys and mouse clicks always come from the device the browser is on.
+
+The core's Windows-only parts (reading controllers, and the list of installed programs when
+finding emulators) are skipped on other systems, and a config file can give other values for another system
+(see `"linux"` in `config/emulators/mame.json`). It has only been run on Windows so far.
+
+## Inside MAME: the controls overlay
+
+PadAtlas can add a small plugin to MAME that draws your controller over the game, each button
+labelled with what it does in the game that is running. Click **Emulators…** at the top of the
+window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** takes it out again.
+
+- It shows for 10 seconds when a game starts. To change that, press Tab in a game and open
+  Plugin Options, PadAtlas controls: when a game starts, always or off, how many seconds, and
+  "Show now".
+- The labels are asked of MAME as the game runs, so they are the mappings in use, including a
+  game's own. It shows the first controller.
+- Where the buttons are drawn comes from the same controller files as the app. Saving a layout in
+  the app updates the plugin's copy.
+- Adding it copies `plugins/mame/padatlas` into MAME's `plugins` folder and adds `padatlas 1` to
+  `plugin.ini` (the previous file is copied to `cfg\padatlas_backup`). Where MAME's plugins folder
+  isn't beside the program, copy the folder there by hand, start MAME with `-plugin padatlas`, and
+  put a `layouts.json` beside `init.lua` (a list of controller files' contents).
+
+## Limits (for now)
+
+- Controllers are numbered as MAME numbers them. A second controller that only the browser can see
+  is matched to MAME's list in order, which can be wrong when two are the same model.
+- MAME drops a mapping for a device that isn't connected, so connect a controller before mapping it.
+- Dolphin: GameCube controllers only, DirectInput device names only (not XInput or SDL), and a port
+  still has to be plugged in inside Dolphin (Controllers, Port n, Standard Controller).
+- The mouse is one device; MAME's second mouse or second light gun can't be mapped.
+- A game with its own settings file ignores the general controls for whatever it overrides.
+- RetroArch: the settings every core shares (`retroarch.cfg`), players 1 to 4, keys and controller
+  buttons, d-pad and stick; not the mouse, and not per-core or per-game overrides. A control with
+  nothing set uses RetroArch's own default or the controller's autoconfig profile, which PadAtlas
+  doesn't read. Buttons are numbered as RetroArch's controller driver numbers them, which can differ
+  from the numbers PadAtlas sees. Checked against RetroArch's source and a sample file, not yet
+  against a running RetroArch.
+- An emulator that doesn't keep its controls in an ini file needs code as well as a config file.
+- A config file changed by hand is picked up when the app starts, or when you click **Reload
+  config files** on the Emulators page; the app doesn't watch the folder.
+- With `padatlas-web --lan`, config files can't be added from the page, because a config file
+  says which files an emulator's settings are in. Put the file in the config folder and reload.
+
+## Planned
+
+- [Emulator roadmap](docs/emulator-roadmap.md): which emulators could be added, and in what order.
+- [An Emulators page](docs/emulator-management.md): finding, adding and removing emulators away from the main screen.
+
+## Building
+
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the Microsoft Edge WebView2
+Runtime (already present on Windows 10 and 11).
+
+```powershell
+dotnet build src\PadAtlas.App
+```
+
+```powershell
+dotnet run --project src\PadAtlas.App -- sf2ce
+```
+
+The optional argument is a MAME game's short name to open on.
+
+## Tests
+
+```
+dotnet run --project tests/PadAtlas.Tests
+```
+
+About a hundred checks, in under a minute, run by [TUnit](https://tunit.dev) (restored with the build):
+
+- **The core** (`CoreTests.cs`): loading and checking the config folder, reading and writing both
+  kinds of settings file, installing and removing the MAME plugin, and turning away bad requests.
+- **The web host**: the key, JSON and POST rules, and that nothing outside the page can be fetched.
+- **The page, in a real browser** (`PageTests.cs` and `page/*.test.js`): a headless Edge or Chrome
+  opens the page from the web host and uses it. Changing one control by key, by clicking a drawn
+  button and by pressing a controller button; "Set all controls"; the shared-input warning;
+  players and ports; analog controls; saving a layout. For Dolphin and RetroArch the page talks to
+  the real web host and the test then reads the settings file to see what was written. MAME can't
+  be stood in for by a folder, so its requests are answered from what a real MAME reported
+  (`page/fixtures`), and the test checks what the page asked MAME to do.
+
+Everything runs in temporary folders: `PADATLAS_HOME` points PadAtlas at a settings folder of the
+test's own, so no real settings, and no real emulator, are touched. The browser tests are skipped,
+with a message, where no Edge or Chrome is found (`PADATLAS_BROWSER` names one), and
+`-- --treenode-filter "/*/*/CoreTests/*"` runs the core tests alone. The build workflow runs all of
+them on every push, on Windows and on Linux.
+
+Not covered: a running MAME (reading its controls and saving through it), the Windows app's own
+window, and real controllers.
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `config` | What the app knows: one JSON file per controller and per emulator, the drawings (SVG) and the key names. |
+| `src/PadAtlas.Core` | The logic: loading and checking the config, the two adapters (`ini` for any ini-file emulator, `mame`), reading the controllers plugged into this computer, and the small JSON API the page calls. No UI. |
+| `src/PadAtlas.App` | The window (WPF + WebView2) and the page in `wwwroot` (plain HTML, CSS and JavaScript). |
+| `src/PadAtlas.Web` | The web host: the same page and API over HTTP, for systems without the Windows app. |
+| `src/PadAtlas.Cli` | Calls the same API from the command line, and checks config files: `padatlas-cli validate config`. |
+| `plugins/mame/padatlas` | The MAME plugin (Lua): the in-game controls overlay. |
+| `.github/workflows` | Checks the config and builds the app on every push; a version tag publishes a release. |
+
+## Adding a controller or an emulator
+
+No code is needed for a controller, or for an emulator that keeps its controls in an ini file.
+[config/README.md](config/README.md) has the details; in short:
+
+- **A controller:** connect it, drag its buttons into place in the app and click **Save layout as a
+  file**. Add the file it writes to `config/controllers`.
+- **An emulator:** copy `config/emulators/dolphin.json`, and change the file names, the keys of its
+  controls and how it writes a button or a key. Add a drawing to `config/drawings` if none fits.
+- **Try it first:** on the Emulators page, **Add a config file…** takes the file (and its drawing)
+  and loads it straight away; nothing has to be rebuilt or restarted. A file with a mistake is
+  refused and the reason is shown. Files you put in `%AppData%\PadAtlas\config` yourself are
+  loaded when the app starts, or when you click **Reload config files**.
+
+An emulator that stores its controls some other way needs a new adapter in
+`src/PadAtlas.Core/Emulators`, as MAME has.
+
+## Contributing
+
+Changes are welcome: a config file for a controller or an emulator is the easiest place to start.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build, test and send a change,
+[docs/architecture.md](docs/architecture.md) how the code is put together, and
+[docs/coding-standards.md](docs/coding-standards.md) the rules it follows. Security problems go
+through [SECURITY.md](SECURITY.md), not a public issue.
+
+## Trademarks
+
+PadAtlas is not affiliated with or endorsed by the MAME team, the Dolphin Emulator Project,
+Nintendo, or any controller maker. Names are used only to say what the app works with. It contains
+no emulator, game or BIOS code.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

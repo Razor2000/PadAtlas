@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PadAtlas.App/PadAtlas.App.csproj" />
+    <Project Path="src/PadAtlas.Cli/PadAtlas.Cli.csproj" />
+    <Project Path="src/PadAtlas.Core/PadAtlas.Core.csproj" />
+    <Project Path="src/PadAtlas.Web/PadAtlas.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PadAtlas.Tests/PadAtlas.Tests.csproj" />
+  </Folder>
+</Solution>

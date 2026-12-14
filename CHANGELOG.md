@@ -1,0 +1,44 @@
+# Changelog
+
+What changed in each version, for people who use PadAtlas. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[semantic versioning](https://semver.org/).
+
+## Unreleased
+
+### Added
+
+- A light theme. The page follows the system's light or dark setting, and a Theme list in the header
+  chooses one or the other; in the Windows app the title bar matches.
+- Every control has a name for screen readers, what is being asked for and saved is announced,
+  the keyboard's focus is always visible, and Windows' high-contrast and reduced-motion settings
+  are respected.
+- Restore from backup. The Emulators page lists the copies kept of each emulator's settings files,
+  with a Restore button. A restore copies the file as it is first, so it can be undone.
+- A log, one file a day in the `logs` folder beside the settings (`%AppData%\PadAtlas\logs`), kept
+  for two weeks. It records what was changed and what went wrong, and stays on this computer.
+- An About card on the Emulators page with the version and a "Copy diagnostics" button, which
+  gathers what a bug report needs. Your own folder's name is left out of it.
+- A JSON Schema for each kind of config file, in `config/schema`, so an editor can check a
+  controller or emulator file as it is written. A file may also say which `formatVersion` it is.
+
+### Changed
+
+- The newest 50 backups of each file are kept; older ones are now deleted when a new one is
+  taken. `BackupsKept` in `settings.json` changes the number.
+- `settings.json` has a version and is saved in one step, so a crash while saving can't lose it. A
+  file that can't be read, or that a newer PadAtlas wrote, is kept under another name and the app
+  says so, where before it was silently replaced.
+- An unexpected error now closes the Windows app with a message saying where the log is.
+- Numbers and dates written to emulator settings and backup names no longer depend on the
+  language Windows is set to.
+
+## 0.1.0
+
+First version.
+
+- Shows how your controllers, keyboard and mouse are mapped in MAME, Dolphin and RetroArch, and
+  changes one mapping or a whole player's.
+- Windows app, and a web host for systems without it.
+- An in-game controls overlay for MAME.
+- Controllers, emulators and drawings are files in the `config` folder.

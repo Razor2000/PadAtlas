@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" text-anchor="middle">
+  <!-- A generic two-stick gamepad. Each data-c matches a "target" in emulators/retroarch.json. -->
+  <rect data-c="l2" x="92" y="30" width="96" height="26" rx="10" fill="#6b7386"/><text x="140" y="48" font-size="13">L2</text>
+  <rect data-c="r2" x="412" y="30" width="96" height="26" rx="10" fill="#6b7386"/><text x="460" y="48" font-size="13">R2</text>
+  <rect data-c="l" x="80" y="62" width="120" height="30" rx="12" fill="#8a93a8"/><text x="140" y="82" font-size="14">L</text>
+  <rect data-c="r" x="400" y="62" width="120" height="30" rx="12" fill="#8a93a8"/><text x="460" y="82" font-size="14">R</text>
+  <path d="M120 96 L480 96 Q560 100 566 200 Q570 330 500 340 Q450 344 420 290 L180 290 Q150 344 100 340 Q30 330 34 200 Q40 100 120 96 Z" fill="#3b4254" stroke="#252a36" stroke-width="3"/>
+  <rect data-c="dpad" x="96" y="140" width="76" height="76" rx="10" fill="#1f232d"/><text x="134" y="183" font-size="12">D-pad</text>
+  <circle data-c="x" cx="460" cy="142" r="20" fill="#3d7fe0"/><text x="460" y="148" font-size="15">X</text>
+  <circle data-c="y" cx="418" cy="180" r="20" fill="#2fb36b"/><text x="418" y="186" font-size="15">Y</text>
+  <circle data-c="a" cx="502" cy="180" r="20" fill="#e03131"/><text x="502" y="186" font-size="15">A</text>
+  <circle data-c="b" cx="460" cy="218" r="20" fill="#f2c200"/><text class="d" x="460" y="224" font-size="15">B</text>
+  <rect data-c="select" x="238" y="160" width="50" height="18" rx="9" fill="#8a93a8"/><text class="m" x="263" y="196" font-size="10">SELECT</text>
+  <rect data-c="start" x="312" y="160" width="50" height="18" rx="9" fill="#8a93a8"/><text class="m" x="337" y="196" font-size="10">START</text>
+  <circle data-c="lstick" cx="225" cy="252" r="32" fill="#8c8fa0"/><text class="d" x="225" y="257" font-size="11">L stick</text>
+  <circle data-c="rstick" cx="375" cy="252" r="32" fill="#8c8fa0"/><text class="d" x="375" y="257" font-size="11">R stick</text>
+</svg>

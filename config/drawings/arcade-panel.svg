@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" text-anchor="middle">
+  <!-- An arcade panel: a joystick, spinner or trackball on the left, then up to ten buttons.
+       data-c    a control lines can join to; hidden when the game has no such control
+       data-if   shown only when one of the listed controls is in use
+       data-unless  hidden when one of the listed controls is in use
+       data-name text replaced by the control's name -->
+  <rect x="20" y="40" width="560" height="320" rx="26" fill="#23262e" stroke="#3a4050"/>
+
+  <g data-if="STICK">
+    <circle data-c="STICK" cx="135" cy="215" r="68" fill="#15181e" stroke="#3a4050" stroke-width="2"/>
+    <circle cx="135" cy="215" r="28" fill="#c8282e"/>
+    <text class="m" x="135" y="312" font-size="14">Joystick</text>
+  </g>
+  <g data-if="SPIN" data-unless="STICK">
+    <circle data-c="SPIN" cx="135" cy="215" r="58" fill="#5c6375" stroke="#3a4050" stroke-width="2"/>
+    <circle cx="135" cy="215" r="44" fill="#2b2f38"/>
+    <rect x="131" y="165" width="8" height="26" rx="4" fill="#c4c7d4"/>
+    <text class="m" x="135" y="305" font-size="14">Spinner</text>
+  </g>
+  <g data-if="BALL" data-unless="STICK SPIN">
+    <circle cx="135" cy="215" r="70" fill="#15181e" stroke="#3a4050" stroke-width="2"/>
+    <circle data-c="BALL" cx="135" cy="215" r="54" fill="#c8282e"/>
+    <text class="m" x="135" y="312" font-size="14">Trackball</text>
+  </g>
+
+  <g data-if="BUTTON1"><circle data-c="BUTTON1" cx="280" cy="160" r="27" fill="#3b5bdb" stroke="#20242c" stroke-width="2"/><text x="280" y="166" font-size="17">1</text><text class="m" data-name="BUTTON1" x="280" y="206" font-size="11.5"/></g>
+  <g data-if="BUTTON2"><circle data-c="BUTTON2" cx="362" cy="145" r="27" fill="#3b5bdb" stroke="#20242c" stroke-width="2"/><text x="362" y="151" font-size="17">2</text><text class="m" data-name="BUTTON2" x="362" y="191" font-size="11.5"/></g>
+  <g data-if="BUTTON3"><circle data-c="BUTTON3" cx="444" cy="145" r="27" fill="#3b5bdb" stroke="#20242c" stroke-width="2"/><text x="444" y="151" font-size="17">3</text><text class="m" data-name="BUTTON3" x="444" y="191" font-size="11.5"/></g>
+  <g data-if="BUTTON4"><circle data-c="BUTTON4" cx="280" cy="262" r="27" fill="#e8590c" stroke="#20242c" stroke-width="2"/><text x="280" y="268" font-size="17">4</text><text class="m" data-name="BUTTON4" x="280" y="308" font-size="11.5"/></g>
+  <g data-if="BUTTON5"><circle data-c="BUTTON5" cx="362" cy="247" r="27" fill="#e8590c" stroke="#20242c" stroke-width="2"/><text x="362" y="253" font-size="17">5</text><text class="m" data-name="BUTTON5" x="362" y="293" font-size="11.5"/></g>
+  <g data-if="BUTTON6"><circle data-c="BUTTON6" cx="444" cy="247" r="27" fill="#e8590c" stroke="#20242c" stroke-width="2"/><text x="444" y="253" font-size="17">6</text><text class="m" data-name="BUTTON6" x="444" y="293" font-size="11.5"/></g>
+  <g data-if="BUTTON7"><circle data-c="BUTTON7" cx="530" cy="160" r="27" fill="#495057" stroke="#20242c" stroke-width="2"/><text x="530" y="166" font-size="17">7</text><text class="m" data-name="BUTTON7" x="530" y="206" font-size="11.5"/></g>
+  <g data-if="BUTTON8"><circle data-c="BUTTON8" cx="530" cy="262" r="27" fill="#495057" stroke="#20242c" stroke-width="2"/><text x="530" y="268" font-size="17">8</text><text class="m" data-name="BUTTON8" x="530" y="308" font-size="11.5"/></g>
+  <g data-if="BUTTON9"><circle data-c="BUTTON9" cx="530" cy="62" r="27" fill="#495057" stroke="#20242c" stroke-width="2"/><text x="530" y="68" font-size="17">9</text><text class="m" data-name="BUTTON9" x="530" y="108" font-size="11.5"/></g>
+  <g data-if="BUTTON10"><circle data-c="BUTTON10" cx="450" cy="340" r="27" fill="#495057" stroke="#20242c" stroke-width="2"/><text x="450" y="346" font-size="17">10</text><text class="m" data-name="BUTTON10" x="450" y="386" font-size="11.5"/></g>
+
+  <g data-if="START"><rect data-c="START" x="330" y="62" width="64" height="30" rx="15" fill="#2f9e44"/><text x="362" y="82" font-size="12">START</text></g>
+  <g data-if="COIN"><rect data-c="COIN" x="410" y="62" width="64" height="30" rx="15" fill="#f08c00"/><text x="442" y="82" font-size="12">COIN</text></g>
+</svg>
