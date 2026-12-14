@@ -6,6 +6,8 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - An installer, `PadAtlas-setup.exe`, beside the zip in each release. It installs for the current
