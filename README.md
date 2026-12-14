@@ -7,6 +7,11 @@
 **Controller mapping for emulators.** See, and change, how your controller is mapped in your
 emulators.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
+  <img src="docs/images/screenshot-light.png" alt="PadAtlas showing a controller on the left joined by lines to a RetroArch RetroPad on the right" width="100%">
+</picture>
+
 PadAtlas is a controller mapper: it shows and edits the button mapping (also called input mapping,
 remapping, key bindings or binds) between a gamepad, joypad, arcade stick, keyboard or mouse and
 the controls of MAME, Dolphin and RetroArch. The name is "pad", the short word for a game
