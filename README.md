@@ -26,6 +26,17 @@ the picture of your device; "Set all controls…" asks for each of a player's co
 
 > Early version. It currently supports MAME and Dolphin on Windows.
 
+## Installing
+
+On Windows, download `PadAtlas-setup.exe` from the
+[latest release](https://github.com/Razor2000/PadAtlas/releases/latest) and run it, or take
+`PadAtlas.zip` and unpack it anywhere. Either needs the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); Windows offers the
+download the first time PadAtlas starts without it. The installer is not signed yet, so Windows
+SmartScreen asks before running it: choose "More info", then "Run anyway".
+
+Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
+
 ## What it does
 
 - **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
@@ -218,7 +229,7 @@ window, and real controllers.
 | `src/PadAtlas.Cli` | Calls the same API from the command line, and checks config files: `padatlas-cli validate config`. |
 | `plugins/mame/padatlas` | The MAME plugin (Lua): the in-game controls overlay. |
 | `.github/workflows` | Checks the config and builds the app on every push; a version tag publishes a release. |
-| `packaging/winget` | The winget manifest for each release. |
+| `packaging` | The Windows installer's script and the winget manifest for each release. |
 
 ## Adding a controller or an emulator
 
