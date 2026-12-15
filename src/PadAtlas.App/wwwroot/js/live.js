@@ -62,9 +62,9 @@ export function loop() {
   let changed = false;
   for (const d of padDevices()) {
     const pad = d.pad; if (!pad) continue;
-    connected.push(d.name);
-    if (state.counts[d.id] !== pad.buttons.length) { state.counts[d.id] = pad.buttons.length; changed = true; }
-    const confirm = what => { const key = `${d.id}:${what}`; if (!state.confirmed.has(key)) { state.confirmed.add(key); changed = true; } };
+    connected.push(d.label);
+    if (state.counts[d.key] !== pad.buttons.length) { state.counts[d.key] = pad.buttons.length; changed = true; }
+    const confirm = what => { const key = `${d.key}:${what}`; if (!state.confirmed.has(key)) { state.confirmed.add(key); changed = true; } };
     pad.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) { live.add(`${d.id}:b${i}`); confirm('b' + i); } });
     let x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     d.hat = false;
@@ -78,6 +78,10 @@ export function loop() {
     if (dx || dy) confirm('stick');
     const knob = panels[d.id] && panels[d.id].ctls.stick.querySelector('.knob');
     if (knob) knob.style.transform = `translate(calc(-50% + ${dx * 60}%), calc(-50% + ${dy * 60}%))`;
+    // Its row in the list lights up while anything on it is used, picked or not, so a controller can be found by pressing it
+    const used = dx || dy || pad.buttons.some(b => b.pressed || b.value > 0.5);
+    const light = $('deviceList').querySelector(`[data-light="${CSS.escape(d.id)}"]`);
+    if (light && light.classList.contains('on') !== !!used) light.classList.toggle('on', !!used);
   }
   $('dot').classList.toggle('on', connected.length > 0);
   const where = hostPads ? ` plugged into ${esc(data.hostName || 'the computer PadAtlas is running on')}` : '';

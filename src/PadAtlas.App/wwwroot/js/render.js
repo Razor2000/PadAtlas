@@ -6,7 +6,7 @@ import { cfg, drawingOf, emuDef, general, isMame, keyLabel, typeDef, typeLabel, 
 import { ctlLabel, device, devices, isSel, mameOf, mouseMode, padCount } from './devices.js';
 import { iniRows } from './ini.js';
 import { has, mamePlayers, mameRows, mameType, playerFields } from './mame.js';
-import { mouseButtons, panels, syncPanels } from './panels.js';
+import { looksOptions, mouseButtons, panels, syncPanels } from './panels.js';
 import { data, saved, state } from './state.js';
 import { $, esc, short } from './util.js';
 
@@ -136,15 +136,17 @@ export function render() {
   const firstFor = src => rows.find(r => r.srcs.includes(src));
   for (const d of devices) {
     const p = panels[d.id]; if (!p) continue;
-    p.root.querySelector('.phead b').textContent = d.name;
+    p.root.querySelector('.phead b').textContent = d.label;
     const sub = p.root.querySelector('.phead .sub');
     if (d.kind === 'pad') {
+      const looks = p.root.querySelector('[data-looks]'), options = looksOptions(d);
+      if (looks.dataset.options !== options) { looks.innerHTML = options; looks.dataset.options = options; }     // not while it is open
       const count = padCount(d);
-      const got = [...Array(count).keys()].filter(i => state.confirmed.has(`${d.id}:b${i}`)).length;
-      sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.id + ':stick') ? ' + stick' : ''} confirmed by pressing`;
+      const got = [...Array(count).keys()].filter(i => state.confirmed.has(`${d.key}:b${i}`)).length;
+      sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.key + ':stick') ? ' + stick' : ''} confirmed by pressing`;
       for (const [id, el] of Object.entries(p.ctls)) {
-        if (id === 'stick') { el.classList.toggle('confirmed', state.confirmed.has(d.id + ':stick')); continue; }
-        const row = firstFor(`${d.id}:b${id}`), ok = state.confirmed.has(`${d.id}:b${id}`);
+        if (id === 'stick') { el.classList.toggle('confirmed', state.confirmed.has(d.key + ':stick')); continue; }
+        const row = firstFor(`${d.id}:b${id}`), ok = state.confirmed.has(`${d.key}:b${id}`);
         el.querySelector('.tag').textContent = row ? short(row.name) : `Button ${+id + 1}`;
         el.classList.toggle('confirmed', ok);
         el.classList.toggle('hidden', (state.hideUnconfirmed && !ok) || +id >= count);

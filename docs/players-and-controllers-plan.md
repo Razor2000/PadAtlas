@@ -1,0 +1,262 @@
+# Plan: players, device names, auto-map, then more controllers
+
+What to build next, in order. Sections 1 to 5 are about setting up more than one player: a Picade
+Player X on player 1 and a Steam Controller on player 2, say. It should take a couple of clicks,
+with a hand change afterwards only where you want one. Section 6 is the backlog that was already
+known.
+
+## Where things stand
+
+- **Controllers are known by their USB IDs** (section 1, done): each has a key such as `16d0:0ec4`,
+  a name of your own and a "Looks like" choice. Before this they were numbered `joy1`, `joy2`… in
+  the order MAME lists them, which changes when Windows lists them in a different order.
+- **The devices you picked are the same for every player.** `state.selected` is one set. Switching
+  to player 2 changes the right-hand side only, so you can't say "the Steam Controller is player
+  2's".
+- **Mapping is one control at a time.** "Set all controls…" asks for each control in turn. Nothing
+  maps a whole controller in one go, and there's nothing to swap players with.
+- **Each MAME change runs MAME once.** One write is one `mame/write` call, so mapping 14 controls
+  for 2 players would start MAME 28 times.
+- **Emulators don't see the Steam Controller as a controller.** What was found on real hardware
+  (15 December 2026, wireless receiver `28de:1142`, Steam running, Windows 10):
+  - Windows' joystick API lists no controller for it, with or without Steam. Steam only makes a
+    virtual Xbox pad for a program Steam itself starts, and only inside that program. MAME started
+    any other way, including by PadAtlas to read and write its settings, sees no Steam Controller.
+  - While Steam runs, its **Desktop Configuration** turns the controller's buttons into key presses
+    (and the right pad into the mouse) in every other program. MAME takes keys for every player, so
+    this is the way in: no launching from Steam, no virtual pad.
+  - PadAtlas still reads the controller itself, from its own USB interface, with Steam running. So
+    PadAtlas knows which button was pressed, and the keyboard tells it which key that sent.
+  - No tool that is still kept up gives the 2015 Steam Controller a gamepad mode on Windows
+    without Steam. ViGEmBus, which the others built on, was archived in 2023.
+
+## 1. Devices you can tell apart (done)
+
+The list shows "Picade" and "Steam Controller", and pressing a button lights the right row.
+
+1. **A stable key for each controller,** from the USB vendor and product IDs: winmm's
+   `JoyCaps.Mid`/`Pid`, the Linux kernel's `id/vendor` and `id/product`, the path of the Steam
+   Controller's interface, or the browser's `Gamepad.id`. A second of the same model gets `#2`.
+   `joyN` stays as the session's working id, because MAME's codes need the number. Positions,
+   found buttons and picked devices are saved under the key; what was saved under `joyN` moved
+   across once, and what was saved under a name moves to the IDs once they are seen.
+2. **Your own name for a device:** the ✎ on its row. Kept in `settings.json` under `Devices`
+   (version 2 of the file), so the web host sees it too and the MAME overlay can later.
+3. **Press to find:** a light on the row while anything on the controller is held.
+4. **Choose the controller file by hand:** "Looks like" over the controller's picture.
+
+Fixed on the way, both found with the real Steam Controller:
+
+- With Steam running and nothing pressed, the controller sends only a status report about once a
+  second. Those now count as "still there", so it no longer drops out of the list after 3 seconds.
+- A controller only the browser could see used to be matched to MAME's list in order. That gave the
+  Steam Controller, which MAME never lists, the Picade's row until the Picade was pressed. A
+  controller PadAtlas reads itself is now never matched to MAME's list.
+
+Still to try: both controllers unplugged and plugged back in the other order, in the app.
+
+The "Steam Controller listed once" item is dropped. Steam's virtual pad only exists inside programs
+Steam starts, so PadAtlas never sees both.
+
+## 2. Controllers that send keys
+
+A controller can reach an emulator as key presses instead of as a controller. The Steam Controller
+does through Steam's Desktop Configuration, and arcade keyboard encoders such as the Ultimarc
+I-PAC always do. Every emulator PadAtlas supports takes keys, and a keyboard is always connected,
+so PadAtlas's brief MAME runs can map them like any key.
+
+PadAtlas needs to know which key each button sends. Then the lines run from the controller's button
+to the control, and choosing "Steam Controller button A" for a control writes the key it sends.
+
+1. **Learn the keys by pressing.** While PadAtlas is in front, a button on a controller PadAtlas
+   reads itself that goes down at the same moment as a key (within about 100 ms, and only one of
+   each) is taken to send that key. The stick's four directions the same way. Kept in
+   `Devices[key].keys` in settings: `{ "b0": "KeyA", "up": "KeyR", … }`. A press that sends a
+   different key from the one kept replaces it, so changing the layout in Steam needs no reset.
+   A button that sends nothing, or the mouse, is left out.
+2. **Show it.** On the controller's picture each button's tag gives its key ("A · key A"), and the
+   row says "sends keys through Steam". The keyboard's own panel shows those keys as usual.
+3. **Map with it.** Choosing a button of such a controller for a control (pressing it or clicking it
+   in its picture) is the same as pressing its key: what is written is the key, with the warnings
+   that already exist when a key drives another control, such as player 1's.
+4. **A suggested layout.** For the player and emulator on show, a "Set up Steam for player 2" card
+   lists what each button should send so it needs no change in the emulator: MAME's own player 2
+   keys for the general controls (stick R F D G, buttons A S Q W E, Start 2, Coin 6), or the keys
+   that player already has. Pressing each button ticks it off, or says what it sends instead.
+   Steps for Steam: Settings → Controller → Desktop Configuration. And: no key player 1 uses, and
+   never Esc (it quits MAME).
+5. **Fixed tables in a file.** A keyboard encoder's keys don't change, so its controller file can
+   give them (`"keys": { "1": "ControlLeft", … }`) and nothing is learnt. That is the I-PAC.
+
+Limits, said in the app where they matter:
+
+- Keys are on or off: the stick becomes an 8-way switch. Fine for arcade games, not for analog ones.
+- Steam's layout works in every window while Steam runs, so the controller types into other
+  programs too. Without Steam the controller goes back to its own mouse and keyboard mode.
+- To MAME, every key is the one keyboard: a key the Steam Controller sends must not be one
+  another player uses.
+
+Later, if wanted: read Steam's desktop layout file to show its keys without pressing. Where Steam
+keeps it and its format are not checked yet, and PadAtlas would never write it.
+
+Done when: with Steam sending MAME's player 2 keys, MAME's general controls for player 2 show
+"Steam Controller A (key A)" and so on, and Street Fighter II plays with the Picade as player 1 and
+the Steam Controller as player 2, with no change made in MAME.
+
+## 3. A device for each player
+
+1. **Assign a player on the row.** Each device row gets a small player chooser: `P1 ▾`, with
+   1 to 4 or "—". A controller belongs to one player. The keyboard and mouse can be shared (a
+   keyboard player 2 is already supported). This replaces the single `state.selected` set with
+   `players: { 1: [key, 'kb'], 2: [key] }`, kept in settings, because it is the same whatever the
+   emulator.
+2. **The panels follow the player.** Choosing Player 2 at the top of the right-hand side shows player
+   2's devices on the left. Lines and "Set all controls…" use those, so player 1's controller is
+   never written into player 2's controls by mistake.
+3. **Apply the assignment to the emulator.** Each emulator says "this controller is player 2" in its
+   own way:
+   - *A controller that sends keys* (section 2): nothing to assign. Its keys are player 2's.
+   - *RetroArch:* `input_player2_joypad_index`. One line, plus the buttons if they aren't
+     RetroArch's defaults.
+   - *Dolphin:* the port's `Device` line, then the buttons by their plain names.
+   - *MAME:* no setting. Player 2's controls are by default `JOYCODE_2_…`, so a different
+     controller means rewriting player 2's controls (this is what section 4 does). MAME numbers
+     controllers in the order Windows lists them, which can change after a restart. MAME's
+     `<mapdevice>` pins a device to a number, but MAME's documentation says it is read only from a
+     controller file loaded with `-ctrlr`, not from the `cfg` files MAME saves. So PadAtlas would
+     write a small `ctrlr` file of its own and add `ctrlr` to `mame.ini`. That bends rule 4 in
+     [architecture.md](architecture.md), so agree it first. A Picade on player 1 and a Steam
+     Controller sending keys don't need it: there is only one controller to number.
+4. **Swap.** A "Swap players 1 and 2" button. It is just section 4 run for both players with the
+   assignments exchanged.
+
+## 4. Auto-map: one click for a whole player, then small changes
+
+**The idea.** One named button set sits in the middle. Controller files describe how their buttons
+connect to it, and emulator types describe how it connects to their controls. Each file is written
+once, and every controller then works with every emulator.
+
+```
+your controller  --roles-->  named buttons  <--defaults--  emulator controller type
+Picade button 4  -------->   south          <------------  MAME arcade: BUTTON4
+```
+
+**The named buttons** are SDL's game controller names: `south east west north l1 r1 l2 r2 back
+start guide l3 r3`, `dpad`, `lstick`, `rstick`. They are the same table as roadmap gap G1, so this
+work also unlocks PCSX2, DuckStation and the Switch and 3DS emulators. And it fixes the button
+numbering problem noted for RetroArch.
+
+**In the files** (both are data, so a new controller or emulator still needs no code):
+
+```jsonc
+// config/controllers/picade-player-x.json: top row 1 2 3, bottom row 4 5 6
+"roles": { "west": 1, "north": 2, "r1": 3, "south": 4, "east": 5, "r2": 6,
+           "back": 11, "start": 12, "dpad": "stick" }
+
+// config/emulators/mame.json, the arcade type: the usual fight-stick layout
+"defaults": { "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1",
+              "BUTTON4": "south", "BUTTON5": "east", "BUTTON6": "r2",
+              "START": "start", "COIN": "back", "JOYSTICK": "dpad" }
+```
+
+On a pad that puts punches on X Y RB and kicks on A B RT, and on the Picade the top row punches and
+the bottom row kicks. Each is what players of that device expect.
+
+**A controller that sends keys** goes through the same table one step further: role → button → the
+key it sends (section 2). And the other way, section 2's suggested Steam layout comes from it: for
+each control, the button whose role fits, and the key that control already has.
+
+**What the user sees.**
+
+1. Assign a device to a player (section 3). If that player has no mapping from that device yet, a
+   bar offers "Map Picade to player 1 automatically".
+2. A preview lists each control and what it will be: "Button 1 → Picade button 1". A control you
+   already changed by hand is marked, and it is kept unless you untick "Keep my changes". Then
+   **Apply**. Only that device's inputs are replaced. The keyboard and other devices are left alone,
+   as a single change already does.
+3. Change anything you don't like the way you do now: click the control, press the button.
+4. **Carry a change to every emulator.** After a hand change on a controller that has roles, the
+   toast offers "Use Picade button 7 as *r1* everywhere". That saves the change in the device's own
+   roles (`Devices[key].roles` in settings, on top of the file's). The next auto-map for any
+   emulator, and any swap, uses it. Without that click, the change stays in this one emulator.
+
+That is how there are few changes afterwards. A change you want everywhere is made once, on the
+device. One you want in a single emulator stays in that emulator, and auto-map won't overwrite it
+unless you ask.
+
+**What has to be built.**
+
+- `roles` in the controller schema and `defaults` in the emulator type schema. Add them to
+  `Config.cs`'s checks and to the config README. `validate` reports a default that names no control,
+  and a role that names a button the controller doesn't have.
+- A batch write for each adapter: `mame/write` takes a list, so MAME runs once per player, and
+  `ini/write` takes a list, so there is one backup and one write. That makes auto-map and swap
+  quick, and makes "Set all controls…" quicker too.
+- `js/automap.js` works out the list from the roles and defaults, using the existing `mameCodes`,
+  `iniCode` and `perDeviceWrites`, and shows the preview. The rows' current state says what was
+  changed by hand.
+- Page tests: auto-map player 1 on the MAME arcade type, swap players, a hand change kept, a hand
+  change carried to every emulator, a controller that sends keys. Plus one for Dolphin and one for
+  RetroArch.
+
+Done when: on a fresh MAME, the Picade on player 1 with one auto-map, and the Steam Controller on
+player 2 through its keys, play Street Fighter II. One hand change survives a swap and a swap back.
+
+## 5. Controller files with roles
+
+Each file gets `layout`, `labels` and `roles`. Write them from a real device where we can: press
+each button and note the number.
+
+| File | Notes |
+|---|---|
+| `picade-player-x.json` | Add roles. Check the buttons 7 to 12 on the real one. |
+| `steam-controller.json` | Add roles. Its keys are learnt (section 2), not in the file, since they are whatever Steam's layout says. |
+| `xbox.json` | Xbox 360, One and Series. Windows' joystick API gives 10 buttons and one shared trigger axis, so `l2`/`r2` are axis halves. Say so in a `note`. |
+| `dualshock4.json`, `dualsense.json` | Different numbering from Xbox. Touchpad click and PS button. |
+| `switch-pro.json` | Nintendo's A and B are the other way round: `east` is labelled A. |
+| `8bitdo-*.json` | Each mode (X-input, D-input, Switch) reports a different name and numbering. One `match` each. |
+| `arcade-encoder.json` | Zero Delay / DragonRise ("Generic USB Joystick"), Xin-Mo, Mayflash. Roles are only a guess, since wiring varies. The preview makes that easy to fix. |
+| `ipac.json` | Ultimarc I-PAC, a keyboard encoder: its fixed keys in `keys` (section 2, item 5). Needs a way to show it with no controller of its own in the list: it is only ever keys. |
+| Light guns, wheels | Sinden, GUN4IR, AimTrak; Logitech G29/G920. The emulator side has drawings already. |
+
+## 6. Then: the rest of the backlog
+
+Unchanged from what was known before this plan. Listed so it is in one place.
+
+- **Release:** correct the Steam Controller PR's wording first. Its row and changelog say emulators
+  see the controller "while Steam runs"; they see it only when Steam starts them, and otherwise
+  as keys. Then merge it. Fix the README's "currently supports MAME and Dolphin" (RetroArch is
+  there). Code signing through SignPath, which is the maintainer's application to make. Then
+  submit the winget manifest.
+- **Emulators** ([emulator-roadmap.md](emulator-roadmap.md)): check RetroArch against a running copy.
+  Dolphin Wii Remote + Nunchuk (phase 1). Supermodel. Then PCSX2 and DuckStation, which section 4's
+  roles table makes much easier.
+- **Right-hand drawings:** Wii Remote, DualShock, and a trackball / spinner / dial panel for MAME.
+- **Linux:** try `HostInput`'s Linux reader on real hardware. It has never been run.
+- **Tooling:** first Prettier run, luacheck, the config schema check in CI.
+- **App:** a settings page (backups kept, log level, the device names from section 1), window size
+  and position, single instance, an opt-in update check, and web host hardening
+  ([collaboration-plan.md](collaboration-plan.md) section 5).
+- **Accessibility:** a keyboard way to place buttons (only dragging now), a pass with a real screen
+  reader, and the rest of the page's wording moved to `lang/en.js`.
+
+## Questions to settle
+
+1. Before section 2: is a button-and-key pair pressed within about 100 ms reliable with Steam's
+   layout, or does Steam delay or repeat the key? Try it on the real controller.
+2. Before section 3: may PadAtlas write a `ctrlr` file of its own and add `ctrlr` to `mame.ini`, to
+   pin MAME's controller numbers? Only needed for two real controllers in MAME.
+3. Are players kept per emulator or once for all? This plan says once for all, since "the Picade is
+   player 1" is about you, not the emulator.
+
+## Sources for the Steam Controller findings
+
+- MAME: [devicemap](https://docs.mamedev.org/advanced/devicemap.html) and
+  [ctrlr files](https://docs.mamedev.org/advanced/ctrlr_config.html) (`mapdevice` only in a ctrlr file),
+  [input_winhybrid.cpp](https://github.com/mamedev/mame/blob/master/src/osd/modules/input/input_winhybrid.cpp).
+- Steam: [gamepad emulation](https://partner.steamgames.com/doc/features/steam_controller/steam_input_gamepad_emulation_bestpractices)
+  (the virtual pad is made inside the program Steam starts).
+- The controller's reports: Linux's [hid-steam](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-steam.c)
+  and SDL's [SDL_hidapi_steam.c](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_steam.c)
+  (status and connect reports).
+- [ViGEmBus](https://github.com/nefarius/ViGEmBus), archived in 2023.

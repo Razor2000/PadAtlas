@@ -128,6 +128,15 @@ public sealed class PageTests
     [Test, DisplayName("page: themes, and names for a keyboard or screen reader")]
     public void ThemesAndNames() => RunPage("theme.test.js", "", mockMame: true);
 
+    [Test, DisplayName("page: devices known by their IDs, named by you, found by pressing")]
+    public void Devices()
+    {
+        var box = RunPage("devices.test.js", "", mockMame: true);
+        var settings = File.ReadAllText(Path.Combine(box.Home, "settings.json"));
+        Check.True(settings.Contains("\"1234:5678\"") && settings.Contains("\"Picade\"") && settings.Contains("\"Picade Player X USB\""),
+                   "the name is saved under the key, with the name it reports: " + settings);
+    }
+
     [Test, DisplayName("page: Dolphin, and what it wrote to GCPadNew.ini")]
     public void Dolphin()
     {

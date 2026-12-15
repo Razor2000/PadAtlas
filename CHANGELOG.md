@@ -14,11 +14,29 @@ What changed in each version, for people who use PadAtlas. The format follows
 - The MAME overlay lists, under each button's name, what each player presses for it, and lights a
   player's line in their own colour while they press.
 - Valve's Steam Controller is found on Windows even when Steam isn't running, with its own layout
-  and button names. PadAtlas reads it itself; emulators only see it while Steam is running.
+  and button names. PadAtlas reads it itself. Emulators see it as a controller only when Steam
+  starts them; otherwise, while Steam runs, they get the keys its desktop layout sends.
+- A controller can be given a name of your own: the ✎ beside it in "My devices". The name it
+  reports is shown under yours.
+- A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
+  which row is which controller.
+- "Looks like" over a controller's picture chooses which controller file draws it, for one that
+  isn't recognised by its name or is recognised wrongly.
 
 ### Changed
 
 - "My devices" is a plain scrolling list: click a device to map it, click it again to leave it out.
+- A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
+  where you put its buttons, the buttons found by pressing and whether it is picked stay with it
+  when controllers are plugged in in a different order. What was saved before is moved across
+  the first time the controller is seen. `settings.json` is now version 2.
+
+### Fixed
+
+- A Steam Controller with nothing pressed no longer drops out of "My devices" after a few seconds
+  while Steam is running.
+- A Steam Controller no longer takes the place of another controller that MAME lists but that
+  hasn't been pressed yet.
 
 ## [0.2.0] - 2026-12-14
 

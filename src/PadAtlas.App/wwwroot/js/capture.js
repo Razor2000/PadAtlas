@@ -38,7 +38,7 @@ export function openCapture(k, seq) {
   $('scopeRow').style.display = row.edit.kind === 'mame' && !general() && !row.edit.field.analog ? '' : 'none';
   if (!seq) $('scopeSel').value = 'game';
   const owners = devices.filter(d => isSel(d.id) && row.alts.some(a => a.dev === d.id));
-  $('modalRemoves').innerHTML = owners.map(d => `<button class="small" data-remove="${d.id}">Remove ${esc(d.kind === 'pad' ? d.name : d.name.toLowerCase())}</button>`).join('');
+  $('modalRemoves').innerHTML = owners.map(d => `<button class="small" data-remove="${d.id}">Remove ${esc(d.kind === 'pad' ? d.label : d.label.toLowerCase())}</button>`).join('');
   $('pickSkip').hidden = !many;
   $('pickWarn').hidden = $('pickAnyway').hidden = true;
   $('modalCancel').textContent = many ? 'Stop' : 'Cancel';

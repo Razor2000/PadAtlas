@@ -8,8 +8,15 @@ namespace PadAtlas.Core;
 /// A controller plugged into this computer and what is pressed on it now. Axes run from -1 to 1,
 /// the first two being the stick's X and Y; Hat is the d-pad as [x, y], each -1, 0 or 1, or null if it has none.
 /// Direct: read by PadAtlas from the device itself, so a browser on this computer doesn't see it.
+/// Vendor and Product: its USB vendor and product IDs as four lowercase hex digits, the same for every
+/// unit of a model, or null when the system doesn't say. With the name, they tell controllers apart.
 /// </summary>
-public record HostPad(int Index, string Name, bool[] Buttons, double[] Axes, int[]? Hat, bool Direct = false);
+public record HostPad(int Index, string Name, bool[] Buttons, double[] Axes, int[]? Hat, bool Direct = false,
+                      string? Vendor = null, string? Product = null)
+{
+    /// <summary>An ID as four lowercase hex digits, or null for none (0).</summary>
+    public static string? Hex(int id) => id is > 0 and <= 0xFFFF ? id.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) : null;
+}
 
 /// <summary>
 /// Reads the controllers plugged into the computer PadAtlas is running on, for when the page is
@@ -140,7 +147,8 @@ public static class HostInput
                     }
                 }
                 pads.Add(new HostPad((int)k.Id + 1, k.Name, buttons,
-                    [Axis(info.X, c.XMin, c.XMax), Axis(info.Y, c.YMin, c.YMax)], hat));
+                    [Axis(info.X, c.XMin, c.XMax), Axis(info.Y, c.YMin, c.YMax)], hat,
+                    Vendor: HostPad.Hex(c.Mid), Product: HostPad.Hex(c.Pid)));
             }
             return pads;
         }
@@ -156,6 +164,7 @@ public static class HostInput
         {
             public required int Index;
             public required string Name;
+            public string? Vendor, Product;
             public readonly bool[] Buttons = new bool[64];
             public readonly double[] Axes = new double[32];
             public int ButtonCount, AxisCount;
@@ -184,10 +193,17 @@ public static class HostInput
                     if (Pads.ContainsKey(file) || !int.TryParse(Path.GetFileName(file)[2..], out var n)) continue;
                     var name = $"Controller {n + 1}";
                     try { name = File.ReadAllText($"/sys/class/input/js{n}/device/name").Trim(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                    var pad = new Pad { Index = n + 1, Name = name };
+                    var pad = new Pad { Index = n + 1, Name = name, Vendor = Id(n, "vendor"), Product = Id(n, "product") };
                     if (Pads.TryAdd(file, pad)) new Thread(() => Listen(file, pad)) { IsBackground = true, Name = "PadAtlas " + file }.Start();
                 }
             }
+        }
+
+        /// <summary>The device's USB vendor or product ID, which the kernel gives as four hex digits.</summary>
+        static string? Id(int n, string which)
+        {
+            try { return File.ReadAllText($"/sys/class/input/js{n}/device/id/{which}").Trim().ToLowerInvariant() is { Length: 4 } id && id != "0000" ? id : null; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         }
 
         static void Listen(string file, Pad pad)
@@ -230,7 +246,7 @@ public static class HostInput
                 var stick = Enumerable.Range(0, p.AxisCount).Where(a => a != p.HatX && a != p.HatY).Take(2).Select(a => p.Axes[a]).ToList();
                 while (stick.Count < 2) stick.Add(0);
                 int[]? hat = p.HatX >= 0 && p.HatY >= 0 ? [Sign(p.Axes[p.HatX]), Sign(p.Axes[p.HatY])] : null;
-                return new HostPad(p.Index, p.Name, p.Buttons[..p.ButtonCount], [.. stick], hat);
+                return new HostPad(p.Index, p.Name, p.Buttons[..p.ButtonCount], [.. stick], hat, Vendor: p.Vendor, Product: p.Product);
             }).ToList();
         }
     }

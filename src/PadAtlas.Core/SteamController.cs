@@ -23,6 +23,22 @@ public static class SteamController
     /// The state in one input report: the 64 bytes after the report number. Null for any other
     /// report (battery, connection). The layout is the one Linux's hid-steam driver reads.
     /// </summary>
+    /// <summary>
+    /// What a report says about whether a controller is there: true for one that is (its state, or
+    /// the status it sends about once a second while nothing is pressed), false for the receiver
+    /// saying it has gone (switched off, out of range), null for anything else.
+    /// </summary>
+    public static bool? Present(ReadOnlySpan<byte> r)
+    {
+        if (r.Length < 5 || r[0] != 0x01) return null;
+        return r[2] switch
+        {
+            0x01 or 0x04 => true,                                     // state, status
+            0x03 => r[4] == 0x02 ? true : r[4] == 0x01 ? false : null,      // wireless: connected, disconnected
+            _ => null,
+        };
+    }
+
     public static (bool[] Buttons, double[] Axes, int[] Hat)? Parse(ReadOnlySpan<byte> r)
     {
         if (r.Length < 24 || r[0] != 0x01 || r[2] != 0x01) return null;
@@ -117,6 +133,11 @@ public static class SteamController
             return found;
         }
 
+        /// <summary>The product ID in an interface's path ("…vid_28de&amp;pid_1142…"): the wired controller or the wireless receiver.</summary>
+        static string? ProductOf(string path) =>
+            System.Text.RegularExpressions.Regex.Match(path, "pid_([0-9a-f]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } m
+                ? m.Groups[1].Value.ToLowerInvariant() : null;
+
         static void Scan()
         {
             lock (Gate)
@@ -159,9 +180,14 @@ public static class SteamController
                 while (true)
                 {
                     stream.ReadExactly(report);
-                    if (Parse(report.AsSpan(1)) is not { } state) continue;      // the first byte is the report number
-                    (pad.Buttons, pad.Axes, pad.Hat) = state;
-                    pad.Heard = Environment.TickCount64;
+                    var r = report.AsSpan(1);      // the first byte is the report number
+                    if (Parse(r) is { } state) (pad.Buttons, pad.Axes, pad.Hat) = state;
+                    // With Steam running, nothing pressed means no state reports, only a status now and then
+                    switch (Present(r))
+                    {
+                        case true: pad.Heard = Environment.TickCount64; break;
+                        case false: pad.Heard = 0; (pad.Buttons, pad.Hat) = ([], [0, 0]); break;
+                    }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or EndOfStreamException or OperationCanceledException) { }
@@ -171,10 +197,10 @@ public static class SteamController
         public static List<HostPad> Read()
         {
             Scan();
-            // A receiver with no controller switched on sends nothing; a controller sends many reports a second
+            // A receiver with no controller switched on sends nothing; a controller sends a report at least once a second
             var now = Environment.TickCount64;
-            return [.. Pads.Values.Where(p => !p.Gone && p.Heard > 0 && now - p.Heard < 3000).OrderBy(p => p.Path, StringComparer.Ordinal)
-                .Select((p, i) => new HostPad(i + 1, Name, p.Buttons, p.Axes, p.Hat, Direct: true))];
+            return [.. Pads.Values.Where(p => !p.Gone && p.Heard > 0 && now - p.Heard < 5000).OrderBy(p => p.Path, StringComparer.Ordinal)
+                .Select((p, i) => new HostPad(i + 1, Name, p.Buttons, p.Axes, p.Hat, Direct: true, Vendor: "28de", Product: ProductOf(p.Path)))];
         }
     }
 }

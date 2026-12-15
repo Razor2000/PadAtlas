@@ -66,7 +66,10 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 - **Players 1 to 4**, on any device: player 2 can be set up on the keyboard with no second
   controller connected. Dolphin has its four controller ports.
 - **Lists your devices.** Controllers, keyboards and the mouse as MAME reports them, including
-  how many buttons each has (all five mouse buttons can be mapped).
+  how many buttons each has (all five mouse buttons can be mapped). A controller's row lights up
+  while you press it, ✎ gives it a name of your own, and "Looks like" over its picture picks the
+  controller file that draws it when it isn't recognised. A controller is remembered by its USB IDs,
+  so its name and layout stay with it whichever order the controllers are plugged in.
 - **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
   at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
 - **Draws the right controller.** No game is special-cased. MAME labels every input with a generic
@@ -187,6 +190,7 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
 
 ## Planned
 
+- [Players and controllers](docs/players-and-controllers-plan.md): naming your devices, a device for each player, and mapping a whole controller in one click.
 - [Emulator roadmap](docs/emulator-roadmap.md): which emulators could be added, and in what order.
 - [An Emulators page](docs/emulator-management.md): finding, adding and removing emulators away from the main screen.
 
