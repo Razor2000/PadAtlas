@@ -7,7 +7,13 @@
 export default {
   // The list of devices
   'devices.label': 'My devices. Click one to map it, click again to leave it out.',
-  'devices.direct': 'emulators see it only while Steam runs',
+  'devices.direct': 'emulators get the keys Steam sends for it',
+  'devices.rename': 'Give it a name of your own',
+  'devices.renameNamed': 'Rename {name}',
+  'devices.renameBox': 'Your name for {name}. Leave it empty for the name it reports.',
+  'devices.looks': 'Looks like',
+  'devices.looksTitle': 'Which controller file draws it: its buttons, their names and where they are',
+  'devices.looksAuto': 'Found by its name: {name}',
 
   // Backups, on the Emulators page
   'backup.restore': 'Restore',

@@ -1,11 +1,12 @@
 // ---- Device panels (left) --------------------------------------------------------------------
 // Where a control starts out: where the controller's config file puts it, until the user drags it
 import { capture } from './capture.js';
-import { ctrlDef, devices, isSel, mameOf, mouseMode, padCount } from './devices.js';
+import { cfg } from './config.js';
+import { autoDef, ctrlDef, devices, isSel, mameOf, mine, mouseMode, padCount, saveDevice } from './devices.js';
 import { render } from './render.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, save, state } from './state.js';
 import { t } from './text.js';
-import { $, esc } from './util.js';
+import { $, esc, toast } from './util.js';
 
 export function defaultPos(d, id) {
   const layout = ctrlDef(d).layout || {}, at = layout[id === 'stick' ? 'stick' : +id + 1];
@@ -37,6 +38,7 @@ export function makePanel(d) {
   const p = { root };
   if (d.kind === 'pad') {
     root.querySelector('.phead').insertAdjacentHTML('beforeend',
+      `<label class="looks" title="${esc(t('devices.looksTitle'))}">${esc(t('devices.looks'))} <select data-looks="${d.id}"></select></label>` +
       `<button class="small savelayout" data-savelayout="${d.id}" title="Saves where you have put the buttons as a controller file in your config folder">Save layout as a file</button>`);
     p.board = document.createElement('div'); p.board.className = 'board';
     p.board.innerHTML = '<div class="hint">Drag buttons to where they are on your controller. The layout saves automatically.</div>';
@@ -45,7 +47,7 @@ export function makePanel(d) {
     stick.className = 'ctl'; stick.dataset.id = 'stick';
     stick.innerHTML = `<div class="stick" data-a="${d.id}:x ${d.id}:y" data-h="${[...DIRS, 'x', 'y'].map(c => d.id + ':' + c).join(' ')}">${
       DIRS.map(c => `<span class="arrow ${c}" data-a="${d.id}:${c}"></span>`).join('')}<div class="knob"></div></div><div class="tag">Stick</div>`;
-    p.board.appendChild(stick); makeDraggable(stick, p.board, d.id + ':stick'); p.ctls.stick = stick;
+    p.board.appendChild(stick); makeDraggable(stick, p.board, d.key + ':stick'); p.ctls.stick = stick;
     root.appendChild(p.board);
   } else if (d.kind === 'keyboard') {
     p.keys = document.createElement('div'); p.keys.className = 'keys';
@@ -73,9 +75,11 @@ export function syncPanels() {
   const want = devices.filter(d => isSel(d.id));
   for (const id of Object.keys(panels)) if (!want.some(d => d.id === id)) { panels[id].root.remove(); delete panels[id]; }
   want.forEach((d, at) => {
-    // A controller found after the page drew a stand-in for it gets its own labels and layout
-    if (panels[d.id] && panels[d.id].name !== d.name) { panels[d.id].root.remove(); delete panels[d.id]; }
-    const p = panels[d.id] || (panels[d.id] = Object.assign(makePanel(d), { name: d.name }));
+    // A controller found after the page drew a stand-in for it gets its own labels and layout, as does
+    // one whose controller file the user has changed
+    const sig = d.kind === 'pad' ? `${d.name}|${d.key}|${ctrlDef(d).name}` : d.name;
+    if (panels[d.id] && panels[d.id].sig !== sig) { panels[d.id].root.remove(); delete panels[d.id]; }
+    const p = panels[d.id] || (panels[d.id] = Object.assign(makePanel(d), { sig }));
     if ($('panels').children[at] !== p.root) $('panels').insertBefore(p.root, $('panels').children[at] || null);   // device order
     if (d.kind !== 'pad') return;
     const count = padCount(d), labels = ctrlDef(d).labels || {};
@@ -83,10 +87,10 @@ export function syncPanels() {
       const el = document.createElement('div');
       el.className = 'ctl' + (i >= 6 ? ' small' : ''); el.dataset.id = i;
       el.innerHTML = `<div class="btn" data-a="${d.id}:b${i}">${esc(labels[i + 1] || i + 1)}</div><div class="tag"></div>`;
-      p.board.appendChild(el); makeDraggable(el, p.board, `${d.id}:${i}`); p.ctls[i] = el;
+      p.board.appendChild(el); makeDraggable(el, p.board, `${d.key}:${i}`); p.ctls[i] = el;
     }
     for (const [id, el] of Object.entries(p.ctls)) {
-      const xy = state.positions[`${d.id}:${id}`] || defaultPos(d, id);
+      const xy = state.positions[`${d.key}:${id}`] || defaultPos(d, id);
       el.style.left = xy.x + '%'; el.style.top = xy.y + '%';
     }
   });
@@ -98,12 +102,15 @@ export const mouseButtons = () => Math.min(5, Math.max(3, mousePressedMax, ...ma
 export const mouseDown = new Set();      // the mouse buttons held over the mouse picture
 export let mouseMoved = 0;               // when the mouse last moved over it
 
+// The device being renamed: the list isn't drawn again while its name is being typed
+export let renaming = null;
 export function renderDevices() {
+  if (renaming) return;
   const detail = d => {
     if (d.kind === 'pad') {
       const m = mameOf('joystick').find(x => x.index === d.n);
       const buttons = m ? m.items.filter(i => /^BUTTON/.test(i)).length : d.pad ? d.pad.buttons.length : 0;
-      return [`Controller ${d.n}`, d.pad ? 'connected' : 'press a button on it to connect', buttons ? `${buttons} buttons` : '',
+      return [mine(d).name ? d.name : '', `Controller ${d.n}`, d.pad ? 'connected' : 'press a button on it to connect', buttons ? `${buttons} buttons` : '',
               d.pad && d.pad.direct ? t('devices.direct') : ''].filter(Boolean).join(' · ');
     }
     if (d.kind === 'keyboard') { const k = mameOf('keyboard').length; return k > 1 ? `${k} keyboards found, used as one` : 'Any key'; }
@@ -112,8 +119,42 @@ export function renderDevices() {
             state.target === 'mame' && m ? { off: 'off in MAME', mouse: 'on in MAME as a mouse', gun: 'on in MAME as a light gun' }[mouseMode()] : ''].filter(Boolean).join(' · ');
   };
   // One row per device; clicking a row picks it or puts it back. The tick is there so the choice isn't shown by colour alone.
+  // A controller's row also has a light, on while anything on it is pressed, and a button to give it a name of your own.
   $('deviceList').setAttribute('aria-label', t('devices.label'));
   $('deviceList').innerHTML = devices.map(d =>
-    `<button type="button" class="dev${isSel(d.id) ? ' sel' : ''}" data-dev="${d.id}" aria-pressed="${isSel(d.id)}">
-     <span class="tick" aria-hidden="true">${isSel(d.id) ? '✓' : ''}</span><b>${esc(d.name)}</b><small title="${esc(detail(d))}">${esc(detail(d))}</small></button>`).join('');
+    `<div class="dev${isSel(d.id) ? ' sel' : ''}"><button type="button" class="pick" data-dev="${d.id}" aria-pressed="${isSel(d.id)}">
+     <span class="tick" aria-hidden="true">${isSel(d.id) ? '✓' : ''}</span>${d.kind === 'pad' ? `<span class="light" data-light="${d.id}" aria-hidden="true"></span>` : ''}<b>${esc(d.label)}</b><small title="${esc(detail(d))}">${esc(detail(d))}</small></button>${
+     d.kind === 'pad' ? `<button type="button" class="rename" data-rename="${d.id}" title="${esc(t('devices.rename'))}" aria-label="${esc(t('devices.renameNamed', { name: d.label }))}">✎</button>` : ''}</div>`).join('');
+}
+
+// Renaming: the row's name becomes a text box. Enter or leaving it saves, Esc puts it back; empty means the name it reports.
+export function startRename(d) {
+  const row = $('deviceList').querySelector(`[data-dev="${CSS.escape(d.id)}"]`); if (!row) return;
+  renaming = d.id;
+  const box = document.createElement('input');
+  box.className = 'renamebox'; box.maxLength = 40; box.value = mine(d).name || ''; box.placeholder = d.name;
+  box.setAttribute('aria-label', t('devices.renameBox', { name: d.name }));
+  row.replaceWith(box); box.focus(); box.select();
+  let done = false;
+  const finish = async keep => {
+    if (done) return; done = true; renaming = null;
+    if (keep && box.value.trim() !== (mine(d).name || '')) {
+      try { await saveDevice(d, { name: box.value.trim() }); } catch (err) { toast(err.message, true); }
+    }
+    renderDevices(); render();
+    const again = $('deviceList').querySelector(`[data-rename="${CSS.escape(d.id)}"]`); if (again) again.focus();
+  };
+  box.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false);
+  });
+  box.addEventListener('blur', () => finish(true));
+}
+
+// The controller files the user can choose from for a controller, the one found by its name first
+export function looksOptions(d) {
+  const chosen = mine(d).controller || '', auto = autoDef(d).name;
+  const names = [...new Set(cfg.controllers.map(c => c.name))].sort((a, b) => a.localeCompare(b));
+  return `<option value=""${chosen ? '' : ' selected'}>${esc(t('devices.looksAuto', { name: auto }))}</option>` +
+    names.map(n => `<option value="${esc(n)}"${n === chosen ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }

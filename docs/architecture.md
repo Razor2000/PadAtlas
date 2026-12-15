@@ -70,7 +70,8 @@ These are the ones a change is most likely to break without meaning to.
 
 `%AppData%\PadAtlas` (or the folder named by the `PADATLAS_HOME` environment variable, which the
 tests use): `settings.json` (which carries a `Version`; raise `Settings.CurrentVersion` when a
-change would lose something in an older app), a `logs` folder, and a `config` folder whose files are
+change would lose something in an older app; `Devices` there holds the user's names for their
+controllers, by the key `devices.js` makes from each one's USB IDs), a `logs` folder, and a `config` folder whose files are
 loaded on top of the built-in
 ones.
 

@@ -16,7 +16,7 @@ public class Settings
     /// The version of this file's format, written into it. It goes up when a newer PadAtlas keeps
     /// something an older one would lose; a file without it is version 1.
     /// </summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;      // 2: Devices
     public int Version { get; set; } = CurrentVersion;
 
     /// <summary>How many copies of each emulator file are kept before the oldest is deleted.</summary>
@@ -32,6 +32,34 @@ public class Settings
 
     /// <summary>What a browser must send to use the web host. Made the first time the web host runs.</summary>
     public string? WebKey { get; set; }
+
+    /// <summary>
+    /// What the user has said about each of their controllers, by the key the page makes for it:
+    /// "vendor:product" from its USB IDs where known, otherwise "name:" and the name it reports,
+    /// with "#2", "#3" for a second and third of the same model.
+    /// </summary>
+    public Dictionary<string, DeviceSettings> Devices { get; set; } = new();
+
+    public const int MaxDevices = 200, MaxDeviceName = 40;
+
+    /// <summary>
+    /// Keeps a device's own name and the controller file chosen for it. Empty values are forgotten,
+    /// and a device with nothing left is removed. Refuses what the page would never send.
+    /// </summary>
+    public void SetDevice(string? key, string? name, string? controller, string? seen)
+    {
+        key = key?.Trim() ?? "";
+        name = name?.Trim() is { Length: > 0 } n ? n : null;
+        controller = controller?.Trim() is { Length: > 0 } c ? c : null;
+        seen = seen?.Trim() is { Length: > 0 } s ? s : null;
+        static bool Bad(string? v, int max) => v is not null && (v.Length > max || v.Any(char.IsControl));
+        if (key.Length == 0 || Bad(key, 120) || Bad(controller, 120) || Bad(seen, 120))
+            throw new AppException("That device can't be saved.");
+        if (Bad(name, MaxDeviceName)) throw new AppException($"A device's name can be up to {MaxDeviceName} letters, on one line.");
+        if (name is null && controller is null) { Devices.Remove(key); return; }
+        if (!Devices.ContainsKey(key) && Devices.Count >= MaxDevices) throw new AppException("PadAtlas is already keeping the names of as many devices as it can.");
+        Devices[key] = new DeviceSettings { Name = name, Controller = controller, Seen = seen };
+    }
 
     public void Use(string id, string dir)
     {
@@ -74,7 +102,10 @@ public class Settings
         if (!File.Exists(FilePath)) return new Settings();
         try
         {
-            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            var text = File.ReadAllText(FilePath);
+            var s = JsonSerializer.Deserialize<Settings>(text) ?? new Settings();
+            // A file without a version is from before versions: version 1, not this one
+            using (var doc = JsonDocument.Parse(text)) if (doc.RootElement.ValueKind == JsonValueKind.Object && !doc.RootElement.TryGetProperty(nameof(Version), out _)) s.Version = 1;
             foreach (var (id, dir) in s.EmulatorPaths.ToList()) s.Use(id, dir);     // settings from before installs were listed
             if (s.Version > CurrentVersion)
             {
@@ -108,7 +139,19 @@ public class Settings
     {
         Directory.CreateDirectory(Home);
         var temp = FilePath + ".tmp";
+        Version = CurrentVersion;       // what this app writes is in its own format, whatever it read
         File.WriteAllText(temp, JsonSerializer.Serialize(this, Indented));
         File.Move(temp, FilePath, overwrite: true);
     }
+}
+
+/// <summary>One controller as the user knows it.</summary>
+public class DeviceSettings
+{
+    /// <summary>The user's own name for it, shown instead of the one it reports. Null for none.</summary>
+    public string? Name { get; set; }
+    /// <summary>The name of the controller file chosen for it by hand, or null to choose by its name.</summary>
+    public string? Controller { get; set; }
+    /// <summary>The name it reported when this was saved, so it is still known when only its name is seen.</summary>
+    public string? Seen { get; set; }
 }

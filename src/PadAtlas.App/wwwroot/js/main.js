@@ -12,22 +12,25 @@
 import './names.js';
 import './theme.js';
 import { api } from './api.js';
-import { busy } from './capture.js';
+import { busy, capture } from './capture.js';
 import { isMame, setConfig } from './config.js';
-import { device, padCount } from './devices.js';
+import { device, keyOf, padCount, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
-import { defaultPos, panels, renderDevices } from './panels.js';
+import { defaultPos, panels, renderDevices, startRename } from './panels.js';
 import { MANAGE, render } from './render.js';
 import { data, save, state } from './state.js';
 import { $, toast } from './util.js';
 
 // ---- Events ----------------------------------------------------------------------------------
 $('deviceList').addEventListener('click', e => {
+  const named = e.target.closest('[data-rename]');
+  if (named) { const d = device(named.dataset.rename); if (d && !capture) startRename(d); return; }
   const row = e.target.closest('[data-dev]'); if (!row) return;
   const id = row.dataset.dev;
-  if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+  const key = keyOf(id);
+  if (state.selected.has(key)) state.selected.delete(key); else state.selected.add(key);
   save(); renderDevices(); render();
   const again = $('deviceList').querySelector(`[data-dev="${CSS.escape(id)}"]`); if (again) again.focus();     // the rows are drawn anew
 });
@@ -36,11 +39,18 @@ $('players').addEventListener('click', e => {
   state.player = +b.dataset.player; save();
   if (isMame()) render(); else loadTarget();      // MAME's players all arrive together; other emulators are read a port at a time
 });
+// "Looks like": the controller file chosen by hand for a controller, or "" to go by its name
+$('panels').addEventListener('change', async e => {
+  const s = e.target.closest('[data-looks]'), d = s && device(s.dataset.looks);
+  if (!d) return;
+  try { await saveDevice(d, { controller: s.value }); } catch (err) { toast(err.message, true); }
+  renderDevices(); render();
+});
 // Saves where the buttons have been dragged to as a controller file in the user's config folder
 $('panels').addEventListener('click', async e => {
   const b = e.target.closest('[data-savelayout]'), d = b && device(b.dataset.savelayout);
   if (!d || busy) return;
-  const at = id => { const p = state.positions[`${d.id}:${id}`] || defaultPos(d, id); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; };
+  const at = id => { const p = state.positions[`${d.key}:${id}`] || defaultPos(d, id); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; };
   const count = padCount(d), layout = { stick: at('stick') };
   for (let i = 0; i < count; i++) layout[i + 1] = at(i);
   try {

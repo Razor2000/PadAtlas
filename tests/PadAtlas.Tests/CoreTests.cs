@@ -502,7 +502,7 @@ public class CoreTests
         var s = new Settings();
         s.Use("mame", @"C:\mame");
         s.Save();
-        Check.True(File.ReadAllText(file).Contains("\"Version\": 1"), "the version is written");
+        Check.True(File.ReadAllText(file).Contains($"\"Version\": {Settings.CurrentVersion}"), "the version is written");
         Check.True(!File.Exists(file + ".tmp"), "no part-written file is left behind");
         var back = Settings.Load();
         Check.Equal(@"C:\mame", back.EmulatorPaths["mame"]);
@@ -534,6 +534,46 @@ public class CoreTests
         Check.Equal(1, kept.Length);
         Check.True(File.ReadAllText(kept[0]).Contains("SomethingLater"), "the newer file is kept whole");
     });
+
+    [Test, DisplayName("settings: a device's own name and controller file are kept by key, and an empty one is forgotten")]
+    public void DeviceSettingsAreKept() => InHome(home =>
+    {
+        var api = new Api();
+        JsonElement Ask(object body, int status = 200)
+        {
+            var (got, json) = api.HandleAsync("/api/device/save", JsonSerializer.Serialize(body)).Result;
+            Check.Equal(status, got, json);
+            return JsonDocument.Parse(json).RootElement;
+        }
+        var devices = Ask(new { key = "1234:5678", name = "  Picade  ", controller = "", seen = "Picade Player X USB" }).GetProperty("devices");
+        var picade = devices.GetProperty("1234:5678");
+        Check.Equal("Picade", picade.GetProperty("name").GetString());
+        Check.Equal(JsonValueKind.Null, picade.GetProperty("controller").ValueKind);
+        Check.Equal("Picade Player X USB", picade.GetProperty("seen").GetString());
+
+        Ask(new { key = "28de:1142", name = "", controller = "Steam Controller", seen = "Steam Controller" });
+        var back = Settings.Load();
+        Check.True(back.Devices.Count == 2 && back.Devices["28de:1142"].Controller == "Steam Controller" && back.Devices["28de:1142"].Name is null,
+                   "both are in settings.json");
+        Check.True(new Api().HandleAsync("/api/state", "").Result.Body.Contains("\"1234:5678\""), "and given to the page with the state");
+
+        Ask(new { key = "1234:5678", name = "", controller = "" });
+        Check.True(!Settings.Load().Devices.ContainsKey("1234:5678"), "nothing left to keep: the device is forgotten");
+
+        Ask(new { key = "1234:5678", name = new string('x', Settings.MaxDeviceName + 1) }, 400);
+        Ask(new { key = "1234:5678", name = "two\nlines" }, 400);
+        Ask(new { key = "", name = "No key" }, 400);
+        Check.True(!Settings.Load().Devices.ContainsKey("1234:5678"), "a refused name saves nothing");
+        Check.True(Log.Tail(50).Any(l => l.Contains("/api/device/save")), "a change is in the log");
+    });
+
+    [Test, DisplayName("controllers: an ID is four hex digits, or nothing when the system gives none")]
+    public void PadIdsAreHex()
+    {
+        Check.Equal("045e", HostPad.Hex(0x045E));
+        Check.Equal("28de", HostPad.Hex(0x28DE));
+        Check.True(HostPad.Hex(0) is null && HostPad.Hex(0x10000) is null, "none, or too big");
+    }
 
     [Test, DisplayName("backups: the newest copies of a file are kept, and a restore can itself be undone")]
     public void BackupsArePrunedAndRestored()
@@ -705,6 +745,18 @@ public class CoreTests
         Check.Equal("0, 0", string.Join(", ", (SteamController.Parse(r) ?? throw new Failed("an input report wasn't read")).Axes));
         r[2] = 0x04;                                         // a battery report
         Check.True(SteamController.Parse(r) is null, "only input reports are read");
+    }
+
+    [Test, DisplayName("a Steam Controller with nothing pressed is still there: its status report says so")]
+    public void SteamControllerStaysWhileIdle()
+    {
+        // The starts of reports from a real wireless receiver with Steam running: a status, then a state
+        byte[] status = [0x01, 0x00, 0x04, 0x0B, 0x10, 0x07, 0, 0], state = [0x01, 0x00, 0x01, 0x3C, 0x96, 0x1A, 0, 0];
+        Check.Equal(true, SteamController.Present(status), "status");
+        Check.Equal(true, SteamController.Present(state), "state");
+        Check.Equal(false, SteamController.Present([0x01, 0x00, 0x03, 0x01, 0x01]), "the receiver says it has gone");
+        Check.Equal(true, SteamController.Present([0x01, 0x00, 0x03, 0x01, 0x02]), "and that it is back");
+        Check.True(SteamController.Present([0x02, 0x00, 0x04, 0, 0]) is null && SteamController.Present([0x01]) is null, "anything else says nothing");
     }
 
     // ---- The page's wording: a line asked for must be in the language file, and none is left unused ----
