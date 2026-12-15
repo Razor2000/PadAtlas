@@ -1,7 +1,7 @@
 // ---- Loading ---------------------------------------------------------------------------------
 import { api } from './api.js';
 import { cfg, emuDef, general, setConfig } from './config.js';
-import { refreshDevices, useHost, watchHost } from './devices.js';
+import { refreshDevices, useDirect, useHost, watchDirect, watchHost } from './devices.js';
 import { has, mameGame } from './mame.js';
 import { renderDevices } from './panels.js';
 import { emu, message, render } from './render.js';
@@ -41,7 +41,7 @@ export async function init() {
   refreshDevices(); renderDevices(); render();
   if (failure) { $('emulators').innerHTML = `<p class="none">${esc(failure)}</p>`; message(failure, true); return; }
   if (data.settingsNote) toast(data.settingsNote, true, 20000);
-  if (useHost()) watchHost();
+  if (useHost()) watchHost(); else if (useDirect()) watchDirect();
   await loadTarget();
   // MAME is also what lists the connected devices, so ask it even when another emulator is showing
   if (!data.mameDevices && emu('mame').found)

@@ -24,10 +24,12 @@ import { data, save, state } from './state.js';
 import { $, toast } from './util.js';
 
 // ---- Events ----------------------------------------------------------------------------------
-$('deviceList').addEventListener('change', e => {
-  const id = e.target.dataset.dev; if (!id) return;
-  if (e.target.checked) state.selected.add(id); else state.selected.delete(id);
+$('deviceList').addEventListener('click', e => {
+  const row = e.target.closest('[data-dev]'); if (!row) return;
+  const id = row.dataset.dev;
+  if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
   save(); renderDevices(); render();
+  const again = $('deviceList').querySelector(`[data-dev="${CSS.escape(id)}"]`); if (again) again.focus();     // the rows are drawn anew
 });
 $('players').addEventListener('click', e => {
   const b = e.target.closest('[data-player]'); if (!b || b.disabled) return;

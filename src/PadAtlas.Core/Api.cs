@@ -110,6 +110,7 @@ public class Api
                 "/api/about" => About(),
                 "/api/diagnostics" => new { text = Diagnostics() },
                 "/api/input" => Input(),
+                "/api/input/direct" => InputDirect(),
                 _ => throw new AppException("Unknown request."),
             };
             if (Changes.Contains(route)) Log.Info($"{route} {req.Id ?? req.Game ?? req.Name}: done");
@@ -145,6 +146,9 @@ public class Api
 
     /// <summary>The controllers plugged into this computer and what is pressed on them now. Changes nothing, so it needs no turn-taking.</summary>
     public static object Input() => new { pads = HostInput.Read() };
+
+    /// <summary>Only the controllers PadAtlas reads itself (a Steam Controller), which the browser beside it can't see.</summary>
+    public static object InputDirect() => new { pads = HostInput.ReadDirect() };
 
     /// <summary>Everything in the config folder, for the page: it draws both sides from this.</summary>
     object ConfigForPage() => new

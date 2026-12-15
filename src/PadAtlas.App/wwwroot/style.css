@@ -65,13 +65,15 @@ select, input[type=text], #gameInput { background: var(--panel2); color: var(--t
 #players button.sel { background: var(--link); color: var(--on-link); font-weight: 650; }
 #players button:disabled { color: var(--dim); cursor: default; }
 
-/* Device list and one panel per ticked device (left) */
-#deviceList { max-height: 132px; overflow-y: auto; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.dev { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 13.5px; cursor: pointer; border-top: 1px solid var(--line); }
+/* Device list and one panel per chosen device (left) */
+#deviceList { max-height: 168px; overflow-y: auto; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.dev { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 12px; font: inherit; font-size: 13.5px; color: var(--text); text-align: left; background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
 .dev:first-child { border-top: 0; }
+.dev:hover:not(.sel) { background: var(--hover-bg); }
 .dev.sel { background: var(--sel-bg); }
-.dev .dn { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.dev small { color: var(--muted); font-size: 12px; }
+.dev .tick { flex: 0 0 1em; font-weight: 700; color: var(--link); }
+.dev b { white-space: nowrap; }
+.dev small { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm { margin-left: auto; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .mm select { font-size: 12.5px; padding: 3px 6px; }
 #versionSel { max-width: 130px; }

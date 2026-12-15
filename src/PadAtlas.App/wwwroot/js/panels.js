@@ -4,6 +4,7 @@ import { capture } from './capture.js';
 import { ctrlDef, devices, isSel, mameOf, mouseMode, padCount } from './devices.js';
 import { render } from './render.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, save, state } from './state.js';
+import { t } from './text.js';
 import { $, esc } from './util.js';
 
 export function defaultPos(d, id) {
@@ -72,7 +73,9 @@ export function syncPanels() {
   const want = devices.filter(d => isSel(d.id));
   for (const id of Object.keys(panels)) if (!want.some(d => d.id === id)) { panels[id].root.remove(); delete panels[id]; }
   want.forEach((d, at) => {
-    const p = panels[d.id] || (panels[d.id] = makePanel(d));
+    // A controller found after the page drew a stand-in for it gets its own labels and layout
+    if (panels[d.id] && panels[d.id].name !== d.name) { panels[d.id].root.remove(); delete panels[d.id]; }
+    const p = panels[d.id] || (panels[d.id] = Object.assign(makePanel(d), { name: d.name }));
     if ($('panels').children[at] !== p.root) $('panels').insertBefore(p.root, $('panels').children[at] || null);   // device order
     if (d.kind !== 'pad') return;
     const count = padCount(d), labels = ctrlDef(d).labels || {};
@@ -100,14 +103,17 @@ export function renderDevices() {
     if (d.kind === 'pad') {
       const m = mameOf('joystick').find(x => x.index === d.n);
       const buttons = m ? m.items.filter(i => /^BUTTON/.test(i)).length : d.pad ? d.pad.buttons.length : 0;
-      return [`Controller ${d.n}`, d.pad ? 'connected' : 'press a button on it to connect', buttons ? `${buttons} buttons` : ''].filter(Boolean).join(' · ');
+      return [`Controller ${d.n}`, d.pad ? 'connected' : 'press a button on it to connect', buttons ? `${buttons} buttons` : '',
+              d.pad && d.pad.direct ? t('devices.direct') : ''].filter(Boolean).join(' · ');
     }
     if (d.kind === 'keyboard') { const k = mameOf('keyboard').length; return k > 1 ? `${k} keyboards found, used as one` : 'Any key'; }
     const m = mameOf('mouse')[0];
     return [m ? m.name : '', `${mouseButtons()} buttons`,
             state.target === 'mame' && m ? { off: 'off in MAME', mouse: 'on in MAME as a mouse', gun: 'on in MAME as a light gun' }[mouseMode()] : ''].filter(Boolean).join(' · ');
   };
+  // One row per device; clicking a row picks it or puts it back. The tick is there so the choice isn't shown by colour alone.
+  $('deviceList').setAttribute('aria-label', t('devices.label'));
   $('deviceList').innerHTML = devices.map(d =>
-    `<label class="dev${isSel(d.id) ? ' sel' : ''}"><input type="checkbox" data-dev="${d.id}"${isSel(d.id) ? ' checked' : ''}>
-     <span class="dn"><b>${esc(d.name)}</b><small>${esc(detail(d))}</small></span></label>`).join('');
+    `<button type="button" class="dev${isSel(d.id) ? ' sel' : ''}" data-dev="${d.id}" aria-pressed="${isSel(d.id)}">
+     <span class="tick" aria-hidden="true">${isSel(d.id) ? '✓' : ''}</span><b>${esc(d.name)}</b><small title="${esc(detail(d))}">${esc(detail(d))}</small></button>`).join('');
 }

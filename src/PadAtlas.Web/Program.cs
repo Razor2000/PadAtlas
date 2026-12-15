@@ -44,7 +44,8 @@ app.MapPost("/api/{**rest}", async (HttpContext http) =>
         return Refuse(415, "Requests must be JSON.");
 
     // What is pressed right now is asked for many times a second and must not wait behind a change being saved
-    if (http.Request.Path == "/api/input") return Results.Json(Api.Input(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    if (http.Request.Path == "/api/input" || http.Request.Path == "/api/input/direct")
+        return Results.Json(http.Request.Path == "/api/input" ? Api.Input() : Api.InputDirect(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
     using var reader = new StreamReader(http.Request.Body, Encoding.UTF8);
     var body = await reader.ReadToEndAsync();
