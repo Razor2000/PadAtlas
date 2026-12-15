@@ -21,19 +21,28 @@ export const useHost = () => {
   if (!data.hostInput || data.canBrowse !== false || asked === 'browser') return false;
   return asked === 'host' || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 };
+const asPad = p => ({ id: p.name, hat: p.hat, axes: p.axes, direct: p.direct,
+  buttons: p.buttons.map(b => ({ pressed: b, value: b ? 1 : 0 })) });
 export async function watchHost() {
   for (;;) {
-    try {
-      hostPads = (await api('input')).pads.map(p => ({ id: p.name, hat: p.hat, axes: p.axes,
-        buttons: p.buttons.map(b => ({ pressed: b, value: b ? 1 : 0 })) }));
-    } catch { hostPads = []; }
+    try { hostPads = (await api('input')).pads.map(asPad); } catch { hostPads = []; }
     await new Promise(r => setTimeout(r, 50));
+  }
+}
+// The controllers PadAtlas reads itself (a Steam Controller without Steam) are added to the browser's own,
+// unless ?input=browser asks for the browser's alone. Looked for once a second, and read as often as the browser's once one is there.
+export const useDirect = () => !!data.hostInput && new URLSearchParams(location.search).get('input') !== 'browser';
+export let directPads = [];
+export async function watchDirect() {
+  for (;;) {
+    try { directPads = (await api('input/direct')).pads.map(asPad); } catch { directPads = []; }
+    await new Promise(r => setTimeout(r, directPads.length ? 50 : 1000));
   }
 }
 
 // Controllers are numbered as MAME numbers them when it has told us; ones only the browser sees come after
 export function refreshDevices() {
-  const pads = hostPads || [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+  const pads = hostPads || [...[...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean), ...directPads];
   const joys = (data.mameDevices || []).filter(d => d.class === 'joystick').sort((a, b) => a.index - b.index);
   const list = joys.map(j => ({ id: 'joy' + j.index, kind: 'pad', n: j.index, name: j.name, pad: null }));
   const free = [...pads];

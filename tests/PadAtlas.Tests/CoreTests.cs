@@ -683,6 +683,30 @@ public class CoreTests
         Check.True(!Config.Load(Shipped).Keys.ContainsKey("$schema"), "\"$schema\" in keys.json is not a key");
     }
 
+    // ---- The Steam Controller's reports ----
+    [Test, DisplayName("a Steam Controller report gives its buttons, stick and d-pad")]
+    public void SteamControllerReportsAreRead()
+    {
+        var r = new byte[64];
+        r[0] = 0x01; r[2] = 0x01; r[3] = 0x3C;
+        r[8] = 0b1000_0001;                                  // A, and RT pulled all the way
+        r[9] = 0b0010_0001;                                  // Steam, and the left pad clicked at its top
+        r[10] = 0b0100_0000;                                 // the stick clicked
+        BitConverter.TryWriteBytes(r.AsSpan(16), (short)32767);      // stick right
+        BitConverter.TryWriteBytes(r.AsSpan(18), (short)32767);      // and up
+        var s = SteamController.Parse(r) ?? throw new Failed("an input report wasn't read");
+        Check.Equal(SteamController.Buttons.Length, s.Buttons.Length, "one value per named button");
+        var pressed = string.Join(", ", s.Buttons.Select((b, i) => b ? SteamController.Buttons[i] : null).OfType<string>());
+        Check.Equal("A, RT, Steam, Stick click", pressed);
+        Check.Equal("1, -1", string.Join(", ", s.Axes), "up is negative");
+        Check.Equal("0, -1", string.Join(", ", s.Hat));
+
+        r[10] |= 0b0000_1000;                                // a thumb on the left pad: those bytes are the pad's, not the stick's
+        Check.Equal("0, 0", string.Join(", ", (SteamController.Parse(r) ?? throw new Failed("an input report wasn't read")).Axes));
+        r[2] = 0x04;                                         // a battery report
+        Check.True(SteamController.Parse(r) is null, "only input reports are read");
+    }
+
     // ---- The page's wording: a line asked for must be in the language file, and none is left unused ----
     [Test, DisplayName("every line of wording the page asks for is in lang/en.js, and every line there is used")]
     public void WordingLinesMatchTheirUses()

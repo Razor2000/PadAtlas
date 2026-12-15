@@ -26,7 +26,7 @@ window.T = (() => {
     cell: (name, i) => q(`#mapRows tr[data-k="${row(name)}"]`).children[i].textContent,
     ready: () => until(() => rows.length > 3 && !busy, 20000),
     // ticking one redraws the list, so it is looked at afresh each time
-    async tickAll() { for (let cb; (cb = q('#deviceList input[data-dev]:not(:checked)'));) { cb.click(); await wait(40); } await wait(80); },
+    async tickAll() { for (let row; (row = q('#deviceList [data-dev][aria-pressed="false"]'));) { row.click(); await wait(40); } await wait(80); },
     async select(sel, value) { const s = q(sel); s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(120); },
     async open(name) { click(q(`#mapRows tr[data-k="${row(name)}"] td`)); await wait(60); },
     async player(n) { click(q(`#players [data-player="${n}"]`)); await wait(150); },

@@ -7,8 +7,9 @@ namespace PadAtlas.Core;
 /// <summary>
 /// A controller plugged into this computer and what is pressed on it now. Axes run from -1 to 1,
 /// the first two being the stick's X and Y; Hat is the d-pad as [x, y], each -1, 0 or 1, or null if it has none.
+/// Direct: read by PadAtlas from the device itself, so a browser on this computer doesn't see it.
 /// </summary>
-public record HostPad(int Index, string Name, bool[] Buttons, double[] Axes, int[]? Hat);
+public record HostPad(int Index, string Name, bool[] Buttons, double[] Axes, int[]? Hat, bool Direct = false);
 
 /// <summary>
 /// Reads the controllers plugged into the computer PadAtlas is running on, for when the page is
@@ -21,13 +22,26 @@ public static class HostInput
 
     public static List<HostPad> Read()
     {
+        List<HostPad> pads = [];
         try
         {
-            if (OperatingSystem.IsWindows()) return Windows.Read();
-            if (OperatingSystem.IsLinux()) return Linux.Read();
+            if (OperatingSystem.IsWindows()) pads = Windows.Read();
+            if (OperatingSystem.IsLinux()) pads = Linux.Read();
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException) { }
-        return [];
+        var next = pads.Count == 0 ? 1 : pads.Max(p => p.Index) + 1;
+        return [.. pads, .. ReadDirect().Select((p, i) => p with { Index = next + i })];
+    }
+
+    /// <summary>
+    /// Only the controllers PadAtlas reads itself, which no browser sees: the page in the window
+    /// asks for these and gets the rest from the browser. Linux's driver already makes the Steam
+    /// Controller a joystick, so this is Windows only.
+    /// </summary>
+    public static List<HostPad> ReadDirect()
+    {
+        try { return SteamController.Read(); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException) { return []; }
     }
 
     // ---- Windows -------------------------------------------------------------------------------

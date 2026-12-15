@@ -1,0 +1,22 @@
+{
+  "$schema": "../schema/controller.schema.json",
+  // Valve's Steam Controller (2015). Without Steam running, PadAtlas reads it itself on Windows;
+  // the buttons are numbered in the order src/PadAtlas.Core/SteamController.cs reads them.
+  "name": "Steam Controller",
+  "match": ["Steam Controller"],
+  "buttons": 15,
+  "layout": {
+    "stick": [22, 52],
+    "1": [79, 77], "2": [90, 63], "3": [68, 63], "4": [79, 49],
+    "5": [24, 24], "6": [76, 24], "7": [10, 24], "8": [90, 24],
+    "9": [40, 50], "10": [56, 50], "11": [48, 34],
+    "12": [32, 90], "13": [66, 90],
+    "14": [10, 80], "15": [54, 75]
+  },
+  "labels": {
+    "1": "A", "2": "B", "3": "X", "4": "Y",
+    "5": "LB", "6": "RB", "7": "LT", "8": "RT",
+    "9": "Back", "10": "Start", "11": "Steam",
+    "12": "L grip", "13": "R grip", "14": "Stick", "15": "R pad"
+  }
+}

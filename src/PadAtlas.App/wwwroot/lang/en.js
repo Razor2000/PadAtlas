@@ -5,6 +5,10 @@
 // Not everything is here yet. The page's other modules still hold their own wording; it moves
 // here a module at a time, and new wording starts here.
 export default {
+  // The list of devices
+  'devices.label': 'My devices. Click one to map it, click again to leave it out.',
+  'devices.direct': 'emulators see it only while Steam runs',
+
   // Backups, on the Emulators page
   'backup.restore': 'Restore',
   'backup.restoreNamed': 'Restore {file} as it was on {when}',

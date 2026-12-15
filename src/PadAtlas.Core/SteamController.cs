@@ -1,0 +1,180 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
+
+namespace PadAtlas.Core;
+
+/// <summary>
+/// Valve's Steam Controller, read from its own USB interface. Without Steam running it tells Windows
+/// it is a keyboard and a mouse, so neither the joystick API nor a browser sees a controller; its
+/// state still arrives as reports on a vendor-defined HID interface, which is what this reads.
+/// Read only: nothing is sent to the controller, so it keeps working as a keyboard and mouse too.
+/// </summary>
+public static class SteamController
+{
+    public const string Name = "Steam Controller";
+
+    /// <summary>The names of the buttons in the order they are numbered, for the controller's config file.</summary>
+    public static readonly string[] Buttons =
+        ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "Steam", "Left grip", "Right grip", "Stick click", "Right pad click"];
+
+    /// <summary>
+    /// The state in one input report: the 64 bytes after the report number. Null for any other
+    /// report (battery, connection). The layout is the one Linux's hid-steam driver reads.
+    /// </summary>
+    public static (bool[] Buttons, double[] Axes, int[] Hat)? Parse(ReadOnlySpan<byte> r)
+    {
+        if (r.Length < 24 || r[0] != 0x01 || r[2] != 0x01) return null;
+        byte b8 = r[8], b9 = r[9], b10 = r[10];
+        static bool Bit(byte b, int n) => (b & (1 << n)) != 0;
+        bool[] buttons =
+        [
+            Bit(b8, 7), Bit(b8, 5), Bit(b8, 6), Bit(b8, 4),       // A B X Y
+            Bit(b8, 3), Bit(b8, 2), Bit(b8, 1), Bit(b8, 0),       // LB RB, then LT RT pulled all the way
+            Bit(b9, 4), Bit(b9, 6), Bit(b9, 5),                   // Back Start Steam
+            Bit(b9, 7), Bit(b10, 0),                              // the grips at the back
+            Bit(b10, 6), Bit(b10, 2),                             // stick click, right pad click
+        ];
+        // The stick and the left pad share these bytes: while the pad is touched they are the pad's
+        bool padTouched = Bit(b10, 3), both = Bit(b10, 7);
+        double x = 0, y = 0;
+        if (!padTouched || both)
+        {
+            x = Math.Clamp(BitConverter.ToInt16(r[16..18]) / 32767.0, -1, 1);
+            y = Math.Clamp(-BitConverter.ToInt16(r[18..20]) / 32767.0, -1, 1);      // up is negative, as for every other controller
+        }
+        // Clicking the left pad near an edge is the d-pad
+        int[] hat = [Bit(b9, 1) ? 1 : Bit(b9, 2) ? -1 : 0, Bit(b9, 3) ? 1 : Bit(b9, 0) ? -1 : 0];
+        return (buttons, [x, y], hat);
+    }
+
+    public static List<HostPad> Read() => OperatingSystem.IsWindows() ? Windows.Read() : [];
+
+    [SupportedOSPlatform("windows")]
+    static class Windows
+    {
+        // 0x1102 is the controller on a cable, 0x1142 the wireless receiver (one interface per controller paired with it)
+        static readonly string[] Products = ["vid_28de&pid_1102", "vid_28de&pid_1142"];
+
+        sealed class Pad
+        {
+            public required string Path;
+            public bool[] Buttons = [];
+            public double[] Axes = [0, 0];
+            public int[] Hat = [0, 0];
+            public long Heard;                   // when its last input report came, from Environment.TickCount64
+            public volatile bool Gone;
+        }
+
+        static readonly ConcurrentDictionary<string, Pad> Pads = new(StringComparer.OrdinalIgnoreCase);
+        static readonly HashSet<string> NotReports = new(StringComparer.OrdinalIgnoreCase);      // its keyboard and mouse: Windows' own, and they won't open
+        static DateTime scanned = DateTime.MinValue;
+        static readonly object Gate = new();
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct DeviceInterfaceData { public uint Size; public Guid Class; public uint Flags; public nint Reserved; }
+
+        [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid guid);
+        [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle device, out nint data);
+        [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(nint data);
+        [DllImport("hid.dll")] static extern int HidP_GetCaps(nint data, byte[] caps);
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern nint SetupDiGetClassDevsW(ref Guid guid, nint enumerator, nint parent, uint flags);
+        [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(nint set, nint info, ref Guid guid, uint index, ref DeviceInterfaceData data);
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern bool SetupDiGetDeviceInterfaceDetailW(nint set, ref DeviceInterfaceData data, nint detail, uint size, out uint needed, nint info);
+        [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(nint set);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint creation, uint flags, nint template);
+
+        const uint Present = 0x2, InterfaceDevices = 0x10, GenericRead = 0x80000000, ShareAll = 3, OpenExisting = 3;
+
+        /// <summary>The paths of the Steam Controller interfaces plugged in now.</summary>
+        static List<string> Paths()
+        {
+            var found = new List<string>();
+            HidD_GetHidGuid(out var hid);
+            var set = SetupDiGetClassDevsW(ref hid, 0, 0, Present | InterfaceDevices);
+            if (set == -1) return found;
+            try
+            {
+                for (uint i = 0; ; i++)
+                {
+                    var data = new DeviceInterfaceData { Size = (uint)Marshal.SizeOf<DeviceInterfaceData>() };
+                    if (!SetupDiEnumDeviceInterfaces(set, 0, ref hid, i, ref data)) break;
+                    SetupDiGetDeviceInterfaceDetailW(set, ref data, 0, 0, out var needed, 0);
+                    if (needed == 0) continue;
+                    var detail = Marshal.AllocHGlobal((int)needed);
+                    try
+                    {
+                        Marshal.WriteInt32(detail, IntPtr.Size == 8 ? 8 : 6);       // the size of the struct's fixed part, which differs by bitness
+                        if (!SetupDiGetDeviceInterfaceDetailW(set, ref data, detail, needed, out _, 0)) continue;
+                        var path = Marshal.PtrToStringUni(detail + 4);
+                        if (path is not null && Products.Any(p => path.Contains(p, StringComparison.OrdinalIgnoreCase))) found.Add(path);
+                    }
+                    finally { Marshal.FreeHGlobal(detail); }
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+            return found;
+        }
+
+        static void Scan()
+        {
+            lock (Gate)
+            {
+                if (DateTime.UtcNow - scanned < TimeSpan.FromSeconds(2)) return;
+                scanned = DateTime.UtcNow;
+                foreach (var gone in Pads.Where(p => p.Value.Gone).Select(p => p.Key).ToList()) Pads.TryRemove(gone, out _);
+                foreach (var path in Paths())
+                {
+                    if (Pads.ContainsKey(path) || NotReports.Contains(path)) continue;
+                    var handle = CreateFileW(path, GenericRead, ShareAll, 0, OpenExisting, 0, 0);
+                    var length = handle.IsInvalid ? 0 : VendorReportLength(handle);
+                    if (length < 25) { handle.Dispose(); NotReports.Add(path); continue; }
+                    var pad = new Pad { Path = path };
+                    Pads[path] = pad;
+                    new Thread(() => Listen(handle, length, pad)) { IsBackground = true, Name = "PadAtlas Steam Controller" }.Start();
+                }
+            }
+        }
+
+        /// <summary>How long the interface's input reports are, if it is the vendor-defined one; 0 otherwise.</summary>
+        static int VendorReportLength(SafeFileHandle handle)
+        {
+            if (!HidD_GetPreparsedData(handle, out var data)) return 0;
+            try
+            {
+                var caps = new byte[64];      // HIDP_CAPS: usage, usage page, input report length, ...
+                if (HidP_GetCaps(data, caps) != 0x110000) return 0;      // HIDP_STATUS_SUCCESS
+                return BitConverter.ToUInt16(caps, 2) >= 0xFF00 ? BitConverter.ToUInt16(caps, 4) : 0;
+            }
+            finally { HidD_FreePreparsedData(data); }
+        }
+
+        static void Listen(SafeFileHandle handle, int length, Pad pad)
+        {
+            try
+            {
+                using var stream = new FileStream(handle, FileAccess.Read, length, false);
+                var report = new byte[length];
+                while (true)
+                {
+                    stream.ReadExactly(report);
+                    if (Parse(report.AsSpan(1)) is not { } state) continue;      // the first byte is the report number
+                    (pad.Buttons, pad.Axes, pad.Hat) = state;
+                    pad.Heard = Environment.TickCount64;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or EndOfStreamException or OperationCanceledException) { }
+            finally { pad.Gone = true; handle.Dispose(); }       // unplugged
+        }
+
+        public static List<HostPad> Read()
+        {
+            Scan();
+            // A receiver with no controller switched on sends nothing; a controller sends many reports a second
+            var now = Environment.TickCount64;
+            return [.. Pads.Values.Where(p => !p.Gone && p.Heard > 0 && now - p.Heard < 3000).OrderBy(p => p.Path, StringComparer.Ordinal)
+                .Select((p, i) => new HostPad(i + 1, Name, p.Buttons, p.Axes, p.Hat, Direct: true))];
+        }
+    }
+}

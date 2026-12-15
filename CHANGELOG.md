@@ -13,6 +13,12 @@ What changed in each version, for people who use PadAtlas. The format follows
   top line names that input and everything mapped to it.
 - The MAME overlay lists, under each button's name, what each player presses for it, and lights a
   player's line in their own colour while they press.
+- Valve's Steam Controller is found on Windows even when Steam isn't running, with its own layout
+  and button names. PadAtlas reads it itself; emulators only see it while Steam is running.
+
+### Changed
+
+- "My devices" is a plain scrolling list: click a device to map it, click it again to leave it out.
 
 ## [0.2.0] - 2026-12-14
 
