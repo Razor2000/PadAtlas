@@ -117,3 +117,21 @@ T.check('the keyboard is under player 2, where MAME has keys for it', kbOn2() &&
 T.click(card(2).querySelector('[data-unlink="kb"]')); await T.wait(120);
 T.check('× takes it off player 2 only: its keys come off player 2\'s controls, waiting for Update', !kbOn2() && /KEYCODE_/.test(seqOf('P1_BUTTON1'))
         && !names(2).some(x => /Keyboard/.test(x)) && names(1).some(x => /Keyboard/.test(x)) && /changes waiting/.test(T.q('#changes').textContent), names(2).join() + ' | ' + seqOf('P2_BUTTON1'));
+
+// Who plays with what is kept for each emulator and controller type. The mouse is put on player 2
+// for the arcade stick; the light gun has its own links, read from the light gun's controls.
+await pick('mouse', 2);
+T.check('the mouse added to player 2 for the arcade stick is under player 2', names(2).some(x => /Mouse/.test(x)), names(2).join());
+const stale = () => document.body.classList.contains('loading') && T.q('#homeCols').inert && T.q('#changes').inert && getComputedStyle(T.q('#homeCols')).pointerEvents === 'none';
+T.q('#typeSel').value = 'gun'; T.q('#typeSel').dispatchEvent(new Event('change', { bubbles: true }));
+// While an emulator's controls are being read, what is on show is greyed and can't be used
+T.check('choosing another controller type greys the players screen and stops its clicks while MAME is read', stale() && !T.q('header').inert && /Reading the general controls/.test(T.q('#homeMsg').textContent),
+        `${document.body.className} | ${T.q('#homeMsg').textContent}`);
+await T.until(() => !document.body.classList.contains('loading'), 5000);
+T.check('and it is in use again once they are read', !T.q('#homeCols').inert && !T.q('#changes').inert && getComputedStyle(T.q('#homeCols')).pointerEvents !== 'none' && !T.q('#homeMsg').textContent, document.body.className);
+const gunX = n => /(MOUSE|GUN)CODE_1_XAXIS/.test(padatlas.data.fields.find(f => f.token === `P${n}_LIGHTGUN_X`).seq.standard);
+T.check('the light gun shows the mouse where it aims the gun, and not under player 2 because the arcade stick had it there',
+        [1, 2, 3, 4].every(n => names(n).some(x => /Mouse/.test(x)) === gunX(n)) && !gunX(2), [1, 2, 3, 4].map(n => `${n}: ${names(n).join()} ${gunX(n)}`).join(' | '));
+T.check('the links are kept apart, by emulator and controller type', !!state.links['mame|gun'] && state.links['mame|arcade'][2].includes('mouse') && state.players === state.links['mame|gun'], Object.keys(state.links).join());
+await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+T.check('and back on the arcade stick the mouse is under player 2 again', names(2).some(x => /Mouse/.test(x)), names(2).join());

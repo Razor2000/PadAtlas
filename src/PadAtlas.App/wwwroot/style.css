@@ -345,3 +345,7 @@ label.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13.
 #homeMsg .msg { margin-bottom: 14px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 13.5px; }
 #homeMsg .msg.err { border-color: var(--err-line); color: var(--err); }
 #about { overflow-wrap: anywhere; }      /* a long folder name wraps rather than widening the page */
+
+/* While an emulator's controls are being read (js/load.js): what is about to be replaced is greyed, and
+   can't be clicked. What the page says meanwhile stays clear. */
+body.loading #changes, body.loading #homeCols, body.loading #left, body.loading #below { opacity: .4; pointer-events: none; }

@@ -5,8 +5,9 @@ window.PAD = { id: 'Test Pad (Vendor: 1234 Product: 5678)', index: 0, connected:
   buttons: [...Array(16)].map(() => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
 navigator.getGamepads = () => [window.PAD];
 // The page opens on the players screen; the tests start on the controller's own page, for player 1,
-// unless they say otherwise
-localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', linked: 2, players: { 1: ['joy1'] } }));
+// unless they say otherwise. Links are kept for each emulator and controller type the tests open on.
+const START = { 1: ['joy1'] };
+localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', links: { 'mame|arcade': START, 'mame|game|sf2ce': START, 'dolphin|gc': START, 'retroarch|retropad': START } }));
 
 window.T = (() => {
   const results = [];

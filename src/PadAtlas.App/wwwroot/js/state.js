@@ -14,10 +14,11 @@ export const state = {
   positions: saved.positions || {}, confirmed: new Set(saved.confirmed || []),
   counts: saved.counts || {},
   // Which devices each player plays with, by key: { "1": ["16d0:0ec4", "kb"], "2": ["28de:1142"] }. A controller
-  // belongs to one player; the keyboard and the mouse can belong to several (see players.js). Nothing
-  // is linked until the user links it: links kept before they were made by dragging (linked < 2) came
-  // from devices ticked only to see them, so they start over.
-  players: (saved.linked || 0) >= 2 && saved.players || {},
+  // belongs to one player; the keyboard and the mouse can belong to several (see players.js). Kept
+  // apart for each emulator and controller type (and each MAME game), under linksKey(): a mouse that
+  // aims the light gun isn't player 1's on the arcade stick. state.players is the one on show.
+  // Nothing is linked until the user links it or the emulator's controls say so.
+  links: saved.links || {},
   // 'players' for the players screen the page opens on, 'detail' for one device's own page: its buttons
   // and what they drive for "player". "device" is that device's key.
   view: saved.view === 'detail' ? 'detail' : 'players', device: saved.device || '',
@@ -34,8 +35,14 @@ export const state = {
 // A game named on the command line arrives as #game=<name> and wins over the remembered one
 export const hashGame = hashArgs.get('game');
 if (hashGame) { state.target = 'mame'; state.type = 'game'; state.game = hashGame.toLowerCase(); state.view = 'detail'; }
+// The links of the emulator and controller type on show
+export const linksKey = () => `${state.target}|${state.type}${state.type === 'game' ? `|${state.game}` : ''}`;
+Object.defineProperty(state, 'players', { get: () => state.links[linksKey()] || (state.links[linksKey()] = {}) });
+// From before links were kept apart: the one list there was (made by dragging: linked 2) is the
+// links of the emulator and type that were on show
+if (!saved.links && (saved.linked || 0) >= 2 && saved.players) state.links[linksKey()] = saved.players;
 export const save = () => store.setItem(STORE, JSON.stringify({ v: state.legacy ? 2 : 3, target: state.target, type: state.type, game: state.game, player: state.player,
-  positions: state.positions, confirmed: [...state.confirmed], players: state.players, linked: 2, view: state.view, device: state.device, pending: state.pending, written: state.written, roles: state.roles, counts: state.counts, seenIds: state.seenIds,
+  positions: state.positions, confirmed: [...state.confirmed], links: state.links, view: state.view, device: state.device, pending: state.pending, written: state.written, roles: state.roles, counts: state.counts, seenIds: state.seenIds,
   theme: state.theme }));
 
 // devices: what the user has said about each controller (their name for it, the controller file chosen), by key

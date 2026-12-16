@@ -27,6 +27,8 @@ export const keyOf = id => (device(id) || { key: id }).key;
 export const isSel = id => state.view === 'detail' && !!state.device && keyOf(id) === state.device;
 export const mine = d => data.devices[d.key] || {};      // what the user has said about it
 export const padDevices = () => devices.filter(d => d.kind === 'pad');
+// Every player's list of devices, for every emulator and controller type (state.js)
+const allLinks = () => Object.values(state.links).flatMap(players => Object.values(players));
 
 // A browser only sees the controllers of the device it is on. When the page is open on another device
 // than the one PadAtlas is running on, the controllers plugged in there are asked for instead.
@@ -119,7 +121,7 @@ function moveKey(from, to) {
   for (const [k, v] of Object.entries(state.positions)) if (keyed(k)) { if (!(moved(k) in state.positions)) state.positions[moved(k)] = v; delete state.positions[k]; }
   for (const k of [...state.confirmed]) if (keyed(k)) { state.confirmed.add(moved(k)); state.confirmed.delete(k); }
   for (const k of Object.keys(state.counts)) if (keyed(k)) { if (!(moved(k) in state.counts)) state.counts[moved(k)] = state.counts[k]; delete state.counts[k]; }
-  for (const list of Object.values(state.players)) list.forEach((k, i) => { if (keyed(k)) list[i] = moved(k); });
+  for (const list of allLinks()) list.forEach((k, i) => { if (keyed(k)) list[i] = moved(k); });
   if (keyed(state.device)) state.device = moved(state.device);
   // and the user's name for it, kept in the settings
   for (const [k, v] of Object.entries(data.devices)) if (keyed(k) && !(moved(k) in data.devices)) {
@@ -137,14 +139,14 @@ function moveLegacy(list) {
     for (const [k, v] of Object.entries(state.positions)) if (at(k) && !(to(k) in state.positions)) state.positions[to(k)] = v;
     for (const k of [...state.confirmed]) if (at(k)) state.confirmed.add(to(k));
     if (from in state.counts && !(d.key in state.counts)) state.counts[d.key] = state.counts[from];
-    for (const list of Object.values(state.players)) if (list.includes(from) && !list.includes(d.key)) list.push(d.key);
+    for (const list of allLinks()) if (list.includes(from) && !list.includes(d.key)) list.push(d.key);
   }
   if (!list.some(d => d.real)) return;
   const joy = k => /^joy\d+(:|$)/.test(k);
   for (const k of Object.keys(state.positions)) if (joy(k)) delete state.positions[k];
   for (const k of [...state.confirmed]) if (joy(k)) state.confirmed.delete(k);
   for (const k of Object.keys(state.counts)) if (joy(k)) delete state.counts[k];
-  for (const [p, list] of Object.entries(state.players)) state.players[p] = list.filter(k => !joy(k));
+  for (const players of Object.values(state.links)) for (const [p, list] of Object.entries(players)) players[p] = list.filter(k => !joy(k));
   state.legacy = false;
   save();
 }

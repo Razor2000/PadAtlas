@@ -116,10 +116,15 @@ function syncLinks(ns) {
 // With no device named (a game given on the command line), the first one that player has. Says
 // whether the screen on show changed.
 export function settleView() {
-  if (state.view === 'detail') {
-    const on = devices.filter(d => has(state.player, d.key));
-    if (!on.some(d => d.key === state.device)) {
-      state.device = state.device ? '' : (on[0] || {}).key || '';
+  // Not while the emulator's controls are being read: who plays with what there isn't known yet
+  if (state.view === 'detail' && !document.body.classList.contains('loading')) {
+    const mine = () => devices.filter(d => has(state.player, d.key));
+    const there = () => mine().some(d => d.key === state.device);
+    // The links are kept for each emulator and controller type: after choosing another, they are
+    // read from its controls before giving up on the device
+    if (!there()) syncLinks([...Array(playerCount()).keys()].map(i => i + 1));
+    if (!there()) {
+      state.device = state.device ? '' : (mine()[0] || {}).key || '';
       if (!state.device) state.view = 'players';
       save();
     }

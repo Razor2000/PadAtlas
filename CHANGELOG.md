@@ -74,6 +74,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 - The list of ticked devices and the player buttons are gone from the mapping page. It is one
   device's page for one player, opened from the players screen; what other devices drive the same
   control is listed under "Other inputs".
+- While an emulator's controls are being read (at the start, or after choosing another emulator or
+  controller type), what is on show is greyed and can't be clicked, as it is about to be replaced.
+- Who plays with what is kept for each emulator and controller type (and each MAME game), instead
+  of as one list for all of them. A mouse that aims the light gun is no longer shown under that
+  player on the arcade stick, where it drives nothing. What was linked before stays with the
+  emulator and type that were on show; the others are read from their own controls.
 - A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
   where you put its buttons, the buttons found by pressing and whether it is picked stay with it
   when controllers are plugged in in a different order. What was saved before is moved across
