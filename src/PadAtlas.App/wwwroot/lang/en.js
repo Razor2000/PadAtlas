@@ -5,8 +5,26 @@
 // Not everything is here yet. The page's other modules still hold their own wording; it moves
 // here a module at a time, and new wording starts here.
 export default {
+  // The players screen: which device each player plays with
+  'players.devices': 'Controllers',
+  'players.devicesHint': 'Pick the player each one plays as, or drag it onto a player. Click a name to see its buttons.',
+  'players.players': 'Players',
+  'players.playsAs': '{name} plays as',
+  'players.shared': 'can be shared by several players',
+  'players.notConnected': 'not connected',
+  'players.unknown': 'A controller',
+  'players.openDevice': 'See its buttons and what they drive',
+  'players.openPlayer': 'See this player\'s buttons and what they drive',
+  'players.empty': 'No controller yet. Pick this player on a controller\'s row, or drag one here.',
+  'players.unlink': 'Take {name} off {who}',
+  'players.swap': 'Swap players 1 and 2',
+  'players.swapPorts': 'Swap ports 1 and 2',
+  'players.back': '← Players',
+  'players.detailHint': 'Ticked: what {who} plays with. Click one to add it or take it off.',
+  'players.moved': '{name} moved from {from} to {to}.',
+
   // The list of devices
-  'devices.label': 'My devices. Click one to map it, click again to leave it out.',
+  'devices.label': 'My devices. Click one to add it to this player, click again to take it off.',
   'devices.direct': 'emulators get the keys Steam sends for it',
   'devices.rename': 'Give it a name of your own',
   'devices.renameNamed': 'Rename {name}',

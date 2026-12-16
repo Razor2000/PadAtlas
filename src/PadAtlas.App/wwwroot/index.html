@@ -63,10 +63,23 @@
   </div>
 </div>
 
+<div id="home">
+  <div id="homeCols">
+    <section>
+      <div class="colhead"><h2 id="homeDevHead"></h2><span class="sub" id="homeDevHint"></span></div>
+      <div id="homeDevices" role="list" aria-labelledby="homeDevHead"></div>
+    </section>
+    <section>
+      <div class="colhead"><h2 id="homePlayersHead"></h2><button class="small" id="swapPlayers"></button></div>
+      <div id="homePlayers"></div>
+    </section>
+  </div>
+</div>
+
 <div id="wrap">
   <div id="cols">
     <section id="left">
-      <div class="colhead"><h2>My devices</h2><span class="sub">Click the ones you want to map</span></div>
+      <div class="colhead"><button class="small" id="toPlayers"></button><h2>My devices</h2><span class="sub" id="detailHint"></span></div>
       <div id="deviceList" role="group"></div>
       <div id="panels"></div>
     </section>

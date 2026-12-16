@@ -84,7 +84,7 @@ T.check('Esc stops', !T.bar().open && !document.body.classList.contains('picking
 T.equal('what was set stays set', 'Key U', T.cell('Up', 0));
 
 // the wheel: analog controls take the stick or the mouse, not a key
-await T.select('#typeSel', 'wheel'); await T.ready(); await T.player(1);
+await T.select('#typeSel', 'wheel'); await T.ready(); await T.player(1); await T.tickAll();
 T.check('the wheel view shows pedals and steering', /steering wheel and pedals, player 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => /analog axis$/.test(r.name)), T.q('#mapTitle').textContent);
 // Left Ctrl is Button 1 and the pedal's "press", and the arrow keys steer the paddle and the dial: MAME's own sharing.
 // The only mark is the one made above, between two buttons.

@@ -125,6 +125,9 @@ public sealed class PageTests
     [Test, DisplayName("page: one MAME game")]
     public void MameGame() => RunPage("mame-game.test.js", "game=sf2ce&", mockMame: true);
 
+    [Test, DisplayName("page: the players screen, which device each player plays with")]
+    public void Players() => RunPage("players.test.js", "", mockMame: true);
+
     [Test, DisplayName("page: themes, and names for a keyboard or screen reader")]
     public void ThemesAndNames() => RunPage("theme.test.js", "", mockMame: true);
 

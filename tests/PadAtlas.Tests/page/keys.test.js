@@ -38,7 +38,7 @@ await press([0], ['KeyA']); await press([3], ['KeyY']);
 T.check('back to A and Y', sends().b0 === 'KeyA' && sends().b3 === 'KeyY', JSON.stringify(sends()));
 
 // The controls its keys drive
-await T.player(2);
+await T.player(2); await T.use(id);
 const b1 = rows[T.row('Button 1')];
 T.check('MAME\'s player 2 Button 1 is key A: the line starts at the Steam Controller\'s A', b1.srcs.includes(`${id}:b0`), JSON.stringify(b1.srcs));
 T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 1', 0)), T.cell('Button 1', 0));
@@ -56,7 +56,7 @@ T.check('its own player buttons choose the player, and switch the right-hand sid
         && /as Player 3: /.test(card().querySelector('summary').textContent)
         && card().querySelector('[data-steamplayer="3"]').getAttribute('aria-pressed') === 'true',
         `player ${state.player}: ${card().querySelector('summary').textContent}`);
-await T.player(2);
+await T.player(2); await T.use(id);
 
 // Choosing: its button picks the key it sends
 await T.open('Button 2');
@@ -74,7 +74,7 @@ T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by 
 
 // Player 1 in one click: each control gets the key its button sends, in one MAME run
 await press([9], ['Digit1']); await press([8], ['Escape']);
-await T.player(1);
+await T.player(1); await T.use(id);
 T.check('Start is on Start, which already sends 1', line(/Start/).className === 'ok', line(/Start/).textContent);
 T.check('Coin is on Back, which sends Esc: MAME keeps that for itself', line(/Coin/).className === 'bad' && /keeps for itself/.test(line(/Coin/).textContent), line(/Coin/).textContent);
 T.check('Button 1 is on A, which sends A: it says what it is now and that player 2 uses A too',

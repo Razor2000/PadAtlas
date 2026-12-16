@@ -25,5 +25,5 @@ T.check('the same key for a second control is warned about', /Key X already driv
 T.key('Escape'); await T.wait(60);
 T.equal('and Esc leaves it alone', 'nothing', T.cell('Y (left)', 0));
 
-await T.player(2); await T.until(() => /port 2$/.test(T.q('#mapTitle').textContent) && rows.length === 24, 5000);
+await T.player(2); await T.until(() => /port 2$/.test(T.q('#mapTitle').textContent) && rows.length === 24, 5000); await T.tickAll();
 T.equal('player 2 has its own lines', 'Key L', T.cell('A (right)', 0));

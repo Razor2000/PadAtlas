@@ -127,32 +127,82 @@ Done when: with Steam sending MAME's player 2 keys, MAME's general controls for 
 "Steam Controller A (key A)" and so on, and Street Fighter II plays with the Picade as player 1 and
 the Steam Controller as player 2, with no change made in MAME.
 
-## 3. A device for each player
+## 3. Players first: a players screen, and changes written on Update
 
-1. **Assign a player on the row.** Each device row gets a small player chooser: `P1 ▾`, with
-   1 to 4 or "—". A controller belongs to one player. The keyboard and mouse can be shared (a
-   keyboard player 2 is already supported). This replaces the single `state.selected` set with
-   `players: { 1: [key, 'kb'], 2: [key] }`, kept in settings, because it is the same whatever the
-   emulator.
-2. **The panels follow the player.** Choosing Player 2 at the top of the right-hand side shows player
-   2's devices on the left. Lines and "Set all controls…" use those, so player 1's controller is
-   never written into player 2's controls by mistake.
-3. **Apply the assignment to the emulator.** Each emulator says "this controller is player 2" in its
-   own way:
-   - *A controller that sends keys* (section 2): nothing to assign. Its keys are player 2's.
-   - *RetroArch:* `input_player2_joypad_index`. One line, plus the buttons if they aren't
-     RetroArch's defaults.
-   - *Dolphin:* the port's `Device` line, then the buttons by their plain names.
-   - *MAME:* no setting. Player 2's controls are by default `JOYCODE_2_…`, so a different
-     controller means rewriting player 2's controls (this is what section 4 does). MAME numbers
-     controllers in the order Windows lists them, which can change after a restart. MAME's
-     `<mapdevice>` pins a device to a number, but MAME's documentation says it is read only from a
-     controller file loaded with `-ctrlr`, not from the `cfg` files MAME saves. So PadAtlas would
-     write a small `ctrlr` file of its own and add `ctrlr` to `mame.ini`. That bends rule 4 in
-     [architecture.md](architecture.md), so agree it first. A Picade on player 1 and a Steam
-     Controller sending keys don't need it: there is only one controller to number.
-4. **Swap.** A "Swap players 1 and 2" button. It is just section 4 run for both players with the
-   assignments exchanged.
+Agreed 16 December 2026. The page opens on who plays with what, and the button-by-button view is a
+step in from there. Nothing reaches an emulator's files until the user clicks Update.
+
+**The players screen** (the page's first view).
+- **Controllers on the left.** One row each: its name (section 1), the press light, and a
+  `Player 1 ▾` chooser (1 to 4, or "—"). A controller belongs to one player. The keyboard and the
+  mouse can belong to several and say "shared", because each player uses different keys.
+  A controller that sends keys (section 2) is a row like any other.
+- **Players on the right.** Player 1 to 4 (Port 1 to 4 for Dolphin and RetroArch), each listing its
+  controllers. A controller can be dragged onto a player as well as chosen on its row (the chooser
+  is the keyboard way). A "Swap players 1 and 2" button.
+- **Click a controller or a player** to open the detailed view: today's page, with the picture,
+  the emulator's drawing and the lines, narrowed to that player and its controllers. Single buttons
+  are changed there as now. A "← Players" link goes back.
+- Kept in settings, not per emulator: `Players: { "1": ["16d0:0ec4", "kb"], "2": ["28de:1142"] }`,
+  by the device keys of section 1. This replaces the ticked set of devices.
+
+**Changes wait for Update.**
+- Linking, moving or swapping a controller, and a button changed in the detailed view, are kept
+  as changes waiting for each emulator. The lights and lines show them as if made.
+- A bar per emulator says what is waiting, in a line a person reads: "MAME: 3 changes waiting.
+  Player 1: Steam Controller in place of the keyboard (stick, buttons 1–4). Player 2: Picade in
+  place of joystick 2." With **Update MAME** and **Review** (every control that will change).
+- Update writes them in one go: MAME's general controls through the batch write
+  (`mame/writegeneral`), an ini emulator with one backup and one write. Backups as now.
+- Afterwards the bar says "Up to date". When the emulator's own files no longer match (changed in
+  MAME's menu, say), it says so and offers to put the setup back.
+- A change for one MAME game only still saves at once, in the detailed view. It is rare, and the
+  players screen is about all games.
+
+**What linking does.** Linking a controller to a player fills that player's controls from it, by
+the roles of section 4 (stick to joystick, A B X Y to buttons 1 to 4, Start and Back to Start and
+Coin). A controller that sends keys fills them with its keys, which is what section 2's "Use its
+keys" card does now; the card goes. Moving a controller moves its controls with it. A button
+changed by hand is kept with the controller, so it survives moves and swaps.
+
+**Each emulator says "this controller is player 2" its own way:**
+- *A controller that sends keys:* its keys are written into that player's controls.
+- *RetroArch:* `input_player2_joypad_index`, plus the buttons if they aren't RetroArch's defaults.
+- *Dolphin:* the port's `Device` line, then the buttons by their plain names.
+- *MAME:* no setting. Player 2's controls are by default `JOYCODE_2_…`, so a different controller
+  means rewriting player 2's controls. MAME numbers controllers in the order Windows lists them,
+  which can change after a restart. MAME's `<mapdevice>` pins a device to a number, but only from a
+  controller file loaded with `-ctrlr`, not from the `cfg` files MAME saves. Pinning would mean
+  PadAtlas writing a small `ctrlr` file of its own, which bends rule 4 in
+  [architecture.md](architecture.md), so agree it first. A Picade and a Steam Controller sending
+  keys don't need it: there is only one controller to number.
+
+**Order of work.**
+1. The players screen and linking, kept in settings. The detailed view opens from a controller or
+   a player. Nothing about writing changes yet.
+2. Waiting changes and Update, MAME first: the summary line, Review, "Up to date", and noticing a
+   change made elsewhere.
+3. Filling a player from its controller (section 4's roles): the Picade, the Steam Controller's
+   keys and a plain game controller. Hand changes kept with the controller.
+4. RetroArch and Dolphin, where the controller-to-port line makes it simpler than MAME.
+
+The page tests that expect a change to be written at once are rewritten as each step lands.
+
+**Progress (16 December 2026):** step 1 is built ([players.js](../src/PadAtlas.App/wwwroot/js/players.js)),
+with a page test. Differences from the above:
+- A device row has a 1 2 3 4 button group in place of a `Player 1 ▾` chooser: one click, and the
+  keyboard and mouse can have several pressed. A player's card has a × to take a device off.
+- Who plays with what is kept with the page's other choices (where the buttons are put, the buttons
+  found), as `players` in place of the ticked set, not in `settings.json`. It is the same whatever
+  the emulator either way. What was ticked becomes player 1's.
+- In the detailed view the device list is the player on show's: ticking adds to that player.
+  Switching player there switches the devices too. The "Use its keys" card's player buttons also
+  put the controller on that player.
+- The page opens on the players screen, and remembers which screen was on show. A game named on
+  the command line (`#game=`) opens the detailed view.
+
+Done when: the Picade on player 1 and the Steam Controller on player 2, swapped with one click and
+written with one Update, play Street Fighter II, and the bar says "Up to date".
 
 ## 4. Auto-map: one click for a whole player, then small changes
 
@@ -192,12 +242,11 @@ each control, the button whose role fits, and the key that control already has.
 
 **What the user sees.**
 
-1. Assign a device to a player (section 3). If that player has no mapping from that device yet, a
-   bar offers "Map Picade to player 1 automatically".
-2. A preview lists each control and what it will be: "Button 1 → Picade button 1". A control you
-   already changed by hand is marked, and it is kept unless you untick "Keep my changes". Then
-   **Apply**. Only that device's inputs are replaced. The keyboard and other devices are left alone,
-   as a single change already does.
+1. Link a device to a player on the players screen (section 3). That player's controls are filled
+   from the device's roles, as changes waiting for Update.
+2. **Review** on the Update bar lists each control and what it will be: "Button 1 → Picade button
+   1". A control you already changed by hand is marked and kept. Only that device's inputs are
+   replaced. The keyboard and other devices are left alone, as a single change already does.
 3. Change anything you don't like the way you do now: click the control, press the button.
 4. **Carry a change to every emulator.** After a hand change on a controller that has roles, the
    toast offers "Use Picade button 7 as *r1* everywhere". That saves the change in the device's own

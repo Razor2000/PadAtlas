@@ -14,13 +14,15 @@ import './theme.js';
 import { api } from './api.js';
 import { busy, capture } from './capture.js';
 import { isMame, setConfig } from './config.js';
-import { device, keyOf, padCount, saveDevice } from './devices.js';
+import { device, isSel, keyOf, padCount, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
 import { defaultPos, panels, renderDevices, startRename } from './panels.js';
+import { link, playersOf, swap, unlink } from './players.js';
 import { MANAGE, render } from './render.js';
 import { data, save, state } from './state.js';
+import { t } from './text.js';
 import { $, toast } from './util.js';
 
 // ---- Events ----------------------------------------------------------------------------------
@@ -30,13 +32,60 @@ $('deviceList').addEventListener('click', e => {
   const row = e.target.closest('[data-dev]'); if (!row) return;
   const id = row.dataset.dev;
   const key = keyOf(id);
-  if (state.selected.has(key)) state.selected.delete(key); else state.selected.add(key);
-  save(); renderDevices(); render();
+  // Ticking a device adds it to the player on show; a controller another player had moves over
+  if (isSel(id)) unlink(key, state.player);
+  else for (const from of link(key, state.player)) toast(t('players.moved', { name: device(id).label, from: t('sends.player', { n: from }), to: t('sends.player', { n: state.player }) }));
+  renderDevices(); render();
   const again = $('deviceList').querySelector(`[data-dev="${CSS.escape(id)}"]`); if (again) again.focus();     // the rows are drawn anew
 });
+
+// ---- The players screen ----------------------------------------------------------------------
+export function setView(view) {
+  state.view = view; save();
+  document.body.classList.toggle('home', view === 'players');
+  renderDevices(); render();
+}
+// Opens the detailed view on a player: other emulators than MAME read their controls a port at a time
+function openPlayer(n) {
+  const port = n !== state.player;
+  state.player = n; setView('detail');
+  if (port && !isMame()) loadTarget();
+  window.scrollTo(0, 0);
+}
+$('home').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.link) {       // a player's number on a device's row: links it, or takes it off when it was on
+    const key = b.dataset.link, n = +b.dataset.n;
+    if (b.getAttribute('aria-pressed') === 'true') unlink(key, n); else link(key, n);
+    renderDevices(); render();
+    const again = $('home').querySelector(`[data-link="${CSS.escape(key)}"][data-n="${n}"]`); if (again) again.focus();
+  } else if (b.dataset.unlink) {
+    unlink(b.dataset.unlink, +b.dataset.n); renderDevices(); render();
+  } else if (b.dataset.openplayer) openPlayer(+b.dataset.openplayer);
+  else if (b.dataset.opendev) {
+    const d = device(b.dataset.opendev);
+    openPlayer(d ? playersOf(d.key)[0] || state.player : state.player);
+  } else if (b.id === 'swapPlayers') { swap(1, 2); renderDevices(); render(); }
+});
+// Dragging a device's row onto a player links it to that player
+$('home').addEventListener('dragstart', e => {
+  const row = e.target.closest('[data-key]'); if (!row) return;
+  e.dataTransfer.setData('text/plain', row.dataset.key); e.dataTransfer.effectAllowed = 'move';
+});
+$('home').addEventListener('dragover', e => {
+  const card = e.target.closest('[data-drop]'); if (!card) return;
+  e.preventDefault(); card.classList.add('over');
+});
+$('home').addEventListener('dragleave', e => { const card = e.target.closest('[data-drop]'); if (card && !card.contains(e.relatedTarget)) card.classList.remove('over'); });
+$('home').addEventListener('drop', e => {
+  const card = e.target.closest('[data-drop]'), key = e.dataTransfer.getData('text/plain'); if (!card || !key) return;
+  e.preventDefault(); card.classList.remove('over');
+  link(key, +card.dataset.drop); renderDevices(); render();
+});
+$('toPlayers').onclick = () => setView('players');
 $('players').addEventListener('click', e => {
   const b = e.target.closest('[data-player]'); if (!b || b.disabled) return;
-  state.player = +b.dataset.player; save();
+  state.player = +b.dataset.player; save(); renderDevices();       // each player has its own devices
   if (isMame()) render(); else loadTarget();      // MAME's players all arrive together; other emulators are read a port at a time
 });
 // "Looks like": the controller file chosen by hand for a controller, or "" to go by its name
@@ -79,5 +128,6 @@ $('resetFound').onclick = () => { state.confirmed.clear(); save(); render(); };
 $('resetLayout').onclick = () => { state.positions = {}; save(); render(); };
 
 window.padatlas = { init, state, data };
+document.body.classList.toggle('home', state.view === 'players');
 init();
 requestAnimationFrame(loop);

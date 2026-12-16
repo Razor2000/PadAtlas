@@ -20,6 +20,11 @@ What changed in each version, for people who use PadAtlas. The format follows
   reports is shown under yours.
 - A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
   which row is which controller.
+- PadAtlas opens on a players screen: your controllers on the left, each with a 1 2 3 4 to pick the
+  player it plays as, and the players on the right with their controllers. A controller can also be
+  dragged onto a player. A controller plays as one player; the keyboard and the mouse can be shared.
+  "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
+  buttons and the lines for that player, and "← Players" goes back.
 - "Looks like" over a controller's picture chooses which controller file draws it, for one that
   isn't recognised by its name or is recognised wrongly.
 - A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,
@@ -32,7 +37,9 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Changed
 
-- "My devices" is a plain scrolling list: click a device to map it, click it again to leave it out.
+- "My devices" is a plain scrolling list. Each player has its own devices: ticking one there adds it
+  to the player on show, and a controller another player had moves over. What was ticked before
+  is player 1's.
 - A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
   where you put its buttons, the buttons found by pressing and whether it is picked stay with it
   when controllers are plugged in in a different order. What was saved before is moved across

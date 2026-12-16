@@ -39,12 +39,15 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 
 ## What it does
 
+- **Starts from the players.** The first screen lists your controllers, each with the player it
+  plays as, and the players with their controllers. Pick a player on a controller's row or drag it
+  onto a player, and swap players 1 and 2 in one click. A controller or a player opens its buttons.
 - **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
   and you can drag them to where they sit on your real controller.
 - **Shows the real mapping.** For MAME it asks MAME itself for a game's controls, so it sees the
   built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini`.
-- **Uses several devices at once.** Tick a controller, the keyboard and the mouse together, for
-  example mouse and keyboard for a light-gun game. Each ticked device gets its own panel.
+- **Uses several devices at once.** A player can have a controller, the keyboard and the mouse, for
+  example mouse and keyboard for a light-gun game. Each of its devices gets its own panel.
 - **Changes one mapping.** Click a control in the right-hand picture or in the list. A bar docks at
   the bottom and the control pulses. Then either use the input (press a button, move the stick,
   press a key, click a mouse button) or click it in the left-hand picture of your device. It

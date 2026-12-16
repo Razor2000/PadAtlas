@@ -3,6 +3,7 @@
 import { capture, useKeys } from './capture.js';
 import { cfg } from './config.js';
 import { autoDef, ctrlDef, devices, isSel, mameOf, mine, mouseMode, padCount, saveDevice } from './devices.js';
+import { link, renderHome } from './players.js';
 import { render } from './render.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, save, state } from './state.js';
 import { t } from './text.js';
@@ -54,10 +55,11 @@ export function makePanel(d) {
     p.steam = document.createElement('details'); p.steam.className = 'steamkeys'; p.steam.hidden = true;
     p.steam.innerHTML = '<summary></summary><div class="who" role="group"></div><p class="how"></p>'
       + `<div class="make"><button class="small" data-usekeys>${esc(t('sends.used', { who: t('sends.player', { n: state.player }) }))}</button></div><ul></ul>`;
-    // Its player buttons switch the right-hand side too: the controls listed are that player's
+    // Its player buttons put it on that player and switch the right-hand side too: the controls listed are that player's
     p.steam.addEventListener('click', async e => {
       if (e.target.closest('[data-usekeys]')) return useKeys(p.steam.changes || []);
       const b = e.target.closest('[data-steamplayer]'); if (!b) return;
+      link(d.key, +b.dataset.steamplayer);       // it plays as that player now
       const to = $('players').querySelector(`[data-player="${b.dataset.steamplayer}"]`);
       if (to && !to.disabled) to.click();
     });
@@ -119,6 +121,7 @@ export let mouseMoved = 0;               // when the mouse last moved over it
 // The device being renamed: the list isn't drawn again while its name is being typed
 export let renaming = null;
 export function renderDevices() {
+  renderHome();       // the players screen shows the same devices
   if (renaming) return;
   const detail = d => {
     if (d.kind === 'pad') {
