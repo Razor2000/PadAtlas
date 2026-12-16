@@ -16,9 +16,9 @@ What changed in each version, for people who use PadAtlas. The format follows
 - Valve's Steam Controller is found on Windows even when Steam isn't running, with its own layout
   and button names. PadAtlas reads it itself. Emulators see it as a controller only when Steam
   starts them; otherwise, while Steam runs, they get the keys its desktop layout sends.
-- A controller can be given a name of your own: the ✎ beside it in "My devices". The name it
-  reports is shown under yours.
-- A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
+- A controller can be given a name of your own: the ✎ beside its name on its own page. The name it
+  reports is shown beside yours on the players screen.
+- A controller's row on the players screen lights up while anything on it is pressed, so you can tell
   which row is which controller.
 - PadAtlas opens on a players screen: every controller on the left, one column of players on the
   right (one for each player the chosen emulator has: the players MAME lists controls for, or the
@@ -30,11 +30,13 @@ What changed in each version, for people who use PadAtlas. The format follows
   controller for each player: linking one takes any other controller off that player. The
   keyboard and the mouse are listed apart, as they often drive several players; their lines are
   thinner and grey.
-  "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
-  buttons and the lines for that player, and "← Players" goes back. "Playing in" at the top chooses
-  the emulator and controller type, the same lists as the detailed view's: linking fills that
-  emulator's controls and Update writes them. Switching to another emulator while changes wait
-  asks first, since they would be lost. A controller moved back to a player it left, or players
+  "Swap players 1 and 2" swaps their controllers. Linking a controller also takes its buttons off
+  every other player's controls, so pressing it drives its own player alone. Clicking a controller
+  opens its own page: that one device, and what it drives for the player it is linked to, with
+  "← Players" to go back. The player isn't changed there, and a device with no player has no page
+  yet. The emulator and controller type are chosen beside the name at the top of both screens:
+  linking fills that emulator's controls and Update writes them. Switching to another emulator while
+  changes wait asks first, since they would be lost. A controller moved back to a player it left, or players
   swapped twice, puts back exactly what was there, so nothing is left waiting.
 - Changes to MAME's general controls wait for you to click **Update MAME**, in a bar under the
   header, instead of each starting MAME as it is made. The bar says what is waiting, by player;
@@ -64,9 +66,14 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Changed
 
-- "My devices" is a plain scrolling list. Each player has its own devices: ticking one there adds it
-  to the player on show, and a controller another player had moves over. What was ticked before
-  is player 1's.
+- The top of the window is the name, the emulator and a **Menu**. The theme, the Emulators page and
+  About are in the menu. "Press any button to connect", "Hide buttons not pressed yet" and "Show
+  lines" are gone: every button a controller has is drawn and can be mapped, and the lines are
+  always drawn. "Reset layout" and "Start detection again" are under a controller's picture on its
+  own page, and act on that controller alone.
+- The list of ticked devices and the player buttons are gone from the mapping page. It is one
+  device's page for one player, opened from the players screen; what other devices drive the same
+  control is listed under "Other inputs".
 - A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
   where you put its buttons, the buttons found by pressing and whether it is picked stay with it
   when controllers are plugged in in a different order. What was saved before is moved across

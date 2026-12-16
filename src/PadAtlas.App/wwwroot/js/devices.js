@@ -22,8 +22,9 @@ export function idsOf(p) {
 }
 export const device = id => devices.find(d => d.id === id);
 export const keyOf = id => (device(id) || { key: id }).key;
-// Whether the player on show plays with it. "joy1" is kept for the first controller until a real one is seen.
-export const isSel = id => state.selected.has(keyOf(id)) || (/^joy\d+$/.test(id) && state.selected.has(id));
+// Whether it is the device whose own page is on show (state.device): the one drawn there, and the only
+// one an input is taken from
+export const isSel = id => state.view === 'detail' && !!state.device && keyOf(id) === state.device;
 export const mine = d => data.devices[d.key] || {};      // what the user has said about it
 export const padDevices = () => devices.filter(d => d.kind === 'pad');
 
@@ -119,6 +120,7 @@ function moveKey(from, to) {
   for (const k of [...state.confirmed]) if (keyed(k)) { state.confirmed.add(moved(k)); state.confirmed.delete(k); }
   for (const k of Object.keys(state.counts)) if (keyed(k)) { if (!(moved(k) in state.counts)) state.counts[moved(k)] = state.counts[k]; delete state.counts[k]; }
   for (const list of Object.values(state.players)) list.forEach((k, i) => { if (keyed(k)) list[i] = moved(k); });
+  if (keyed(state.device)) state.device = moved(state.device);
   // and the user's name for it, kept in the settings
   for (const [k, v] of Object.entries(data.devices)) if (keyed(k) && !(moved(k) in data.devices)) {
     data.devices[moved(k)] = v; delete data.devices[k];

@@ -1,13 +1,13 @@
 // ---- Lines -----------------------------------------------------------------------------------
 import { capture, choose, closeCapture } from './capture.js';
 import { cfg } from './config.js';
-import { hostPads, isSel, padDevices, refreshDevices } from './devices.js';
+import { isSel, padDevices, refreshDevices } from './devices.js';
 import { managing, showManage } from './emulators.js';
 import { mouseDown, mouseMoved, panels, renderDevices } from './panels.js';
 import { render, rows, srcsOf } from './render.js';
 import { ctlWent, keyWent, learn, sendsKeys } from './sends.js';
-import { data, save, state } from './state.js';
-import { $, esc, toast } from './util.js';
+import { save, state } from './state.js';
+import { $, toast } from './util.js';
 
 export const links = $('links'), wrap = $('wrap');
 export function anchorOf(src) {
@@ -15,7 +15,6 @@ export function anchorOf(src) {
   return el && el.getClientRects().length ? el : null;      // hidden buttons have no box
 }
 export function drawLinks(active) {
-  if (!state.showLines) { links.innerHTML = ''; return; }
   const w = wrap.getBoundingClientRect();
   let out = '';
   rows.forEach((r, k) => {
@@ -62,11 +61,10 @@ window.addEventListener('blur', () => { keysDown.clear(); mouseDown.clear(); });
 
 export function loop() {
   if (refreshDevices()) { renderDevices(); render(); }
-  const live = new Set(), connected = [];
+  const live = new Set();
   let changed = false;
   for (const d of padDevices()) {
     const pad = d.pad; if (!pad) continue;
-    connected.push(d.label);
     if (state.counts[d.key] !== pad.buttons.length) { state.counts[d.key] = pad.buttons.length; changed = true; }
     const confirm = what => { const key = `${d.key}:${what}`; if (!state.confirmed.has(key)) { state.confirmed.add(key); changed = true; } };
     pad.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) { live.add(`${d.id}:b${i}`); confirm('b' + i); } });
@@ -90,16 +88,11 @@ export function loop() {
     }
     const knob = panels[d.id] && panels[d.id].ctls.stick.querySelector('.knob');
     if (knob) knob.style.transform = `translate(calc(-50% + ${dx * 60}%), calc(-50% + ${dy * 60}%))`;
-    // Its row in the list lights up while anything on it is used, picked or not, so a controller can be found by pressing it
+    // Its row on the players screen lights up while anything on it is used, so a controller can be found by pressing it
     const used = dx || dy || pad.buttons.some(b => b.pressed || b.value > 0.5);
-    for (const light of document.querySelectorAll(`[data-light="${CSS.escape(d.id)}"]`))     // in the list, and on the players screen
+    for (const light of document.querySelectorAll(`[data-light="${CSS.escape(d.id)}"]`))     // in the list, and under its player
       if (light.classList.contains('on') !== !!used) light.classList.toggle('on', !!used);
   }
-  $('dot').classList.toggle('on', connected.length > 0);
-  const where = hostPads ? ` plugged into ${esc(data.hostName || 'the computer PadAtlas is running on')}` : '';
-  const status = connected.length ? `Connected: <b>${esc(connected.join(', '))}</b>${where}`
-    : hostPads ? `No controller is${where}` : 'Press any button on your controller to connect it';
-  if ($('statusText').innerHTML !== status) $('statusText').innerHTML = status;
   if (learn()) render();
   if (changed) { save(); render(); }
   if (isSel('kb')) for (const k of keysDown) live.add('kb:' + k);

@@ -35,15 +35,10 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
 header { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 h1 { font-size: 19px; margin: 0; font-weight: 650; }
-#status { color: var(--muted); font-size: 14px; }
-#status b { color: var(--text); font-weight: 600; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 6px; vertical-align: 1px; }
-.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .spacer { flex: 1; }
 button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 button.small:hover { border-color: var(--muted); }
 button.small:disabled { opacity: .5; cursor: default; }
-label.toggle { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
 #wrap { position: relative; padding: 16px 22px 26px; }
 #cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
@@ -58,12 +53,6 @@ select, input[type=text], #gameInput { background: var(--panel2); color: var(--t
 .sub { font-size: 13px; color: var(--muted); }
 .sub b { color: var(--text); }
 #right { position: sticky; top: 12px; align-self: start; }
-#playerBox { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
-#players { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-#players button { background: var(--panel2); color: var(--text); border: 0; border-left: 1px solid var(--line); padding: 6px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
-#players button:first-child { border-left: 0; }
-#players button.sel { background: var(--link); color: var(--on-link); font-weight: 650; }
-#players button:disabled { color: var(--dim); cursor: default; }
 
 /* The bar of changes waiting for Update, under the header on both screens */
 #changes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 22px 0; padding: 8px 14px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
@@ -81,8 +70,6 @@ body.managing #changes { display: none; }
 /* The players screen: devices on the left, players on the right. The page shows it or the detailed view (#wrap). */
 #home { padding: 16px 22px 26px; }
 body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
-#homeEmu { margin-bottom: 18px; }
-#homeEmuSlot { display: contents; }
 /* The controllers, a gap the lines cross, and one column of players */
 #homeCols { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(70px, 150px) minmax(220px, 0.9fr); }
 #homeCols > section:first-of-type { grid-column: 1; }
@@ -126,25 +113,13 @@ body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
 .pcard .empty { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .pcard .unlink { margin-left: auto; padding: 0 7px; font: inherit; font-size: 14px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
 .pcard .unlink:hover { color: var(--text); border-color: var(--line); }
-#toPlayers { order: -1; }
 
-/* Device list and one panel per chosen device (left) */
-#deviceList { max-height: 168px; overflow-y: auto; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.dev { display: flex; align-items: center; border-top: 1px solid var(--line); }
-.dev:first-child { border-top: 0; }
-.dev:hover:not(.sel) { background: var(--hover-bg); }
-.dev.sel { background: var(--sel-bg); }
-.dev .pick { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; font: inherit; font-size: 13.5px; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer; }
-.dev .tick { flex: 0 0 1em; font-weight: 700; color: var(--link); }
-.dev .light { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; align-self: center; background: var(--line); }
-.dev .light.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
-.dev .rename { flex: 0 0 auto; margin-right: 6px; padding: 2px 7px; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
-.dev .rename:hover { color: var(--text); border-color: var(--line); }
-.renamebox { display: block; width: calc(100% - 16px); margin: 4px 8px; padding: 5px 8px; font: inherit; font-size: 13.5px; }
+/* A device's own page: its panel (left) */
+.rename { padding: 2px 7px; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.rename:hover { color: var(--text); border-color: var(--line); }
+.renamebox { width: 200px; padding: 3px 8px; font: inherit; font-size: 13.5px; }
 .looks { margin-left: auto; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .looks select { font-size: 12.5px; padding: 3px 6px; max-width: 190px; }
-.dev b { white-space: nowrap; }
-.dev small { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm { margin-left: auto; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .mm select { font-size: 12.5px; padding: 3px 6px; }
 #versionSel { max-width: 130px; }
@@ -235,9 +210,9 @@ tr.on td { background: rgba(255,90,95,.18); }
 
 /* the Emulators page takes the place of the mapping page, which keeps its state underneath */
 #manage { padding: 16px 22px 26px; max-width: 980px; }
-#manage[hidden], body.managing #wrap, body.managing .mainonly { display: none; }
-#manageToggle.warn { border-color: var(--err-line); color: var(--err); }
-#manageToggle.warn::after { content: " ⚠"; }      /* not by colour alone */
+#manage[hidden], body.managing #wrap, body.managing .mainonly, #who[hidden] { display: none; }
+#manageToggle.warn, #menuToggle.warn { border-color: var(--err-line); color: var(--err); }
+#manageToggle.warn::after, #menuToggle.warn::after { content: " ⚠"; }      /* not by colour alone */
 .msg button { margin-left: 10px; }
 
 #findCard, #configCard { margin-top: 14px; }
@@ -285,7 +260,9 @@ tr.on td { background: rgba(255,90,95,.18); }
          border-radius: 10px; padding: 10px 16px; font-size: 14px; z-index: 60; max-width: 80vw; box-shadow: 0 10px 30px var(--shadow); }
 #toast.err { border-color: var(--err-line); color: var(--err); }
 
-.savelayout { margin-left: auto; font-size: 12px !important; padding: 3px 9px !important; }
+/* Under a controller's picture: what is about that picture alone */
+.ptools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ptools button { font-size: 12px; padding: 3px 9px; }
 .problems { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--err-line); border-radius: 9px; color: var(--err); font-size: 12.5px; }
 .problems div { margin-top: 5px; overflow-wrap: anywhere; }
 
@@ -312,7 +289,18 @@ body.picking #panels .stick:hover { border-color: var(--pick) !important; }
 #pickAnyway { border-color: var(--pick); }
 td .warn { color: var(--warn); font-size: 12px; margin-top: 2px; }
 
-/* The theme choice in the header */
+/* The header: the emulator everything is for, then (on a device's own page) the player and the device
+   that page is for, and a menu for what is set once and left alone */
+#emuBox { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#who { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+#who b { background: var(--link); color: var(--on-link); border-radius: 8px; padding: 4px 10px; font-weight: 650; }
+#menuBox { position: relative; }
+#menuToggle::before { content: "☰ "; }
+#menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 210px;
+        padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px var(--shadow); }
+#menu[hidden] { display: none; }
+#menu button { text-align: left; }
+#themeBox select { flex: 1; }
 #themeBox { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 #themeSel { font-size: 13px; padding: 4px 8px; }
 
@@ -330,7 +318,7 @@ td .warn { color: var(--warn); font-size: 12px; margin-top: 2px; }
   .btn.pressed, .btn.hl, .key.pressed, .key.hl { outline: 3px solid Highlight; }
   .btn.mapped, .stick.mapped { border-style: double !important; }
   tr.on td, #mapRows tr.pick td { outline: 1px solid Highlight; outline-offset: -1px; }
-  #players button.sel, .dev.sel, .hdev.linked .playas { outline: 2px solid Highlight; outline-offset: -2px; }
+  .hdev.linked .playas { outline: 2px solid Highlight; outline-offset: -2px; }
   .light { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
   .light.on { background: Highlight; }
   #target .c.pick, #target .c.on { stroke: Highlight; }
@@ -348,3 +336,12 @@ label.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13.
 #aboutText span { overflow-wrap: anywhere; }
 #diagText { width: 100%; margin-top: 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12.5px/1.4 Consolas, "Cascadia Mono", monospace; resize: vertical; }
 #diagText[hidden] { display: none; }
+
+/* The players screen: what a player's card is called, a device under it, and anything the page has to say
+   (no emulator set up, or one that couldn't be read) */
+.pcard h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.pcard li .open { font-size: 13px; font-weight: 400; color: inherit; }
+#homeMsg:empty { display: none; }
+#homeMsg .msg { margin-bottom: 14px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 13.5px; }
+#homeMsg .msg.err { border-color: var(--err-line); color: var(--err); }
+#about { overflow-wrap: anywhere; }      /* a long folder name wraps rather than widening the page */

@@ -3,11 +3,12 @@ import { api } from './api.js';
 import { remember } from './automap.js';
 import { scopeRows, usesOf } from './clash.js';
 import { emuDef, general, isMame } from './config.js';
-import { ctlLabel, device, devices, isSel, padDevices, refreshDevices } from './devices.js';
+import { ctlLabel, device, devices, isSel, refreshDevices } from './devices.js';
 import { iniWrites } from './ini.js';
 import { isAnalogAxis, mameCodes, mameGame } from './mame.js';
 import { panels, renderDevices } from './panels.js';
 import { queue, queueLine, setGeneral, setPad, waiting, written } from './pending.js';
+import { shown } from './players.js';
 import { render, rows, srcsOf } from './render.js';
 import { ctlName, sendsKeys, sendsOf } from './sends.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, state } from './state.js';
@@ -18,7 +19,7 @@ export let capture = null;     // the control an input is being chosen for: { k,
 export let busy = false;       // a change is being saved
 
 // Choosing is not a pop-up: a bar docks at the bottom so the pictures stay usable. The user presses the input they
-// want, or clicks it in its picture on the left. "seq" is a list of rows to go through one after another.
+// want on the device whose page this is, or clicks it in its picture on the left. "seq" is a list of rows to go through one after another.
 export function openCapture(k, seq) {
   const row = rows[k]; if (!row || busy) return;
   if (document.activeElement) document.activeElement.blur();
@@ -26,17 +27,14 @@ export function openCapture(k, seq) {
   capture = { k, row, armed: false, seq: seq || null };
   const who = `${state.target === 'mame' ? 'Player' : 'Port'} ${state.player}`;
   $('modalTitle').textContent = many ? `${who}, ${seq.at + 1} of ${seq.list.length}: ${row.name}` : `Change: ${row.name}`;
-  const pads = padDevices().filter(d => isSel(d.id)), analog = isAnalogAxis(row);
-  const ways = [];
-  if (pads.length) ways.push(analog ? 'move the stick on a controller along the direction that should drive this, or click that side of the stick in its picture'
-                                    : 'press a button or move the stick on a controller, or click it in its picture on the left');
-  if (isSel('kb') && !analog) ways.push('press a key');
-  if (isSel('mouse')) ways.push(analog ? 'click the mouse picture' : 'click a button on the mouse picture');
+  // The page is one device's, so that device is the one asked for
+  const d = shown(), analog = isAnalogAxis(row), name = d ? d.label : '';
+  const way = !d ? '' : d.kind === 'pad' ? (analog ? t('pick.padAxis', { name }) : t('pick.pad', { name }))
+    : d.kind === 'keyboard' ? (analog ? t('pick.keyAxis') : t('pick.key'))
+    : analog ? t('pick.mouseAxis') : t('pick.mouse');
   const now = [...row.srcs.map(s => ctlLabel(...s.split(':'))), ...row.other].join(', ') || 'nothing';
   $('modalNow').textContent = `Now: ${now}`;
-  $('modalText').textContent = ways.length
-    ? ways.join(', or ').replace(/^./, c => c.toUpperCase()) + '. It replaces what that device does here now.' + (many ? ' Skip leaves it as it is.' : '') + ' Esc stops.'
-    : 'Tick a device on the left first.';
+  $('modalText').textContent = `${way} ${d && d.kind === 'keyboard' && analog ? '' : t('pick.replaces', { name })}${many ? ` ${t('pick.skip')}` : ''} ${t('pick.esc')}`.replace(/\s+/g, ' ');
   $('mouseZone').hidden = !isSel('mouse') || analog;
   $('mouseMove').hidden = !isSel('mouse') || !analog;
   $('scopeRow').style.display = row.edit.kind === 'mame' && !general() && !row.edit.field.analog ? '' : 'none';
@@ -102,7 +100,6 @@ export function nextStep(seq) {
 }
 export function startSeq(list) {
   if (busy || !list.length) return;
-  if (!devices.some(d => isSel(d.id))) return toast('Tick a device on the left first.', true);
   if (list.length === 1) return openCapture(list[0]);
   $('scopeSel').value = 'game';
   nextStep({ list, at: 0, done: 0 });

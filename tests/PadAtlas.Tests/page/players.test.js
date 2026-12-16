@@ -1,6 +1,6 @@
 // The players screen: which device each player plays with. A controller belongs to one player, the
 // keyboard can be shared; a device is linked by dragging it onto a player or by its list of players,
-// and a device or a player opens the detailed view for that player.
+// and a device opens its own page, for the player it is linked to.
 await T.ready();
 const PAD_KEY = '1234:5678';
 const home = () => T.q('#home').offsetParent !== null && T.q('#wrap').offsetParent === null;
@@ -16,9 +16,11 @@ const card = n => T.q(`#homePlayers [data-drop="${n}"]`);
 const names = n => [...card(n).querySelectorAll('li')].map(li => li.textContent.replace('×', '').trim());
 
 T.click(T.q('#toPlayers')); await T.wait(100);
-T.check('"← Players" opens the players screen in place of the detailed view', home(), `home ${T.q('#home').offsetParent !== null}, wrap ${T.q('#wrap').offsetParent !== null}`);
-T.check('it says which emulator linking fills and Update writes, with the same lists as the detailed view', T.q('#homeEmu').contains(T.q('#targetSel')) && T.q('#targetSel').offsetParent !== null
-        && T.q('#homeEmu').contains(T.q('#typeSel')) && /fills its player's controls in MAME/.test(T.q('#homeEmuHint').textContent), T.q('#homeEmu').textContent);
+T.check('"← Players" opens the players screen in place of the device\'s page', home(), `home ${T.q('#home').offsetParent !== null}, wrap ${T.q('#wrap').offsetParent !== null}`);
+T.check('the emulator everything is for is chosen in the header, beside the name', T.q('header').contains(T.q('#targetSel')) && T.q('#targetSel').offsetParent !== null && T.q('#typeSel').offsetParent !== null
+        && T.q('header h1').nextElementSibling.contains(T.q('#targetSel')) && !T.q('#who').offsetParent, T.q('header').textContent);
+T.check('the header has the name, the emulator and a menu, and asks for nothing', !T.q('#status') && !T.q('header input[type=checkbox]') && T.q('#menu').hidden && T.q('#menu').contains(T.q('#themeSel')) && T.q('#menu').contains(T.q('#manageToggle')),
+        T.q('header').innerHTML.slice(0, 300));
 T.check('the controller is on player 1, and its list says so', picked(PAD_KEY) === 'Player 1' && /Picade/.test(names(1).join()), names(1).join());
 T.equal('one player for each MAME lists controls for', 4, T.qa('#homePlayers .pcard').length);
 T.check('the keyboard and the mouse are listed apart, the keyboard on the players MAME has keys for', !!T.q('#homeDevices .hsub') && /Player 1, Player 2/.test(T.q(`#homeDevices [data-key="kb"] small`).textContent), T.q(`#homeDevices [data-key="kb"]`).textContent);
@@ -63,28 +65,51 @@ T.check('pressing it lights its row and its place under player 3', T.q('#homeDev
         && card(3).querySelector('.light.on'), T.q('#homeDevices .hdev').outerHTML);
 PAD.buttons[2] = { pressed: false, value: 0 }; await T.wait(100);
 
-// Opening the detailed view from a player
-T.click(card(3).querySelector('[data-openplayer]')); await T.wait(150);
-T.check('a player opens the detailed view on that player', !home() && state.player === 3 && /player 3$/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
-T.check('and the emulator lists go back above the controller', T.q('#right .colhead').contains(T.q('#targetSel')) && T.q('#targetSel').nextElementSibling === T.q('#versionSel') && T.q('#typeSel').nextElementSibling === T.q('#gameBox'), T.q('#targetSel').parentNode.id || T.q('#targetSel').parentNode.className);
-T.check('with its devices ticked and drawn', T.q('#deviceList [data-dev="joy1"]').getAttribute('aria-pressed') === 'true'
-        && !!T.q('#panels .btn[data-a="joy1:b0"]'), T.q('#deviceList').textContent);
-T.check('and says whose they are', /Player 3/.test(T.q('#detailHint').textContent), T.q('#detailHint').textContent);
+// A device's own page: opened from the device under a player, for that device and that player alone
+T.check('a player\'s card is not a way in: only a device opens a page', !T.q('#homePlayers [data-openplayer]') && card(3).querySelector('h3').textContent === 'Player 3', card(3).innerHTML.slice(0, 200));
+T.click(card(3).querySelector(`li[data-key="${PAD_KEY}"] [data-opendev]`)); await T.wait(150);
+T.check('the controller under player 3 opens its own page for player 3', !home() && state.player === 3 && state.device === PAD_KEY && /^Picade.* → MAME.*player 3$/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
+T.check('the header names the player and the device beside the emulator', /^Player 3/.test(T.q('#who').textContent) && /Picade/.test(T.q('#who').textContent)
+        && T.q('header').contains(T.q('#who')) && T.q('#who').offsetParent !== null, T.q('#who').textContent);
+T.check('the page shows that one device, and has nothing to change the player or the devices with', T.qa('#panels .panel').length === 1 && !!T.q('#panels .btn[data-a="joy1:b0"]')
+        && !T.q('#players') && !T.q('#deviceList') && !T.q('#wrap select[data-link]'), T.q('#panels').innerHTML.slice(0, 200));
+T.check('the emulator is still chosen in the header there', T.q('header').contains(T.q('#targetSel')) && T.q('#targetSel').offsetParent !== null, 'the emulator list is not showing');
+T.check('and it says whose buttons they are', /Picade.*Player 3.*MAME/.test(T.q('#detailHint').textContent), T.q('#detailHint').textContent);
 
-// Ticking in the detailed view links to the player on show
-await T.player(1);
-T.check('player 1 has its own devices', T.q('#deviceList [data-dev="joy1"]').getAttribute('aria-pressed') === 'false' && !T.q('#panels .btn[data-a="joy1:b0"]'),
-        T.q('#deviceList').textContent);
-T.click(T.q('#deviceList [data-dev="joy1"]')); await T.wait(100);
-T.check('ticking the controller for player 1 moves it from player 3, and says so', state.players[1].includes(PAD_KEY) && !state.players[3].includes(PAD_KEY)
-        && /moved from Player 3 to Player 1/.test(T.toast()), T.toast());
+// One small change there: click the control, press the button. A button none of this view's controls uses yet.
+const taken = JSON.stringify(data.fields.filter(f => new RegExp(typeDef().show).test(generic(f.token))).map(f => f.seq.standard));
+const free = [...Array(16).keys()].reverse().find(i => !new RegExp(`JOYCODE_1_BUTTON${i + 1}(?!\\d)`).test(taken));
+T.click(T.q('#target #t-BUTTON1')); await T.wait(80);
+T.check('clicking a control asks for a button on that controller by name', T.bar().open && /Press a button or move the stick on Picade/.test(T.bar().text), T.bar().text);
+T.key('KeyZ'); await T.wait(150);
+T.check('a key is not taken on a controller\'s page', T.bar().open && !/KEYCODE_Z/.test(seqOf('P3_BUTTON1')), seqOf('P3_BUTTON1'));
+await T.press(free); await T.until(() => !T.bar().open, 3000); await T.idle();
+T.check('pressing the button changes it, waiting for Update', !T.bar().open && new RegExp(`JOYCODE_1_BUTTON${free + 1}$`).test(seqOf('P3_BUTTON1')) && T.cell('Button 1', 0) === `Button ${free + 1}`, seqOf('P3_BUTTON1'));
 
-// Opening from a device goes to its player
+// Back, and in again from the list on the left: its page is for the player it plays as
 T.click(T.q('#toPlayers')); await T.wait(100);
 T.click(T.q('#homeDevices [data-opendev="joy1"]')); await T.wait(150);
-T.check('a device opens the detailed view on its player', !home() && state.player === 1, `player ${state.player}`);
+T.check('a controller in the list opens its page for its player', !home() && state.player === 3 && state.device === PAD_KEY, `player ${state.player}`);
 T.click(T.q('#toPlayers')); await T.wait(60);
 T.check('the screen on show is remembered', JSON.parse(localStorage.getItem('padatlas.v1')).view === 'players', localStorage.getItem('padatlas.v1'));
+T.click(card(1).querySelector('li[data-key="kb"] [data-opendev]')); await T.wait(150);
+T.check('the keyboard under player 1 opens the keyboard\'s page for player 1', !home() && state.player === 1 && state.device === 'kb' && /^Keyboard → MAME.*player 1$/.test(T.q('#mapTitle').textContent)
+        && !T.q('#panels .btn'), T.q('#mapTitle').textContent);
+T.click(T.q('#toPlayers')); await T.wait(100);
+
+// A controller's buttons that another player's controls also have come off them when it is linked,
+// so pressing it drives its own player alone
+const p4 = padatlas.data.fields.find(f => f.token === 'P4_BUTTON2');
+p4.seq.standard += ' OR JOYCODE_1_BUTTON2';
+await pick(PAD_KEY, 2);
+T.check('linking it to player 2 takes its button off player 4\'s control, and says so', !/JOYCODE_1_/.test(seqOf('P4_BUTTON2'))
+        && /no longer drives Player 4/.test(T.toast()), `${seqOf('P4_BUTTON2')} | ${T.toast()}`);
+T.check('and off player 3\'s, where it was; the button changed by hand goes with it to player 2', !/JOYCODE_1_/.test(seqOf('P3_BUTTON1')) && new RegExp(`JOYCODE_1_BUTTON${free + 1}$`).test(seqOf('P2_BUTTON1')), `${seqOf('P3_BUTTON1')} | ${seqOf('P2_BUTTON1')}`);
+
+// A device with no player has no page yet
+await pick(PAD_KEY, 0);
+T.click(T.q('#homeDevices [data-opendev="joy1"]')); await T.wait(100);
+T.check('a controller that isn\'t linked doesn\'t open: it says to pick a player first', home() && /Pick a player for Picade first/.test(T.toast()), T.toast());
 
 // The keyboard: on every player MAME has keys for, and taken off one by its ×
 const kbOn2 = () => /KEYCODE_/.test(seqOf('P2_BUTTON1'));

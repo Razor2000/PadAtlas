@@ -1,6 +1,6 @@
 // The light and dark themes, and what a keyboard or a screen reader needs: every control has a
 // name, text can be read against what is behind it, and a change can be started without a mouse.
-await T.ready(); await T.tickAll();
+await T.ready();
 const root = document.documentElement, bg = () => getComputedStyle(document.body).backgroundColor;
 const remembered = () => JSON.parse(localStorage.getItem('padatlas.v1') || '{}').theme;
 
@@ -41,7 +41,23 @@ const named = el => el.getAttribute('aria-label') || el.textContent.trim() || el
 const unnamed = T.qa('button, select, input:not([type=file])').filter(el => !named(el)).map(el => el.id || el.outerHTML.slice(0, 60));
 T.equal('every button, list and box has a name', '', unnamed.join(', '));
 T.check('each Change button says which control it changes', T.qa('#mapRows [data-edit]').every(b => /^Change \S/.test(b.getAttribute('aria-label'))), 'a Change button has no control in its name');
-T.equal('the chosen player is marked as pressed, not only coloured', '1', T.qa('#players [aria-pressed="true"]').map(b => b.textContent).join(''));
+T.check('the player a device\'s page is for is said in words, not only coloured', /^Player 1/.test(T.q('#who').textContent), T.q('#who').textContent);
+
+// The menu: the theme, the Emulators page and About are kept behind one button
+const menu = T.q('#menu'), toggle = T.q('#menuToggle');
+T.check('the menu starts closed, and its button says so', menu.hidden && toggle.getAttribute('aria-expanded') === 'false' && T.q('#themeSel').offsetParent === null, toggle.outerHTML);
+T.click(toggle); await T.wait(40);
+T.check('its button opens it: the theme, Emulators and About', !menu.hidden && toggle.getAttribute('aria-expanded') === 'true' && T.q('#themeSel').offsetParent !== null
+        && /Emulators/.test(T.q('#manageToggle').textContent) && /About/.test(T.q('#aboutOpen').textContent), menu.textContent);
+T.q('#themeSel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await T.wait(40);
+T.check('Esc closes it and puts the focus back on its button', menu.hidden && document.activeElement === toggle, document.activeElement && document.activeElement.id);
+T.click(toggle); await T.wait(40); T.click(document.body); await T.wait(40);
+T.check('and so does a click anywhere else', menu.hidden, 'the menu is still open');
+T.click(T.q('#aboutOpen')); await T.wait(80);
+T.check('About opens the Emulators page, where About is', !T.q('#manage').hidden && T.q('#aboutCard').offsetParent !== null, 'the Emulators page did not open');
+T.click(T.q('#manageBack')); await T.wait(60);
+T.check('and "← Back" on that page goes back', T.q('#manage').hidden && getComputedStyle(T.q('#wrap')).display !== 'none', 'still on the Emulators page');
+T.check('nothing in the header asks for a controller to be connected, and the options that were there are gone', !T.q('#status') && !T.q('#hideUnconfirmed') && !T.q('#showLines') && !T.q('header #resetLayout'), T.q('header').textContent);
 
 // A change can be started from the keyboard: the Change button is a real button, in the tab order
 const change = T.q('#mapRows [data-edit]');

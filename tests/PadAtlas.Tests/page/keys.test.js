@@ -14,8 +14,8 @@ watchDirect();
 const steam = () => devices.find(d => d.key === '28de:1142');
 T.check('the Steam Controller is listed', await T.until(steam, 5000), devices.map(d => d.key).join(', '));
 const id = steam().id;
-if (!state.selected.has('28de:1142')) { T.click(T.q(`#deviceList [data-dev="${id}"]`)); await T.wait(100); }
-T.check('and picked, with its panel drawn', !!T.q(`#panels .panel[data-dev="${id}"]`), T.q('#panels').innerHTML.slice(0, 300));
+await T.show(id, 1);
+T.check('and its own page draws it', !!T.q(`#panels .panel[data-dev="${id}"]`), T.q('#panels').innerHTML.slice(0, 300));
 
 // Buttons held down, the keys that arrive meanwhile, then let go and time to pair them
 const press = async (buttons, keys) => {
@@ -39,14 +39,16 @@ T.check('and a key now sent by another button moves to it', sends().b3 === 'KeyW
 await press([0], ['KeyA']); await press([3], ['KeyY']);
 T.check('back to A and Y', sends().b0 === 'KeyA' && sends().b3 === 'KeyY', JSON.stringify(sends()));
 
-// Linking it to player 2 fills player 2's controls with the keys its buttons send (MAME's arcade
+// Picking player 2 for it on the players screen fills player 2's controls with the keys its buttons send (MAME's arcade
 // defaults: Button 4 is south, A; Button 2 is north, Y)
 const seqOf = tok => padatlas.data.fields.find(f => f.token === tok).seq.standard;
-await T.player(2); await T.use(id);
+await T.link('28de:1142', 2);
+const linkToast = T.toast();
+await T.show(id, 2);
 T.check('linking it to player 2 puts key A on Button 4 and key Y on Button 2, waiting for Update',
         /KEYCODE_A/.test(seqOf('P2_BUTTON4')) && /KEYCODE_Y/.test(seqOf('P2_BUTTON2')) && queued().some(q => q.token === 'P2_BUTTON4'), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
 T.check('and takes key A off Button 1, where pressing A would also land', !/KEYCODE_A/.test(seqOf('P2_BUTTON1')), seqOf('P2_BUTTON1'));
-T.check('buttons with no key learnt yet are left, and it says so', /Left as they were: .*Button 1/.test(T.toast()), T.toast());
+T.check('buttons with no key learnt yet are left, and it says so', /Left as they were: .*Button 1/.test(linkToast), linkToast);
 const b4 = rows[T.row('Button 4')];
 T.check('the line starts at the Steam Controller\'s A', b4.srcs.includes(`${id}:b0`), JSON.stringify(b4.srcs));
 T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
@@ -68,7 +70,7 @@ T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by 
 
 // Moving it to player 1: off player 2's controls, onto player 1's, a key MAME keeps for itself left out
 await press([9], ['Digit1']); await press([8], ['Escape']);
-await T.player(1); await T.use(id);
+await T.link('28de:1142', 1);
 T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
 T.check('and puts them on player 1, without the controller it took player 1 from at the start: one controller for each player', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
 T.check('Back sends Esc, which MAME keeps for itself: Coin is left as it was', !/KEYCODE_ESC/.test(seqOf('COIN1')) && /Coin 1/.test(T.toast()), `${seqOf('COIN1')} | ${T.toast()}`);

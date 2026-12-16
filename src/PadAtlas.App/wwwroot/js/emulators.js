@@ -10,6 +10,7 @@ import { renderDevices } from './panels.js';
 import { emu, render } from './render.js';
 import { data } from './state.js';
 import { refreshSupport } from './support.js';
+import { t } from './text.js';
 import { $, esc, toast } from './util.js';
 
 export let scan = null, scanning = false;      // scan: { found: [{ id, name, path, version, source }], folder, cut, depth }
@@ -48,21 +49,45 @@ export async function addFound() {
   render(); renderScan(); await loadTarget();
 }
 
-// The Emulators page is shown instead of the mapping page, which stays as it was underneath. Which
-// of the two is open isn't kept in the address: the web host's key arrives there.
+// The Emulators page is shown instead of the two screens, which stay as they were underneath. Which
+// is open isn't kept in the address: the web host's key arrives there.
 export let managing = false;
-export function showManage(on) {
+export function showManage(on, about = false) {
   managing = on;
   if (on && capture) closeCapture();
   document.body.classList.toggle('managing', on);
   $('manage').hidden = !on;
-  $('manageToggle').textContent = on ? '← Back to mapping' : 'Emulators…';
-  window.scrollTo(0, 0);
+  renderMenu();
+  if (on && about) $('aboutCard').scrollIntoView(); else window.scrollTo(0, 0);
   if (on) refreshSupport();
 }
 
-$('manageToggle').onclick = () => showManage(!managing);
-$('target').addEventListener('click', e => {
+// ---- The menu in the header --------------------------------------------------------------------
+// What is set once and then left alone is kept out of the way: the theme, where the emulators are
+// installed, and About (the end of the Emulators page).
+export function renderMenu() {
+  const problem = cfg.problems.length > 0;
+  $('menuToggle').textContent = t('menu.open');
+  $('menuToggle').classList.toggle('warn', problem);
+  $('menuToggle').title = problem ? t('menu.problem') : '';
+  $('manageToggle').textContent = managing ? t('menu.back') : t('menu.emulators');
+  $('manageToggle').classList.toggle('warn', problem && !managing);
+  $('manageToggle').title = problem ? t('menu.problem') : t('menu.emulatorsTitle');
+  $('aboutOpen').textContent = t('menu.about');
+  $('manageBack').textContent = t('menu.back');
+}
+function showMenu(on) {
+  $('menu').hidden = !on;
+  $('menuToggle').setAttribute('aria-expanded', String(on));
+}
+$('menuToggle').onclick = () => showMenu($('menu').hidden);
+// A click anywhere else closes it, as does Esc, which puts the focus back on its button
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#menuBox')) showMenu(false); });
+$('menuBox').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { e.stopPropagation(); showMenu(false); $('menuToggle').focus(); } });
+$('manageToggle').onclick = () => { showMenu(false); showManage(!managing); };
+$('aboutOpen').onclick = () => { showMenu(false); showManage(true, true); };
+$('manageBack').onclick = () => showManage(false);
+for (const box of [$('target'), $('homeMsg')]) box.addEventListener('click', e => {
   const b = e.target.closest('[data-manage]'); if (!b) return;
   showManage(true);
   if (b.dataset.manage === 'find') runScan();

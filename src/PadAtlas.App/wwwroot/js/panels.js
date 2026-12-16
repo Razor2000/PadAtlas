@@ -1,8 +1,10 @@
 // ---- Device panels (left) --------------------------------------------------------------------
+// A device's own page draws that one device: a controller's board with its buttons where the user
+// has dragged them, the keys a player uses, or the mouse.
 // Where a control starts out: where the controller's config file puts it, until the user drags it
 import { capture } from './capture.js';
 import { cfg } from './config.js';
-import { autoDef, ctrlDef, devices, isSel, mameOf, mine, mouseMode, padCount, saveDevice } from './devices.js';
+import { autoDef, ctrlDef, devices, isSel, mameOf, mine, padCount, saveDevice } from './devices.js';
 import { renderHome } from './players.js';
 import { render } from './render.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, save, state } from './state.js';
@@ -38,9 +40,11 @@ export function makePanel(d) {
   root.innerHTML = '<div class="phead"><b></b><span class="sub"></span></div>';
   const p = { root };
   if (d.kind === 'pad') {
+    // A name of your own for it, and the controller file that draws it
+    root.querySelector('.phead b').insertAdjacentHTML('afterend',
+      `<button type="button" class="rename" data-rename="${d.id}" title="${esc(t('devices.rename'))}">✎</button>`);
     root.querySelector('.phead').insertAdjacentHTML('beforeend',
-      `<label class="looks" title="${esc(t('devices.looksTitle'))}">${esc(t('devices.looks'))} <select data-looks="${d.id}"></select></label>` +
-      `<button class="small savelayout" data-savelayout="${d.id}" title="Saves where you have put the buttons as a controller file in your config folder">Save layout as a file</button>`);
+      `<label class="looks" title="${esc(t('devices.looksTitle'))}">${esc(t('devices.looks'))} <select data-looks="${d.id}"></select></label>`);
     p.board = document.createElement('div'); p.board.className = 'board';
     p.board.innerHTML = '<div class="hint">Drag buttons to where they are on your controller. The layout saves automatically.</div>';
     p.ctls = {};
@@ -50,6 +54,11 @@ export function makePanel(d) {
       DIRS.map(c => `<span class="arrow ${c}" data-a="${d.id}:${c}"></span>`).join('')}<div class="knob"></div></div><div class="tag">Stick</div>`;
     p.board.appendChild(stick); makeDraggable(stick, p.board, d.key + ':stick'); p.ctls.stick = stick;
     root.appendChild(p.board);
+    // Under the picture, as they are about this controller's picture alone
+    root.insertAdjacentHTML('beforeend', `<div class="ptools">
+      <button class="small" data-savelayout="${d.id}" title="Saves where you have put the buttons as a controller file in your config folder">Save layout as a file</button>
+      <button class="small" data-resetlayout="${d.id}" title="${esc(t('panel.resetLayoutTitle'))}">${esc(t('panel.resetLayout'))}</button>
+      <button class="small" data-resetfound="${d.id}" title="${esc(t('panel.resetFoundTitle'))}">${esc(t('panel.resetFound'))}</button></div>`);
   } else if (d.kind === 'keyboard') {
     p.keys = document.createElement('div'); p.keys.className = 'keys';
     root.appendChild(p.keys);
@@ -103,48 +112,28 @@ export const mouseButtons = () => Math.min(5, Math.max(3, mousePressedMax, ...ma
 export const mouseDown = new Set();      // the mouse buttons held over the mouse picture
 export let mouseMoved = 0;               // when the mouse last moved over it
 
-// The device being renamed: the list isn't drawn again while its name is being typed
-export let renaming = null;
-export function renderDevices() {
-  renderHome();       // the players screen shows the same devices
-  if (renaming) return;
-  const detail = d => {
-    if (d.kind === 'pad') {
-      const m = mameOf('joystick').find(x => x.index === d.n);
-      const buttons = m ? m.items.filter(i => /^BUTTON/.test(i)).length : d.pad ? d.pad.buttons.length : 0;
-      return [mine(d).name ? d.name : '', `Controller ${d.n}`, d.pad ? 'connected' : 'press a button on it to connect', buttons ? `${buttons} buttons` : '',
-              d.pad && d.pad.direct ? t('devices.direct') : ''].filter(Boolean).join(' · ');
-    }
-    if (d.kind === 'keyboard') { const k = mameOf('keyboard').length; return k > 1 ? `${k} keyboards found, used as one` : 'Any key'; }
-    const m = mameOf('mouse')[0];
-    return [m ? m.name : '', `${mouseButtons()} buttons`,
-            state.target === 'mame' && m ? { off: 'off in MAME', mouse: 'on in MAME as a mouse', gun: 'on in MAME as a light gun' }[mouseMode()] : ''].filter(Boolean).join(' · ');
-  };
-  // One row per device; clicking a row picks it or puts it back. The tick is there so the choice isn't shown by colour alone.
-  // A controller's row also has a light, on while anything on it is pressed, and a button to give it a name of your own.
-  $('deviceList').setAttribute('aria-label', t('devices.label'));
-  $('deviceList').innerHTML = devices.map(d =>
-    `<div class="dev${isSel(d.id) ? ' sel' : ''}"><button type="button" class="pick" data-dev="${d.id}" aria-pressed="${isSel(d.id)}">
-     <span class="tick" aria-hidden="true">${isSel(d.id) ? '✓' : ''}</span>${d.kind === 'pad' ? `<span class="light" data-light="${d.id}" aria-hidden="true"></span>` : ''}<b>${esc(d.label)}</b><small title="${esc(detail(d))}">${esc(detail(d))}</small></button>${
-     d.kind === 'pad' ? `<button type="button" class="rename" data-rename="${d.id}" title="${esc(t('devices.rename'))}" aria-label="${esc(t('devices.renameNamed', { name: d.label }))}">✎</button>` : ''}</div>`).join('');
-}
+// The players screen lists the devices; a device's own page draws the one it is for (render.js)
+export function renderDevices() { renderHome(); }
 
-// Renaming: the row's name becomes a text box. Enter or leaving it saves, Esc puts it back; empty means the name it reports.
+// Renaming: the name over the controller's picture becomes a text box. Enter or leaving it saves, Esc
+// puts it back; empty means the name it reports. The name isn't drawn again while it is being typed.
+export let renaming = null;
 export function startRename(d) {
-  const row = $('deviceList').querySelector(`[data-dev="${CSS.escape(d.id)}"]`); if (!row) return;
+  const p = panels[d.id], name = p && p.root.querySelector('.phead b'); if (!name || renaming) return;
   renaming = d.id;
   const box = document.createElement('input');
   box.className = 'renamebox'; box.maxLength = 40; box.value = mine(d).name || ''; box.placeholder = d.name;
   box.setAttribute('aria-label', t('devices.renameBox', { name: d.name }));
-  row.replaceWith(box); box.focus(); box.select();
+  name.replaceWith(box); box.focus(); box.select();
   let done = false;
   const finish = async keep => {
-    if (done) return; done = true; renaming = null;
+    if (done) return; done = true;
     if (keep && box.value.trim() !== (mine(d).name || '')) {
       try { await saveDevice(d, { name: box.value.trim() }); } catch (err) { toast(err.message, true); }
     }
+    renaming = null; box.replaceWith(name);
     renderDevices(); render();
-    const again = $('deviceList').querySelector(`[data-rename="${CSS.escape(d.id)}"]`); if (again) again.focus();
+    const again = $('panels').querySelector(`[data-rename="${CSS.escape(d.id)}"]`); if (again) again.focus();
   };
   box.addEventListener('keydown', e => {
     e.stopPropagation();
