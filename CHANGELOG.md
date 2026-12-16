@@ -22,6 +22,13 @@ What changed in each version, for people who use PadAtlas. The format follows
   which row is which controller.
 - "Looks like" over a controller's picture chooses which controller file draws it, for one that
   isn't recognised by its name or is recognised wrongly.
+- A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,
+  pressing a button teaches PadAtlas which key it sends, and the key shows on the button. Lines run
+  from the button to the controls its key drives, and pressing it while choosing picks its key.
+  "Use this controller as Player N", above its picture, lists each control of the player you pick,
+  the controller's button for it and the key that button sends. One click sets every control to
+  those keys (MAME's general controls in a single MAME run). A button that sends a key MAME keeps
+  for itself, such as Esc, is pointed out.
 
 ### Changed
 

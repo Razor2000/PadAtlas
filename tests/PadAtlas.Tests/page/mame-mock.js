@@ -29,6 +29,12 @@ window.CALLS = [];
       if (!f) throw new Error('That control isn\'t one MAME reported.');
       f.seq[body.seqType] = body.seq;
     }
+    if (path === 'mame/writegeneral')       // several of the general controls in one MAME run
+      for (const w of body.writes) {
+        const f = g.fields.find(f => f.token === w.token);
+        if (!f) throw new Error(`MAME rejected some of the changes: ${w.token} (input not found)`);
+        f.seq[w.seqType] = w.seq;
+      }
     if (path === 'mame/mouse')
       for (const d of g.devices) { if (d.class === 'mouse') d.enabled = body.mode === 'mouse'; if (d.class === 'lightgun') d.enabled = body.mode === 'gun'; }
     return { game: body.game, fields: clone(g.fields), devices: clone(g.devices), backup: '', file: 'mame.ini' };

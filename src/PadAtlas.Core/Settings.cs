@@ -8,7 +8,7 @@ namespace PadAtlas.Core;
 public class AppException(string message) : Exception(message);
 
 /// <summary>Where each emulator is installed. Stored per user in %AppData%\PadAtlas\settings.json.</summary>
-public class Settings
+public partial class Settings
 {
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
@@ -43,10 +43,11 @@ public class Settings
     public const int MaxDevices = 200, MaxDeviceName = 40;
 
     /// <summary>
-    /// Keeps a device's own name and the controller file chosen for it. Empty values are forgotten,
-    /// and a device with nothing left is removed. Refuses what the page would never send.
+    /// Keeps a device's own name, the controller file chosen for it and the keys its controls send.
+    /// Empty values are forgotten, and a device with nothing left is removed. Refuses what the page
+    /// would never send. Keys left out (null) are kept as they were.
     /// </summary>
-    public void SetDevice(string? key, string? name, string? controller, string? seen)
+    public void SetDevice(string? key, string? name, string? controller, string? seen, Dictionary<string, string>? keys = null)
     {
         key = key?.Trim() ?? "";
         name = name?.Trim() is { Length: > 0 } n ? n : null;
@@ -56,10 +57,20 @@ public class Settings
         if (key.Length == 0 || Bad(key, 120) || Bad(controller, 120) || Bad(seen, 120))
             throw new AppException("That device can't be saved.");
         if (Bad(name, MaxDeviceName)) throw new AppException($"A device's name can be up to {MaxDeviceName} letters, on one line.");
-        if (name is null && controller is null) { Devices.Remove(key); return; }
+        // A control is b0..b63 or a stick direction; a key is the browser's code for it, such as KeyA or ArrowUp
+        if (keys is not null && (keys.Count > 68 || keys.Any(k => !ControlName().IsMatch(k.Key) || !KeyCode().IsMatch(k.Value))))
+            throw new AppException("Those keys can't be saved.");
+        keys ??= Devices.GetValueOrDefault(key)?.Keys;
+        if (keys is { Count: 0 }) keys = null;
+        if (name is null && controller is null && keys is null) { Devices.Remove(key); return; }
         if (!Devices.ContainsKey(key) && Devices.Count >= MaxDevices) throw new AppException("PadAtlas is already keeping the names of as many devices as it can.");
-        Devices[key] = new DeviceSettings { Name = name, Controller = controller, Seen = seen };
+        Devices[key] = new DeviceSettings { Name = name, Controller = controller, Seen = seen, Keys = keys };
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^(b[0-9]{1,2}|up|down|left|right)$")]
+    private static partial System.Text.RegularExpressions.Regex ControlName();
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z][A-Za-z0-9]{0,29}$")]
+    private static partial System.Text.RegularExpressions.Regex KeyCode();
 
     public void Use(string id, string dir)
     {
@@ -154,4 +165,8 @@ public class DeviceSettings
     public string? Controller { get; set; }
     /// <summary>The name it reported when this was saved, so it is still known when only its name is seen.</summary>
     public string? Seen { get; set; }
+    /// <summary>The key each of its controls sends, learnt by pressing: "b0" or "up" to the browser's code
+    /// for the key, such as "KeyA". For a controller that reaches emulators as keys, like a Steam
+    /// Controller through Steam's desktop layout. Null for none.</summary>
+    public Dictionary<string, string>? Keys { get; set; }
 }

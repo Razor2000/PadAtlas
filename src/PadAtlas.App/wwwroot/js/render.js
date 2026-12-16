@@ -3,12 +3,59 @@
 import { choose } from './capture.js';
 import { scopeRows, usesOf } from './clash.js';
 import { cfg, drawingOf, emuDef, general, isMame, keyLabel, typeDef, typeLabel, typesOf } from './config.js';
-import { ctlLabel, device, devices, isSel, mameOf, mouseMode, padCount } from './devices.js';
+import { ctlLabel, device, devices, isSel, mameOf, mouseMode, padCount, padDevices } from './devices.js';
 import { iniRows } from './ini.js';
-import { has, mamePlayers, mameRows, mameType, playerFields } from './mame.js';
+import { has, isAnalogAxis, mamePlayers, mameRows, mameType, playerFields } from './mame.js';
 import { looksOptions, mouseButtons, panels, syncPanels } from './panels.js';
+import { buttonsFor, ctlName, emulatorKey, senderOf, sendsKeys, sendsOf } from './sends.js';
 import { data, saved, state } from './state.js';
+import { t } from './text.js';
 import { $, esc, short } from './util.js';
+
+// "Use it as player N": each control on show, the button of the controller that should drive it,
+// the key that button sends (learnt by pressing), and whether the emulator already uses that key.
+// One click sets every control that doesn't to its key (useKeys in capture.js).
+function steamCard(d, box) {
+  const who = state.target === 'mame' ? t('sends.player', { n: state.player }) : t('sends.port', { n: state.player });
+  // keys can't move an analog control; its + and - can
+  const list = buttonsFor(rows.filter(r => !isAnalogAxis(r)).map(r => ({ r, name: r.name, g: r.edit.field && r.edit.field.g })));
+  for (const w of list) {
+    w.key = w.on && sendsOf(d)[w.on];
+    w.has = w.r.alts.filter(a => a.dev === 'kb' && a.ctl && !a.gone).map(a => a.ctl);
+    w.state = !w.on ? 'none' : !w.key ? 'unknown' : emulatorKey(w.key) ? 'bad' : w.has.includes(w.key) ? 'ok' : 'change';
+    w.also = w.state === 'change' ? usesOf(scopeRows(), w.r, 'kb:' + w.key) : [];
+  }
+  const changes = list.filter(w => w.state === 'change');
+  box.changes = changes.map(w => ({ row: w.r, key: w.key }));
+  const summary = t('sends.setup', { who, done: list.filter(w => w.state === 'ok').length, total: list.length });
+  const cap = k => `<span class="kcap">${esc(keyLabel(k))}</span>`;
+  const items = list.map(w => {
+    const what = {
+      ok: () => `<span class="by">✓ ${cap(w.key)}</span>`,
+      change: () => `${esc(t('sends.sends'))} ${cap(w.key)}${w.has.length ? ` <span class="was">${esc(t('sends.now', { keys: w.has.map(keyLabel).join(', ') }))}</span>` : ''}${
+        w.also.length ? ` <span class="clash">${esc(t('sends.also', { what: w.also.join(', ') }))}</span>` : ''}`,
+      unknown: () => `<span class="was">${esc(t('sends.notLearnt'))}</span>`,
+      bad: () => `<span class="clash">${esc(t('sends.emulatorKey', { key: keyLabel(w.key) }))}</span>`,
+      none: () => `<span class="was">${esc(t('sends.noButton'))}</span>`,
+    }[w.state]();
+    return `<li class="${w.state}"><b>${esc(w.name)}</b> ← ${w.on ? esc(ctlName(d, w.on)) + ' ' : ''}${what}</li>`;
+  }).join('');
+  const make = box.querySelector('[data-usekeys]');
+  make.textContent = changes.length ? t('sends.use', { who, n: changes.length }) : t('sends.used', { who });
+  make.disabled = !changes.length;
+  // Any player: the same buttons as at the top of the right-hand side, which they also switch
+  const label = n => state.target === 'mame' ? t('sends.player', { n }) : t('sends.port', { n });
+  const players = [...$('players').querySelectorAll('[data-player]')].map(b => { const n = +b.dataset.player;
+    return `<button class="small${n === state.player ? ' sel' : ''}" data-steamplayer="${n}" aria-pressed="${n === state.player}"${b.disabled ? ' disabled' : ''}>${esc(label(n))}</button>`; }).join('');
+  const sig = summary + items + players;
+  if (box.dataset.sig === sig) return;          // not while the user reads it
+  box.dataset.sig = sig;
+  box.querySelector('summary').textContent = summary;
+  box.querySelector('.who').innerHTML = `<span>${esc(t('sends.for'))}</span> ${players}`;
+  box.querySelector('.who').setAttribute('aria-label', t('sends.for'));
+  box.querySelector('.how').textContent = t('sends.how');
+  box.querySelector('ul').innerHTML = items;
+}
 
 export let rows = [];          // [{ alts, srcs, other, dst, name, edit }]: what is on show, set by render()
 
@@ -122,9 +169,12 @@ export function render() {
   }
 
   // What each row shows: lines for ticked devices, text for everything else
+  // A key that a ticked controller sends is that controller's button too: the line starts there
+  const senders = padDevices().filter(d => isSel(d.id) && sendsKeys(d));
+  const via = a => a.dev === 'kb' && a.ctl ? senders.flatMap(d => { const c = senderOf(d, a.ctl); return c ? [`${d.id}:${c}`] : []; }) : [];
   for (const r of rows) {
-    r.srcs = [...new Set(r.alts.filter(a => a.dev && a.ctl && isSel(a.dev)).map(a => `${a.dev}:${a.ctl}`))];
-    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev))).map(a => a.text))];
+    r.srcs = [...new Set([...r.alts.filter(a => a.dev && a.ctl && isSel(a.dev)).map(a => `${a.dev}:${a.ctl}`), ...r.alts.flatMap(via)])];
+    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev)) && !via(a).length).map(a => a.text))];
   }
   const scope = scopeRows();
   for (const r of rows) r.dups = [...new Set(r.alts.filter(a => a.dev && a.ctl).flatMap(a =>
@@ -143,11 +193,15 @@ export function render() {
       if (looks.dataset.options !== options) { looks.innerHTML = options; looks.dataset.options = options; }     // not while it is open
       const count = padCount(d);
       const got = [...Array(count).keys()].filter(i => state.confirmed.has(`${d.key}:b${i}`)).length;
-      sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.key + ':stick') ? ' + stick' : ''} confirmed by pressing`;
+      const sends = sendsKeys(d) ? sendsOf(d) : {}, learnt = Object.keys(sends).length;
+      sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.key + ':stick') ? ' + stick' : ''} confirmed by pressing`
+        + (sendsKeys(d) ? ` · ${esc(learnt ? t('sends.count', { n: learnt }) : t('sends.none'))}` : '');
+      if (p.steam) p.steam.hidden = !sendsKeys(d);
+      if (p.steam && sendsKeys(d)) steamCard(d, p.steam);
       for (const [id, el] of Object.entries(p.ctls)) {
         if (id === 'stick') { el.classList.toggle('confirmed', state.confirmed.has(d.key + ':stick')); continue; }
-        const row = firstFor(`${d.id}:b${id}`), ok = state.confirmed.has(`${d.key}:b${id}`);
-        el.querySelector('.tag').textContent = row ? short(row.name) : `Button ${+id + 1}`;
+        const row = firstFor(`${d.id}:b${id}`), ok = state.confirmed.has(`${d.key}:b${id}`), key = sends['b' + id];
+        el.querySelector('.tag').textContent = (key ? `${keyLabel(key)} · ` : '') + (row ? short(row.name) : `Button ${+id + 1}`);
         el.classList.toggle('confirmed', ok);
         el.classList.toggle('hidden', (state.hideUnconfirmed && !ok) || +id >= count);
       }

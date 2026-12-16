@@ -248,6 +248,57 @@ public static partial class Mame
         return (backup, now);
     }
 
+    /// <summary>One change to MAME's general controls, for <see cref="WriteGeneralAsync"/>.</summary>
+    public record GeneralWrite(string Token, string SeqType, string Seq);
+    public const int MaxWrites = 64;
+
+    /// <summary>
+    /// Several changes to MAME's general controls (all games) at once: MAME is run once to make them
+    /// all and once to read them back, instead of twice for each. Refuses the lot if any is invalid;
+    /// says which MAME didn't keep.
+    /// </summary>
+    public static async Task<(string Backup, MameSnapshot Now)> WriteGeneralAsync(string dir, IReadOnlyList<GeneralWrite> writes)
+    {
+        if (writes.Count is 0 or > MaxWrites || writes.Any(w => !TokenRx().IsMatch(w.Token) || !SeqRx().IsMatch(w.Seq) || !SeqTypes.Contains(w.SeqType))
+            || writes.DistinctBy(w => (w.Token, w.SeqType)).Count() != writes.Count)
+            throw new AppException("Those mappings aren't valid.");
+        RefuseIfRunning();
+
+        var backup = Backup(dir, Carrier);
+        // Checked against the patterns above, so nothing in them can end a Lua string
+        var list = string.Concat(writes.Select(w => $"{{ tok = \"{w.Token}\", seqtype = \"{w.SeqType}\", seq = \"{w.Seq.Trim()}\" }}, "));
+        var lines = await RunLuaAsync(dir, Carrier, string.Format(CultureInfo.InvariantCulture, LuaWriteMany, list, LuaCommon));
+        var refused = lines.Select(l => l.Split('\t')).Where(p => p.Length >= 5 && p[1] == "SET" && p[3] != "true").Select(p => $"{p[2]} ({p[4]})").ToList();
+        if (refused.Count > 0) throw new AppException("MAME rejected some of the changes: " + string.Join(", ", refused));
+
+        var now = await ReadAsync(dir, "");
+        var lost = writes.Where(w => now.Fields.FirstOrDefault(f => f.Token == w.Token) is not { } f || Normalise(f.Seq[w.SeqType]) != Normalise(w.Seq))
+                         .Select(w => w.Token).ToList();
+        if (lost.Count > 0)
+            throw new AppException($"MAME didn't keep {string.Join(", ", lost)}, which usually means a device isn't connected. The previous settings are in the backup folder.");
+        return (backup, now);
+    }
+
+    const string LuaWriteMany = """
+        local W = {{ {0} }}
+        {1}
+        local done = {{}}
+        each_type(function(t, tok)
+          for i, w in ipairs(W) do
+            if not done[i] and tok == w.tok then
+              done[i] = true
+              local ok, err = pcall(function() io:set_type_seq(t.type, t.player, w.seqtype, inp:seq_from_tokens(w.seq)) end)
+              print("PADATLAS\tSET\t" .. w.tok .. "\t" .. tostring(ok) .. "\t" .. tostring(err))
+            end
+          end
+        end)
+        for i, w in ipairs(W) do
+          if not done[i] then print("PADATLAS\tSET\t" .. w.tok .. "\tfalse\tinput not found") end
+        end
+        print("PADATLAS\tDONE")
+        manager.machine:exit()
+        """;
+
     static string Normalise(string seq)
     {
         var s = string.Join(' ', seq.Split(' ', StringSplitOptions.RemoveEmptyEntries));

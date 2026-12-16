@@ -68,6 +68,30 @@ so PadAtlas's brief MAME runs can map them like any key.
 PadAtlas needs to know which key each button sends. Then the lines run from the controller's button
 to the control, and choosing "Steam Controller button A" for a control writes the key it sends.
 
+**Progress (15 December 2026):** items 1 to 4 are built ([sends.js](../src/PadAtlas.App/wwwroot/js/sends.js)),
+with a page test using a pretend Steam Controller. Differences from the list below:
+- A button counts as the sender when exactly one press and one key happen within 200 ms of each other.
+  The pairing is decided 300 ms after the press, because the key can arrive after it.
+- A press that sends no key forgets nothing. The press may only have moved the mouse, or PadAtlas
+  may not have been in front.
+- When a key arrives from a different button, that key moves to the new button.
+- Item 4 turned the other way round. The user sets Steam's layout themself, so the card makes the
+  emulator follow Steam rather than Steam follow the emulator. "Use this controller as Player N"
+  sits above the picture, with its own Player 1 to 4 buttons (they switch the right-hand side too).
+  For each control it shows the controller's button that drives it (the same table section 4's
+  roles would give: stick on the stick, buttons 1 to 4 on A B X Y, Start and Coin on Start and
+  Back), the key that button sends, and whether the control already uses it. One click sets every
+  control that doesn't. MAME's general controls go in one MAME run (`mame/writegeneral`, the
+  first of section 4's batch writes); anything else is one change at a time. It points out a
+  button that sends a key MAME keeps for itself (Esc, Tab, P, F keys) and a key another player uses.
+- Any key is learnt, not only those PadAtlas can map, so a button that sends Esc can be pointed out.
+- A button pressed for the first time while choosing waits 400 ms for its key before saying it has none.
+Item 5 (I-PAC) is not started. Learning keys works on the real controller with Steam (15 December 2026).
+
+Tried and dropped: writing a Steam template (a layout file in Steam's `controller_base\templates`)
+so Steam would send the emulator's keys. Not needed once the emulator follows Steam, and that
+folder is under Program Files and not documented by Valve.
+
 1. **Learn the keys by pressing.** While PadAtlas is in front, a button on a controller PadAtlas
    reads itself that goes down at the same moment as a key (within about 100 ms, and only one of
    each) is taken to send that key. The stick's four directions the same way. Kept in
