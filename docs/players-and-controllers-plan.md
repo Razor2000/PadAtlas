@@ -201,6 +201,19 @@ with a page test. Differences from the above:
 - The page opens on the players screen, and remembers which screen was on show. A game named on
   the command line (`#game=`) opens the detailed view.
 
+**Progress (16 December 2026):** step 2 is built for MAME ([pending.js](../src/PadAtlas.App/wwwroot/js/pending.js)),
+with page tests. Differences from the above:
+- What waits, and what PadAtlas last wrote, are kept with the page's other choices, by MAME folder,
+  so they survive closing PadAtlas. Each time MAME's general controls are read, what waits is put
+  on top.
+- Changes made elsewhere are noticed only for the controls PadAtlas has written with Update: those
+  are the ones it has a setup for. "Put my setup back" turns them into waiting changes, and "Keep
+  MAME's" takes MAME's as the setup.
+- A waiting change whose control MAME changed meanwhile is marked in Review.
+- One game's controls, "all MAME games" chosen from a game, and the mouse switch are still written
+  at once. "Use its keys" now waits for Update like any other change.
+- Dolphin and RetroArch still write each change at once (step 4).
+
 Done when: the Picade on player 1 and the Steam Controller on player 2, swapped with one click and
 written with one Update, play Street Fighter II, and the bar says "Up to date".
 

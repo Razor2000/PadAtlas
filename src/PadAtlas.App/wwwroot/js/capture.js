@@ -1,11 +1,12 @@
 // ---- Changing a mapping ----------------------------------------------------------------------
 import { api } from './api.js';
 import { scopeRows, usesOf } from './clash.js';
-import { emuDef, general, isMame } from './config.js';
+import { emuDef, general } from './config.js';
 import { ctlLabel, device, devices, isSel, padDevices, refreshDevices } from './devices.js';
 import { iniCode, perDeviceWrites } from './ini.js';
 import { isAnalogAxis, mameCodes, mameGame } from './mame.js';
 import { panels, renderDevices } from './panels.js';
+import { queue, setGeneral, waiting, written } from './pending.js';
 import { render, rows, srcsOf } from './render.js';
 import { ctlName, sendsKeys, sendsOf } from './sends.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, state } from './state.js';
@@ -115,6 +116,13 @@ export async function applyChange(row, devId, ctl, scope) {
     const keep = row.alts.filter(a => a.dev !== devId && !a.gone).map(a => a.raw);
     if (row.edit.kind === 'mame') {
       const seq = [...keep, ...(ctl ? mameCodes(row, d, ctl) : [])].join(' OR ');
+      // MAME's general controls wait for Update (pending.js); one game's are written now
+      if (general()) {
+        queue(row, seq);
+        toast(t('changes.queued', { name: row.name }));
+        refreshDevices(); renderDevices(); render();
+        return true;
+      }
       toast('Saving… MAME starts briefly in the background.');
       const f = row.edit.field;
       const r = await api('mame/write', { game: mameGame(), tag: f.tag, mask: f.mask, token: f.token, seqType: row.edit.seqType, seq, scope });
@@ -138,30 +146,32 @@ export async function applyChange(row, devId, ctl, scope) {
 
 // Sets several controls to keys at once: [{ row, key }], from a controller that sends keys (the
 // "Use its keys" card). Each control's keys are replaced by the one; its other devices are kept.
-// MAME's general controls are saved in one MAME run; anything else one change at a time.
+// For MAME's general controls they wait for Update, like any other change.
 export async function useKeys(changes) {
   if (busy || !changes.length) return;
   closeCapture();
-  const kb = device('kb');
-  if (isMame() && general()) {
-    busy = true;
-    try {
-      toast(t('sends.saving', { n: changes.length }));
-      const writes = changes.map(({ row, key }) => ({ token: row.edit.field.token, seqType: row.edit.seqType,
-        seq: [...row.alts.filter(a => a.dev !== 'kb' && !a.gone).map(a => a.raw), ...mameCodes(row, kb, key)].join(' OR ') }));
-      const r = await api('mame/writegeneral', { writes });
-      data.fields = r.fields; data.mameDevices = r.devices || data.mameDevices;
-      toast(t('sends.saved', { n: changes.length }));
-    } catch (e) { toast(e.message, true); }
-    finally { busy = false; }
-    refreshDevices(); renderDevices(); render();
-    return;
-  }
   // The rows are drawn afresh after each change, so each is found again by its name and where it goes
   for (const { row, key } of changes) {
     const now = rows.find(r => r.dst === row.dst && r.name === row.name) || row;
     if (!await applyChange(now, 'kb', key, general() ? 'all' : 'game')) break;
   }
+}
+
+// Update: writes every waiting change to MAME's general controls in one MAME run
+export async function updateMame() {
+  const items = waiting();
+  if (busy || !items.length) return;
+  busy = true;
+  try {
+    toast(t('changes.saving', { n: items.length }));
+    const writes = items.map(({ token, seqType, seq }) => ({ token, seqType, seq }));
+    const r = await api('mame/writegeneral', { writes });
+    written(writes);
+    if (general()) setGeneral(r.fields);
+    data.mameDevices = r.devices || data.mameDevices;
+    toast(t('changes.saved', { n: writes.length }));
+  } catch (e) { toast(e.message, true); }
+  finally { busy = false; refreshDevices(); renderDevices(); render(); }
 }
 
 // ---- Events: starting a choice, and making one ------------------------------------------------
@@ -193,7 +203,7 @@ $('panels').addEventListener('change', async e => {
   try {
     toast('Saving… MAME starts briefly in the background.');
     const r = await api('mame/mouse', { game: mameGame(), mode: e.target.value });
-    data.fields = r.fields; data.mameDevices = r.devices || data.mameDevices;
+    setGeneral(r.fields); data.mameDevices = r.devices || data.mameDevices;
     toast(`Saved in ${r.file.replace(/^.*[\\/]/, '')}${general() ? ', for all MAME games' : ''}.`);
   } catch (err) { toast(err.message, true); }
   finally { busy = false; refreshDevices(); renderDevices(); render(); }

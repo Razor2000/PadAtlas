@@ -25,6 +25,12 @@ What changed in each version, for people who use PadAtlas. The format follows
   dragged onto a player. A controller plays as one player; the keyboard and the mouse can be shared.
   "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
   buttons and the lines for that player, and "← Players" goes back.
+- Changes to MAME's general controls wait for you to click **Update MAME**, in a bar under the
+  header, instead of each starting MAME as it is made. The bar says what is waiting, by player;
+  Review lists each control with what it was and what it will be, and Discard puts them back.
+  Update writes them all in one MAME run, after which the bar says MAME is up to date. If MAME's
+  own settings later differ from what PadAtlas wrote (changed in MAME's menu, say), the bar says
+  so and offers to put your setup back. A change for one game is still saved at once.
 - "Looks like" over a controller's picture chooses which controller file draws it, for one that
   isn't recognised by its name or is recognised wrongly.
 - A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,
@@ -32,7 +38,7 @@ What changed in each version, for people who use PadAtlas. The format follows
   from the button to the controls its key drives, and pressing it while choosing picks its key.
   "Use this controller as Player N", above its picture, lists each control of the player you pick,
   the controller's button for it and the key that button sends. One click sets every control to
-  those keys (MAME's general controls in a single MAME run). A button that sends a key MAME keeps
+  those keys (for MAME's general controls, waiting for Update). A button that sends a key MAME keeps
   for itself, such as Esc, is pointed out.
 
 ### Changed

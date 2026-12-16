@@ -6,7 +6,9 @@ const STEAM = { name: 'Steam Controller', vendor: '28de', product: '1142', direc
   buttons: [...Array(16)].map(() => false) };
 const mock = window.mockApi;
 window.mockApi = (path, body) => path === 'input/direct' ? Promise.resolve({ pads: [STEAM] }) : mock(path, body);
-const last = () => CALLS.filter(c => c.path === 'mame/write').pop();
+// MAME's general controls wait for Update: what waits, and the change made last
+const queued = () => Object.values(Object.values(state.pending)[0] || {});
+const last = () => queued().sort((a, b) => a.at - b.at).at(-1);
 await T.ready();
 watchDirect();
 const steam = () => devices.find(d => d.key === '28de:1142');
@@ -65,10 +67,10 @@ await T.idle();
 T.check('pressing Y on it while choosing saves key Y', last() && last().token === 'P2_BUTTON2' && /KEYCODE_Y/.test(last().seq) && !/KEYCODE_S/.test(last().seq),
         JSON.stringify(last()));
 T.check('and the list shows its button', /Steam Controller: Button 4 \(key Y\)/.test(T.cell('Button 2', 0)), T.cell('Button 2', 0));
-const before = CALLS.length;
+const before = JSON.stringify(state.pending);
 await T.open('Button 3');
 await press([5], []);
-T.check('a button whose key isn\'t known yet saves nothing and says why', CALLS.length === before && /doesn't know which key/.test(T.toast()) && T.bar().open, T.toast());
+T.check('a button whose key isn\'t known yet saves nothing and says why', JSON.stringify(state.pending) === before && /doesn't know which key/.test(T.toast()) && T.bar().open, T.toast());
 T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by the next press
 
 
@@ -83,10 +85,13 @@ const use = card().querySelector('[data-usekeys]');
 T.equal('the button says how many it will change', 'Use its keys for Player 1 (2 to change)', use.textContent);
 const calls = CALLS.length;
 T.click(use); await T.idle(); await T.wait(100);
+T.check('both wait for Update, nothing is written yet', CALLS.length === calls && queued().filter(q => q.player === 1).length === 2, JSON.stringify(queued()));
+T.check('afterwards nothing is left to change', use.disabled && use.textContent === 'Player 1 uses its keys' && line('Button 4').className === 'ok', use.textContent);
+T.click(T.q('#changes [data-changes="update"]')); await T.idle(); await T.wait(100);
 const batch = CALLS.slice(calls);
-T.check('one request to MAME for both', batch.length === 1 && batch[0].path === 'mame/writegeneral' && batch[0].writes.length === 2, JSON.stringify(batch));
+T.check('Update: one request to MAME for everything waiting', batch.length === 1 && batch[0].path === 'mame/writegeneral' && batch[0].writes.filter(w => /^P1_/.test(w.token)).length === 2,
+        JSON.stringify(batch));
 const w1 = batch[0] && batch[0].writes.find(w => w.token === 'P1_BUTTON1');
 T.check('Button 1: key A in place of Left Ctrl, its controller and mouse kept', w1 && /KEYCODE_A/.test(w1.seq) && !/KEYCODE_LCONTROL/.test(w1.seq) && /JOYCODE_1_BUTTON1/.test(w1.seq),
         JSON.stringify(w1));
-T.check('afterwards nothing is left to change', use.disabled && use.textContent === 'Player 1 uses its keys' && line('Button 4').className === 'ok', use.textContent);
 await T.wait(1000);         // learnt keys are saved once the presses stop

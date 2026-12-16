@@ -65,6 +65,19 @@ select, input[type=text], #gameInput { background: var(--panel2); color: var(--t
 #players button.sel { background: var(--link); color: var(--on-link); font-weight: 650; }
 #players button:disabled { color: var(--dim); cursor: default; }
 
+/* The bar of changes waiting for Update, under the header on both screens */
+#changes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 22px 0; padding: 8px 14px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+#changes[hidden] { display: none; }
+#changes.waiting { border-color: var(--link); color: var(--text); }
+#changes.drift { border-color: var(--warn); color: var(--text); }
+#changes p { margin: 0; flex: 1 1 320px; }
+#changes .acts { display: flex; gap: 6px; }
+#changes ul { flex: 1 0 100%; margin: 2px 0 0; padding-left: 18px; }
+#changes li { margin: 2px 0; }
+#changes .warn { color: var(--warn); }
+button.small.primary { background: var(--link); color: var(--on-link); border-color: var(--link); font-weight: 650; }
+body.managing #changes { display: none; }
+
 /* The players screen: devices on the left, players on the right. The page shows it or the detailed view (#wrap). */
 #home { padding: 16px 22px 26px; }
 body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }

@@ -12,13 +12,14 @@
 import './names.js';
 import './theme.js';
 import { api } from './api.js';
-import { busy, capture } from './capture.js';
+import { busy, capture, updateMame } from './capture.js';
 import { isMame, setConfig } from './config.js';
-import { device, isSel, keyOf, padCount, saveDevice } from './devices.js';
+import { device, isSel, keyOf, padCount, refreshDevices, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
 import { defaultPos, panels, renderDevices, startRename } from './panels.js';
+import { discard, keepTheirs, putBack, toggleReview } from './pending.js';
 import { link, playersOf, swap, unlink } from './players.js';
 import { MANAGE, render } from './render.js';
 import { data, save, state } from './state.js';
@@ -83,6 +84,18 @@ $('home').addEventListener('drop', e => {
   link(key, +card.dataset.drop); renderDevices(); render();
 });
 $('toPlayers').onclick = () => setView('players');
+// The bar of changes waiting for Update
+$('changes').addEventListener('click', e => {
+  const b = e.target.closest('[data-changes]'); if (!b || busy) return;
+  const what = b.dataset.changes;
+  if (what === 'update') return updateMame();
+  if (what === 'review') toggleReview();
+  else if (what === 'discard') discard();
+  else if (what === 'putback') putBack();
+  else if (what === 'keep') keepTheirs();
+  refreshDevices(); renderDevices(); render();
+  const again = $('changes').querySelector(`[data-changes="${what}"]`); if (again) again.focus();
+});
 $('players').addEventListener('click', e => {
   const b = e.target.closest('[data-player]'); if (!b || b.disabled) return;
   state.player = +b.dataset.player; save(); renderDevices();       // each player has its own devices

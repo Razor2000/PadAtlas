@@ -33,6 +33,26 @@ export default {
   'devices.looksTitle': 'Which controller file draws it: its buttons, their names and where they are',
   'devices.looksAuto': 'Found by its name: {name}',
 
+  // Changes waiting for Update, in the bar under the header
+  'changes.one': 'MAME: 1 change waiting.',
+  'changes.many': 'MAME: {n} changes waiting.',
+  'changes.more': '{list} and {n} more',
+  'changes.other': 'Other',
+  'changes.nothing': 'nothing',
+  'changes.update': 'Update MAME',
+  'changes.review': 'Review',
+  'changes.hide': 'Hide the list',
+  'changes.discard': 'Discard',
+  'changes.elsewhere': '(changed in MAME since: Update replaces that)',
+  'changes.drift': 'MAME\'s settings were changed outside PadAtlas for {n} controls.',
+  'changes.yours': 'yours: {seq}',
+  'changes.putBack': 'Put my setup back',
+  'changes.keep': 'Keep MAME\'s',
+  'changes.upToDate': 'MAME is up to date.',
+  'changes.saving': 'Updating {n} controls… MAME starts briefly in the background.',
+  'changes.saved': 'MAME is up to date: {n} controls saved for all games.',
+  'changes.queued': 'Waiting for Update: {name}.',
+
   // A controller that sends keys (a Steam Controller through Steam's desktop layout)
   'sends.learnt': '{name}: {ctl} sends key {key}',
   'sends.button': 'button {n}',
@@ -52,8 +72,6 @@ export default {
   'sends.noButton': 'no button left on the controller',
   'sends.use': 'Use its keys for {who} ({n} to change)',
   'sends.used': '{who} uses its keys',
-  'sends.saving': 'Saving {n} controls… MAME starts briefly in the background.',
-  'sends.saved': 'Saved {n} controls for all MAME games.',
   'sends.unknown': 'PadAtlas doesn\'t know which key {name}\'s {ctl} sends yet. Press it on its own, with PadAtlas in front, then try again. If it sends no key, give it one in Steam\'s desktop layout.',
   'sends.analog': '{name} sends keys, which can\'t move an analog control. Use its + and − controls instead.',
 

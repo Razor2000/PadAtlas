@@ -7,6 +7,7 @@ import { ctlLabel, device, devices, isSel, mameOf, mouseMode, padCount, padDevic
 import { iniRows } from './ini.js';
 import { has, isAnalogAxis, mamePlayers, mameRows, mameType, playerFields } from './mame.js';
 import { looksOptions, mouseButtons, panels, syncPanels } from './panels.js';
+import { renderChanges } from './pending.js';
 import { buttonsFor, ctlName, emulatorKey, senderOf, sendsKeys, sendsOf } from './sends.js';
 import { data, saved, state } from './state.js';
 import { t } from './text.js';
@@ -90,6 +91,7 @@ export const srcsOf = el => (el.dataset.a || '').split(' ').filter(Boolean);
 export function render() {
   // Emulator, then the installed copy of it, then what kind of controller to set up
   if (cfg.emulators.length && !cfg.emulators.some(e => e.id === state.target)) state.target = (cfg.emulators.find(e => e.id === 'mame') || cfg.emulators[0]).id;
+  renderChanges();       // the bar of changes waiting for Update
   // Only emulators that are set up are offered; the rest are on the Emulators page, which the last entry opens
   const setUp = cfg.emulators.filter(e => emu(e.id).found);
   if (setUp.length && !setUp.some(e => e.id === state.target)) state.target = (setUp.find(e => e.id === 'mame') || setUp[0]).id;

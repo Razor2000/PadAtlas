@@ -54,6 +54,9 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   replaces what that one device does for the control and leaves the others alone. For MAME you can
   apply it to one game or to all games. A control with several parts, such as the stick, asks for
   each part in turn.
+- **Writes when you say so.** Changes to MAME's general controls wait in a bar under the header,
+  which says what will change. "Update MAME" writes them all in one go, and the bar notices when
+  MAME's own settings no longer match what PadAtlas wrote.
 - **Sets a whole player in one go.** "Set all controls…" walks through every control for the
   player being shown, one at a time. Choose the input for each, Skip to leave one as it is, or
   Stop. Each choice is saved as you make it.
