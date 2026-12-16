@@ -79,7 +79,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 - **Maps a Steam Controller through Steam's keys.** Emulators started outside Steam get a Steam
   Controller as the keys Steam's desktop layout sends. PadAtlas learns which key each button sends
   as you press it, draws the lines from the button, maps a control when you press the button,
-  and sets a player's controls to the keys its buttons send in one click.
+  and fills a player's controls with the keys its buttons send when it is linked to that player.
 - **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
   at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
 - **Draws the right controller.** No game is special-cased. MAME labels every input with a generic

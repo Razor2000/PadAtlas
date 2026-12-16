@@ -214,6 +214,21 @@ with page tests. Differences from the above:
   at once. "Use its keys" now waits for Update like any other change.
 - Dolphin and RetroArch still write each change at once (step 4).
 
+**Progress (16 December 2026):** step 3 is built for MAME's general controls
+([automap.js](../src/PadAtlas.App/wwwroot/js/automap.js)), with page tests and a core test for the
+config checks. Differences from the above and from section 4:
+- `roles` are in the Picade, Steam Controller and generic files, and `defaults` in MAME's arcade
+  type only. The Picade's 11 and 12 are Start and Coin, as the config README's example labels them.
+- A hand change is kept with the controller as soon as it is made (no "use it everywhere" offer),
+  with the page's other choices rather than in `settings.json`: `roles` by device key and role,
+  a stick direction as `dpad:up`.
+- Filling replaces only that controller's inputs. Its inputs also come off the player's other
+  controls, or pressing that button would drive both. For a controller that sends keys, its inputs
+  are the keys it sends, so a key the keyboard had on another control (MAME's player 2 Button 1 is
+  A) comes off when the Steam Controller sends A for Button 4.
+- Linking with another emulator, or one game, on show links without filling, and says so.
+- The "Use its keys" card is gone: linking does what it did.
+
 Done when: the Picade on player 1 and the Steam Controller on player 2, swapped with one click and
 written with one Update, play Street Fighter II, and the bar says "Up to date".
 

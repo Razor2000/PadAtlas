@@ -81,7 +81,8 @@ real controller, then click **Save layout as a file**. The file is written to
     "stick": [20, 56],
     "1": [48, 44], "2": [63, 38]
   },
-  "labels": { "11": "Start", "12": "Coin" }
+  "labels": { "11": "Start", "12": "Coin" },
+  "roles": { "west": 1, "north": 2, "r1": 3, "south": 4, "east": 5, "r2": 6, "start": 11, "back": 12, "dpad": "stick" }
 }
 ```
 
@@ -92,6 +93,7 @@ real controller, then click **Save layout as a file**. The file is written to
 | `buttons` | How many buttons to draw before the controller is connected. |
 | `layout` | Where each control is drawn: `[x, y]` in percent of the board, from the top left. `"stick"`, or a button number counted from 1. Buttons left out are placed in rows along the bottom. |
 | `labels` | Optional. What is printed on a button, by button number, if not its number. |
+| `roles` | Optional. What each button is for, so linking the controller to a player can fill that player's controls: `south east west north` (the face buttons, by where they sit), `l1 r1 l2 r2`, `back start guide l3 r3`, each a button number, and `"dpad": "stick"`. An emulator type's `defaults` says which role drives each of its controls. |
 
 ---
 
@@ -199,7 +201,10 @@ In this style a player's controller is the one with the player's number, and the
 For the `"mame"` adapter a type has no file or controls, because MAME describes its own inputs.
 Instead: `show` is a pattern for the MAME input types the type lists, `usedWhen` a pattern that picks
 this type's drawing for a game, and `targets` maps a drawing part to a pattern of input types
-(anything else joins the part named after it, such as `BUTTON1`).
+(anything else joins the part named after it, such as `BUTTON1`). `defaults` gives the role (see
+`roles` for controllers) that drives each input when a controller is linked to a player, by the
+input's name without the player: `{ "JOYSTICK": "dpad", "BUTTON1": "west", "START": "start" }`.
+`JOYSTICK` stands for its four directions.
 
 ---
 

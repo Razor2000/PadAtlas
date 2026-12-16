@@ -87,6 +87,24 @@ public class CoreTests
         Check.True(!c.Emulators.Any(e => e.Id == "retroarch"), "so the emulator is left out");
     }
 
+    [Test, DisplayName("a controller's roles and a type's defaults are checked")]
+    public void RolesAndDefaultsAreChecked()
+    {
+        using var tmp = new Temp();
+        Copy(Shipped, tmp.Path);
+        var pad = Path.Combine(tmp.Path, "controllers", "picade-player-x.json");
+        File.WriteAllText(pad, ReplaceFirst(File.ReadAllText(pad), "\"west\": 1", "\"west\": 40, \"punch\": 2"));
+        var mame = Path.Combine(tmp.Path, "emulators", "mame.json");
+        File.WriteAllText(mame, ReplaceFirst(File.ReadAllText(mame), "\"BUTTON1\": \"west\"", "\"BUTTON1\": \"kick\", \"PEDAL\": \"south\""));
+        var c = Config.Load(tmp.Path);
+        var all = string.Join(" | ", c.Problems);
+        Check.True(c.Problems.Any(p => p.Contains("picade-player-x.json") && p.Contains("\"west\" must be a button number from 1 to 12")), "a button it hasn't got: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("picade-player-x.json") && p.Contains("\"punch\", which isn't one of")), "a role that isn't one: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("mame.json") && p.Contains("\"BUTTON1\" is \"kick\"")), "a default that isn't a role: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("mame.json") && p.Contains("\"PEDAL\", which this type doesn't show")), "an input the type doesn't show: " + all);
+        Check.True(Config.Load(Shipped).Problems.Count == 0, "the shipped files are fine");
+    }
+
     [Test, DisplayName("a file in a later folder replaces the one of the same name, and a bad one falls back")]
     public void LaterFolderReplacesAndFallsBack()
     {

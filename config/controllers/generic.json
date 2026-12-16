@@ -5,5 +5,10 @@
   "buttons": 12,
   "layout": {
     "stick": [20, 56]
+  },
+  // The usual numbering of a game controller: A B X Y, the shoulders, the triggers, back, start and the stick clicks
+  "roles": {
+    "south": 1, "east": 2, "west": 3, "north": 4, "l1": 5, "r1": 6, "l2": 7, "r2": 8,
+    "back": 9, "start": 10, "l3": 11, "r3": 12, "dpad": "stick"
   }
 }

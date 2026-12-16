@@ -127,6 +127,12 @@
           "additionalProperties": { "type": "string", "format": "regex" },
           "description": "mame adapter: for each part of the drawing, a pattern for the inputs that join it."
         },
+        "defaults": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]{0,39}$" },
+          "additionalProperties": { "enum": ["south", "east", "west", "north", "l1", "r1", "l2", "r2", "back", "start", "guide", "l3", "r3", "dpad"] },
+          "description": "mame adapter: the role that drives each of MAME's inputs when a controller is linked to a player, by the input's name without the player (BUTTON1, START). JOYSTICK stands for its four directions."
+        },
         "file": { "type": "string", "pattern": "^[^/\\\\]+$", "description": "ini adapter: the settings file's name." },
         "section": { "type": "string", "description": "ini adapter: the section holding a port's controls, with {port} for its number." },
         "ports": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "ini adapter: how many ports or players it has." },

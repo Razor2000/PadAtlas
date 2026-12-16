@@ -12,9 +12,10 @@
 import './names.js';
 import './theme.js';
 import { api } from './api.js';
+import { canFill, clear, fill } from './automap.js';
 import { busy, capture, updateMame } from './capture.js';
 import { isMame, setConfig } from './config.js';
-import { device, isSel, keyOf, padCount, refreshDevices, saveDevice } from './devices.js';
+import { device, devices, isSel, keyOf, padCount, refreshDevices, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
@@ -34,11 +35,31 @@ $('deviceList').addEventListener('click', e => {
   const id = row.dataset.dev;
   const key = keyOf(id);
   // Ticking a device adds it to the player on show; a controller another player had moves over
-  if (isSel(id)) unlink(key, state.player);
-  else for (const from of link(key, state.player)) toast(t('players.moved', { name: device(id).label, from: t('sends.player', { n: from }), to: t('sends.player', { n: state.player }) }));
+  if (isSel(id)) { unlink(key, state.player); say(follow(key, [state.player], 0)); }
+  else {
+    const from = link(key, state.player), moved = from.map(p => t('players.moved', { name: device(id).label, from: t('sends.player', { n: p }), to: t('sends.player', { n: state.player }) }));
+    say(follow(key, from, state.player), moved.join(' '));
+  }
   renderDevices(); render();
   const again = $('deviceList').querySelector(`[data-dev="${CSS.escape(id)}"]`); if (again) again.focus();     // the rows are drawn anew
 });
+
+// A controller's controls go with it (automap.js): off the players it left, filled in on the one it
+// joined, as changes waiting for Update. Says what happened, or null for a keyboard or mouse.
+function follow(key, from, to) {
+  const d = devices.find(x => x.key === key);
+  if (!d || d.kind !== 'pad') return null;
+  const who = n => t('sends.player', { n });
+  if (!canFill()) return { n: 0, text: to ? t('players.notFilled', { name: d.label }) : '' };
+  let n = 0;
+  for (const p of from) n += clear(d, p);
+  if (!to) return { n, text: n ? t('players.cleared', { name: d.label, who: who(from[0]), n }) : '' };
+  const r = fill(d, to);
+  n += r.set;
+  const text = r.set ? t('players.filled', { name: d.label, who: who(to), n: r.set }) : t('players.filledNone', { name: d.label, who: who(to) });
+  return { n, text: r.left.length ? `${text} ${t('players.left', { list: r.left.join(', ') })}` : text };
+}
+const say = (r, before = '') => { const text = [before, r && r.text].filter(Boolean).join(' '); if (text) toast(text, false, 8000); };
 
 // ---- The players screen ----------------------------------------------------------------------
 export function setView(view) {
@@ -57,16 +78,22 @@ $('home').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.link) {       // a player's number on a device's row: links it, or takes it off when it was on
     const key = b.dataset.link, n = +b.dataset.n;
-    if (b.getAttribute('aria-pressed') === 'true') unlink(key, n); else link(key, n);
+    if (b.getAttribute('aria-pressed') === 'true') { unlink(key, n); say(follow(key, [n], 0)); } else say(follow(key, link(key, n), n));
     renderDevices(); render();
     const again = $('home').querySelector(`[data-link="${CSS.escape(key)}"][data-n="${n}"]`); if (again) again.focus();
   } else if (b.dataset.unlink) {
-    unlink(b.dataset.unlink, +b.dataset.n); renderDevices(); render();
+    unlink(b.dataset.unlink, +b.dataset.n); say(follow(b.dataset.unlink, [+b.dataset.n], 0)); renderDevices(); render();
   } else if (b.dataset.openplayer) openPlayer(+b.dataset.openplayer);
   else if (b.dataset.opendev) {
     const d = device(b.dataset.opendev);
     openPlayer(d ? playersOf(d.key)[0] || state.player : state.player);
-  } else if (b.id === 'swapPlayers') { swap(1, 2); renderDevices(); render(); }
+  } else if (b.id === 'swapPlayers') {
+    const one = [...(state.players[1] || [])], two = [...(state.players[2] || [])];
+    swap(1, 2);
+    const n = [...one.map(k => follow(k, [1], 2)), ...two.map(k => follow(k, [2], 1))].reduce((s, r) => s + (r ? r.n : 0), 0);
+    if (n) toast(t('players.swapped', { n }), false, 6000);
+    renderDevices(); render();
+  }
 });
 // Dragging a device's row onto a player links it to that player
 $('home').addEventListener('dragstart', e => {
@@ -81,7 +108,7 @@ $('home').addEventListener('dragleave', e => { const card = e.target.closest('[d
 $('home').addEventListener('drop', e => {
   const card = e.target.closest('[data-drop]'), key = e.dataTransfer.getData('text/plain'); if (!card || !key) return;
   e.preventDefault(); card.classList.remove('over');
-  link(key, +card.dataset.drop); renderDevices(); render();
+  say(follow(key, link(key, +card.dataset.drop), +card.dataset.drop)); renderDevices(); render();
 });
 $('toPlayers').onclick = () => setView('players');
 // The bar of changes waiting for Update

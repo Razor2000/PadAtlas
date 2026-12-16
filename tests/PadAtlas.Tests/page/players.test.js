@@ -17,6 +17,9 @@ T.click(on(PAD_KEY, 2)); await T.wait(80);
 T.check('picking 2 on its row moves it to player 2', state.players[2].includes(PAD_KEY) && !state.players[1].includes(PAD_KEY)
         && /Picade/.test(names(2).join()) && !!card(1).querySelector('.empty'), JSON.stringify(state.players));
 T.check('and the button keeps the focus', document.activeElement === on(PAD_KEY, 2), document.activeElement && document.activeElement.outerHTML);
+const seqOf = tok => padatlas.data.fields.find(f => f.token === tok).seq.standard;
+T.check('player 2\'s controls are filled from its buttons, waiting for Update', /JOYCODE_1_BUTTON1/.test(seqOf('P2_BUTTON1')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON1'))
+        && /Picade.* fills Player 2: \d+ controls waiting for Update/.test(T.toast()) && /changes waiting/.test(T.q('#changes').textContent), `${seqOf('P2_BUTTON1')} | ${T.toast()}`);
 
 T.click(on('kb', 1)); await T.wait(60); T.click(on('kb', 2)); await T.wait(60);
 T.check('the keyboard can be on two players at once', state.players[1].includes('kb') && state.players[2].includes('kb'), JSON.stringify(state.players));
@@ -24,7 +27,8 @@ T.click(card(2).querySelector('[data-unlink="kb"]')); await T.wait(60);
 T.check('× takes it off one player only', state.players[1].includes('kb') && !state.players[2].includes('kb'), JSON.stringify(state.players));
 
 T.click(T.q('#swapPlayers')); await T.wait(60);
-T.check('"Swap players 1 and 2" swaps their devices', state.players[1].includes(PAD_KEY) && state.players[2].includes('kb'), JSON.stringify(state.players));
+T.check('"Swap players 1 and 2" swaps their devices, and their controls', state.players[1].includes(PAD_KEY) && state.players[2].includes('kb')
+        && /JOYCODE_1_BUTTON1/.test(seqOf('P1_BUTTON1')) && !/JOYCODE_1_/.test(seqOf('P2_BUTTON1')) && /Players 1 and 2 swapped/.test(T.toast()), JSON.stringify(state.players) + ' ' + T.toast());
 
 // Dragging the controller's row onto player 3
 const dt = new DataTransfer();

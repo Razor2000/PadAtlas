@@ -19,6 +19,13 @@
         "STICK": "^(JOYSTICK(LEFT|RIGHT)?_|AD_STICK_)",
         "SPIN": "^(PADDLE|DIAL|POSITIONAL)",
         "BALL": "^(TRACKBALL|MOUSE)_[XY]$"
+      },
+      // A controller linked to a player: the fight-stick layout, punches on the top row (west north r1),
+      // kicks on the bottom (south east r2)
+      "defaults": {
+        "JOYSTICK": "dpad", "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1",
+        "BUTTON4": "south", "BUTTON5": "east", "BUTTON6": "r2", "BUTTON7": "l1", "BUTTON8": "l2",
+        "START": "start", "COIN": "back"
       }
     },
     {

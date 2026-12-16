@@ -36,10 +36,14 @@ What changed in each version, for people who use PadAtlas. The format follows
 - A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,
   pressing a button teaches PadAtlas which key it sends, and the key shows on the button. Lines run
   from the button to the controls its key drives, and pressing it while choosing picks its key.
-  "Use this controller as Player N", above its picture, lists each control of the player you pick,
-  the controller's button for it and the key that button sends. One click sets every control to
-  those keys (for MAME's general controls, waiting for Update). A button that sends a key MAME keeps
-  for itself, such as Esc, is pointed out.
+- Linking a controller to a player fills that player's MAME controls from its buttons, as changes
+  waiting for Update, and moving it to another player takes them off the old one. Each controller
+  file says what its buttons are for (`roles`: the face buttons by where they sit, the shoulders,
+  start and back) and MAME's arcade type which of those drives each control (`defaults`: the
+  fight-stick layout, punches on the top row and kicks on the bottom). A button you change by hand
+  is kept with the controller and used the next time it fills a player. A Steam Controller fills
+  them with the keys its buttons send, leaving out a button whose key isn't learnt yet or that sends
+  a key MAME keeps for itself, such as Esc.
 
 ### Changed
 

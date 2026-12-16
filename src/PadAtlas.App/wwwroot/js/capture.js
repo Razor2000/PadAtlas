@@ -1,5 +1,6 @@
 // ---- Changing a mapping ----------------------------------------------------------------------
 import { api } from './api.js';
+import { remember } from './automap.js';
 import { scopeRows, usesOf } from './clash.js';
 import { emuDef, general } from './config.js';
 import { ctlLabel, device, devices, isSel, padDevices, refreshDevices } from './devices.js';
@@ -57,7 +58,7 @@ export async function choose(devId, ctl, anyway) {
   if (!capture || busy) return;
   const { row, seq } = capture, scope = general() ? 'all' : $('scopeSel').value;
   // A controller that sends keys reaches the emulator as those keys: its button chooses the key it sends
-  const d = device(devId);
+  const d = device(devId), picked = ctl;      // the controller and its control, before a key it sends stands in for them
   if (d && ctl && sendsKeys(d)) {
     let sent = sendsOf(d)[ctl];
     if (!sent && ctl && !isAnalogAxis(row)) {
@@ -89,6 +90,7 @@ export async function choose(devId, ctl, anyway) {
   capture = null;
   if (seq) { $('modalText').textContent = 'Saving…'; $('modalRemoves').innerHTML = ''; } else closeCapture();
   const ok = await applyChange(row, devId, ctl, scope);
+  if (ok) remember(d, row, picked);       // a controller's button changed by hand goes with it to other players (automap.js)
   if (!seq) return;
   if (ok) { seq.done++; seq.at++; }       // a refused choice asks for the same control again
   nextStep(seq);
@@ -142,19 +144,6 @@ export async function applyChange(row, devId, ctl, scope) {
     return true;
   } catch (e) { toast(e.message, true); return false; }
   finally { busy = false; }
-}
-
-// Sets several controls to keys at once: [{ row, key }], from a controller that sends keys (the
-// "Use its keys" card). Each control's keys are replaced by the one; its other devices are kept.
-// For MAME's general controls they wait for Update, like any other change.
-export async function useKeys(changes) {
-  if (busy || !changes.length) return;
-  closeCapture();
-  // The rows are drawn afresh after each change, so each is found again by its name and where it goes
-  for (const { row, key } of changes) {
-    const now = rows.find(r => r.dst === row.dst && r.name === row.name) || row;
-    if (!await applyChange(now, 'kb', key, general() ? 'all' : 'game')) break;
-  }
 }
 
 // Update: writes every waiting change to MAME's general controls in one MAME run

@@ -39,32 +39,25 @@ T.check('and a key now sent by another button moves to it', sends().b3 === 'KeyW
 await press([0], ['KeyA']); await press([3], ['KeyY']);
 T.check('back to A and Y', sends().b0 === 'KeyA' && sends().b3 === 'KeyY', JSON.stringify(sends()));
 
-// The controls its keys drive
+// Linking it to player 2 fills player 2's controls with the keys its buttons send (MAME's arcade
+// defaults: Button 4 is south, A; Button 2 is north, Y)
+const seqOf = tok => padatlas.data.fields.find(f => f.token === tok).seq.standard;
 await T.player(2); await T.use(id);
-const b1 = rows[T.row('Button 1')];
-T.check('MAME\'s player 2 Button 1 is key A: the line starts at the Steam Controller\'s A', b1.srcs.includes(`${id}:b0`), JSON.stringify(b1.srcs));
-T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 1', 0)), T.cell('Button 1', 0));
+T.check('linking it to player 2 puts key A on Button 4 and key Y on Button 2, waiting for Update',
+        /KEYCODE_A/.test(seqOf('P2_BUTTON4')) && /KEYCODE_Y/.test(seqOf('P2_BUTTON2')) && queued().some(q => q.token === 'P2_BUTTON4'), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
+T.check('and takes key A off Button 1, where pressing A would also land', !/KEYCODE_A/.test(seqOf('P2_BUTTON1')), seqOf('P2_BUTTON1'));
+T.check('buttons with no key learnt yet are left, and it says so', /Left as they were: .*Button 1/.test(T.toast()), T.toast());
+const b4 = rows[T.row('Button 4')];
+T.check('the line starts at the Steam Controller\'s A', b4.srcs.includes(`${id}:b0`), JSON.stringify(b4.srcs));
+T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
 T.check('its button in the picture shows the key', /^A · /.test(T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent),
         T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent);
-const card = () => T.q(`#panels .panel[data-dev="${id}"] .steamkeys`);
-const line = name => [...card().querySelectorAll('li')].find(li => typeof name === 'string' ? li.querySelector('b').textContent === name : name.test(li.querySelector('b').textContent));
-T.check('"Use this controller as Player 2" shows Button 1 already on its A, key A', card() && !card().hidden
-        && /as Player 2: 1 of \d+ controls use its keys/.test(card().querySelector('summary').textContent)
-        && line('Button 1').className === 'ok' && /A/.test(line('Button 1').querySelector('.kcap').textContent), card() && card().outerHTML.slice(0, 400));
-T.check('and a button not learnt yet says so', /press it to learn its key/.test(line('Button 2').textContent), line('Button 2') && line('Button 2').textContent);
-T.check('it is above the picture, so it is seen without scrolling', card().compareDocumentPosition(T.q(`#panels .panel[data-dev="${id}"] .board`)) & Node.DOCUMENT_POSITION_FOLLOWING, '');
-T.click(card().querySelector('[data-steamplayer="3"]')); await T.wait(200);
-T.check('its own player buttons choose the player, and switch the right-hand side too', state.player === 3
-        && /as Player 3: /.test(card().querySelector('summary').textContent)
-        && card().querySelector('[data-steamplayer="3"]').getAttribute('aria-pressed') === 'true',
-        `player ${state.player}: ${card().querySelector('summary').textContent}`);
-await T.player(2); await T.use(id);
 
 // Choosing: its button picks the key it sends
 await T.open('Button 2');
 await press([3], []);
 await T.idle();
-T.check('pressing Y on it while choosing saves key Y', last() && last().token === 'P2_BUTTON2' && /KEYCODE_Y/.test(last().seq) && !/KEYCODE_S/.test(last().seq),
+T.check('pressing Y on it while choosing saves key Y, in place of the keyboard\'s', last() && last().token === 'P2_BUTTON2' && /KEYCODE_Y/.test(last().seq) && !/KEYCODE_S/.test(last().seq),
         JSON.stringify(last()));
 T.check('and the list shows its button', /Steam Controller: Button 4 \(key Y\)/.test(T.cell('Button 2', 0)), T.cell('Button 2', 0));
 const before = JSON.stringify(state.pending);
@@ -73,25 +66,15 @@ await press([5], []);
 T.check('a button whose key isn\'t known yet saves nothing and says why', JSON.stringify(state.pending) === before && /doesn't know which key/.test(T.toast()) && T.bar().open, T.toast());
 T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by the next press
 
-
-// Player 1 in one click: each control gets the key its button sends, in one MAME run
+// Moving it to player 1: off player 2's controls, onto player 1's, a key MAME keeps for itself left out
 await press([9], ['Digit1']); await press([8], ['Escape']);
 await T.player(1); await T.use(id);
-T.check('Start is on Start, which already sends 1', line(/Start/).className === 'ok', line(/Start/).textContent);
-T.check('Coin is on Back, which sends Esc: MAME keeps that for itself', line(/Coin/).className === 'bad' && /keeps for itself/.test(line(/Coin/).textContent), line(/Coin/).textContent);
-T.check('Button 1 is on A, which sends A: it says what it is now and that player 2 uses A too',
-        line('Button 1').className === 'change' && /now Left Ctrl/.test(line('Button 1').textContent) && /also drives/.test(line('Button 1').textContent), line('Button 1').textContent);
-const use = card().querySelector('[data-usekeys]');
-T.equal('the button says how many it will change', 'Use its keys for Player 1 (2 to change)', use.textContent);
+T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
+T.check('and puts them on player 1, its controller and mouse kept', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && /JOYCODE_1_BUTTON4/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
+T.check('Back sends Esc, which MAME keeps for itself: Coin is left as it was', !/KEYCODE_ESC/.test(seqOf('COIN1')) && /Coin 1/.test(T.toast()), `${seqOf('COIN1')} | ${T.toast()}`);
 const calls = CALLS.length;
-T.click(use); await T.idle(); await T.wait(100);
-T.check('both wait for Update, nothing is written yet', CALLS.length === calls && queued().filter(q => q.player === 1).length === 2, JSON.stringify(queued()));
-T.check('afterwards nothing is left to change', use.disabled && use.textContent === 'Player 1 uses its keys' && line('Button 4').className === 'ok', use.textContent);
 T.click(T.q('#changes [data-changes="update"]')); await T.idle(); await T.wait(100);
 const batch = CALLS.slice(calls);
-T.check('Update: one request to MAME for everything waiting', batch.length === 1 && batch[0].path === 'mame/writegeneral' && batch[0].writes.filter(w => /^P1_/.test(w.token)).length === 2,
-        JSON.stringify(batch));
-const w1 = batch[0] && batch[0].writes.find(w => w.token === 'P1_BUTTON1');
-T.check('Button 1: key A in place of Left Ctrl, its controller and mouse kept', w1 && /KEYCODE_A/.test(w1.seq) && !/KEYCODE_LCONTROL/.test(w1.seq) && /JOYCODE_1_BUTTON1/.test(w1.seq),
-        JSON.stringify(w1));
+T.check('Update: one request to MAME for everything waiting', batch.length === 1 && batch[0].path === 'mame/writegeneral'
+        && batch[0].writes.some(w => w.token === 'P1_BUTTON4' && /KEYCODE_A/.test(w.seq)), JSON.stringify(batch).slice(0, 300));
 await T.wait(1000);         // learnt keys are saved once the presses stop

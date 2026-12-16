@@ -131,17 +131,6 @@ body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
 #versionSel { max-width: 130px; }
 .panel { margin-bottom: 14px; }
 .phead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 2px 6px; font-size: 13.5px; }
-.steamkeys { margin: 0 2px 8px; padding: 8px 12px; font-size: 13px; color: var(--muted); border: 1px solid var(--link); border-radius: 8px; }
-.steamkeys summary { cursor: pointer; color: var(--text); font-weight: 600; }
-.steamkeys .who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.steamkeys .who button.sel { border-color: var(--link); color: var(--text); font-weight: 650; }
-.steamkeys ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; }
-.steamkeys .kcap { display: inline-block; min-width: 2.2em; text-align: center; border: 1px solid var(--dim); border-radius: 4px; padding: 0 4px; margin-right: 4px; color: var(--text); }
-.steamkeys li.ok .by { color: var(--ok); }
-.steamkeys .how { margin: 6px 0 0; }
-.steamkeys .was { color: var(--muted); }
-.steamkeys .clash { color: var(--warn); }
-.steamkeys .make { margin-top: 8px; }
 .keys { display: flex; flex-wrap: wrap; gap: 14px 12px; min-height: 76px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
 .keys .empty { color: var(--dim); font-size: 13px; align-self: center; }
 .keywrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }

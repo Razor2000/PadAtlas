@@ -11,6 +11,10 @@ T.equal('nothing is flagged as shared to begin with', 0, T.warnings().length);
 T.check('the pretend controller is MAME\'s first joystick', !!T.q('#panels .btn[data-a="joy1:b0"]'), 'no button drawn for joy1');
 
 await T.player(3); await T.tickAll();
+T.check('ticking the controller for player 3 fills player 3\'s controls from its buttons, and takes it off player 1\'s',
+        queued().some(q => q.token === 'P3_BUTTON1' && /JOYCODE_1_BUTTON1/.test(q.seq)) && queued().some(q => q.token === 'P1_BUTTON1' && !/JOYCODE_1/.test(q.seq)) && sent() === 0,
+        JSON.stringify(queued().slice(0, 4)));
+T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);       // the rest is about changing one control at a time
 T.equal('player 3 uses the keyboard', 'Key Right Ctrl', T.cell('Button 1', 0));
 
 // one control: click it in the right-hand picture, press a key
@@ -34,6 +38,7 @@ T.check('the fixture leaves two controller buttons unused', free2 !== undefined,
 await T.open('Button 2');
 T.click(T.q(`#panels .btn[data-a="joy1:b${free}"]`)); await T.idle();
 T.equal('a clicked controller button is added, and the key is kept', `KEYCODE_RSHIFT OR JOYCODE_1_BUTTON${free + 1}`, last().seq);
+T.equal('and it is kept with the controller, for Button 2\'s role (north), so the next fill uses it', `b${free}`, (state.roles['1234:5678'] || {}).north);
 T.equal('the list shows both', `Key Right Shift, Button ${free + 1}`, T.cell('Button 2', 0));
 
 // pressing a real button does the same
