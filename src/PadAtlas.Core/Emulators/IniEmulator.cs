@@ -8,7 +8,7 @@ namespace PadAtlas.Core.Emulators;
 /// One controller port. Device is the port's default input device, where the emulator has one;
 /// a control on any other device is written in full. KnownDevices are the device names used by any port.
 /// </summary>
-public record IniPad(string File, int Port, bool Plugged, string PluggedHint, string Device, Dictionary<string, string> Map, List<string> KnownDevices);
+public record IniPad(string File, int Port, bool Plugged, string PluggedHint, string Device, Dictionary<string, string> Map, List<string> KnownDevices, string PadIndex = "");
 
 /// <summary>
 /// Reads and changes the controller mappings of any emulator that keeps them as "key = value" lines
@@ -20,6 +20,7 @@ public static partial class IniEmulator
     // A value or device name goes on one line of an ini file, so the only danger is a line break
     [GeneratedRegex(@"^[^\x00-\x1f]{0,300}$")] private static partial Regex ValueRx();
     [GeneratedRegex(@"^[^\x00-\x1f\[\]=]{1,120}$")] private static partial Regex DeviceRx();
+    [GeneratedRegex(@"^[0-9]{1,2}$")] private static partial Regex IndexRx();
 
     public static string? FindExe(EmulatorDef def, string dir) =>
         def.Exe.Select(n => Path.Combine(dir, n)).FirstOrDefault(File.Exists);
@@ -137,7 +138,8 @@ public static partial class IniEmulator
         var sections = Enumerable.Range(1, type.Ports).Select(n => Section(def, type, n)).ToHashSet();
         var known = type.DeviceKey is null ? [] : ini.Where(s => sections.Contains(s.Key))
             .Select(s => s.Value.GetValueOrDefault(type.DeviceKey) ?? "").Where(d => d.Length > 0).Distinct().ToList();
-        return new IniPad(file, port, plugged, type.Plugged?.Hint.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ?? "", device ?? "", map, known);
+        var index = type.PadIndex is null ? "" : found.GetValueOrDefault(type.PadIndex.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)))?.Trim('"') ?? "";
+        return new IniPad(file, port, plugged, type.Plugged?.Hint.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ?? "", device ?? "", map, known, index);
     }
 
     /// <summary>
@@ -164,6 +166,47 @@ public static partial class IniEmulator
         var also = key == control.Key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ? control.Also.Select(k => k.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))) : [];
         foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false);
         File.WriteAllLines(file, lines);
+        return backup;
+    }
+
+    /// <summary>One line to set by <see cref="WriteMany"/>: a control's key, the port's device key, or its controller number.</summary>
+    public record Change(int Port, string Key, string Value);
+    public const int MaxChanges = 400;
+
+    /// <summary>
+    /// Sets several lines in one go, with one backup: what waited for Update. A line can be one of a
+    /// control's keys (and its "also" keys follow), the port's "deviceKey", or its "padIndex" (a
+    /// controller's number from 0). Every change is checked before the file is touched. Returns the
+    /// backup folder.
+    /// </summary>
+    public static string WriteMany(EmulatorDef def, string? typeId, string dir, IReadOnlyList<Change> changes)
+    {
+        var type = Type(def, typeId);
+        if (changes.Count is 0 or > MaxChanges) throw new AppException("There is nothing to write.");
+        var lines = new List<(string Section, string Key, string Value)>();
+        foreach (var c in changes)
+        {
+            var section = Section(def, type, c.Port);
+            string At(string key) => key.Replace("{port}", c.Port.ToString(CultureInfo.InvariantCulture));
+            var control = type.Controls.FirstOrDefault(x => Keys(def, type, x, c.Port).Contains(c.Key));
+            if (control is not null && ValueRx().IsMatch(c.Value))
+            {
+                lines.Add((section, c.Key, c.Value));
+                if (c.Key == At(control.Key)) lines.AddRange(control.Also.Select(k => (section, At(k), c.Value)));
+            }
+            else if (type.DeviceKey is not null && c.Key == type.DeviceKey && DeviceRx().IsMatch(c.Value)) lines.Add((section, c.Key, c.Value));
+            else if (type.PadIndex is not null && c.Key == At(type.PadIndex) && IndexRx().IsMatch(c.Value)) lines.Add((section, c.Key, (def.Syntax?.Quote ?? "{input}").Replace("{input}", c.Value)));
+            else throw new AppException("That mapping isn't valid.");
+        }
+        RefuseIfRunning(def);
+
+        var file = Path.Combine(ConfigFolder(def, dir), type.File!);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
+        Backups.Take(file, backup);
+        var all = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+        foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey);
+        File.WriteAllLines(file, all);
         return backup;
     }
 

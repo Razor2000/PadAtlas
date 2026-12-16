@@ -20,19 +20,53 @@ What changed in each version, for people who use PadAtlas. The format follows
   reports is shown under yours.
 - A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
   which row is which controller.
+- PadAtlas opens on a players screen: every controller on the left, one column of players on the
+  right (one for each player the chosen emulator has: the players MAME lists controls for, or the
+  controller type's ports), and a line from each controller to the player it drives. The links are
+  read from the emulator's own settings, with the changes waiting for Update: a solid line when the
+  controller drives every control it has a button for, a dashed one (and "7 of 11 controls") when
+  only some. Drag a controller onto a player to link it, from one player to another to move it, or
+  back onto the list to take it off; its list on the left does the same from the keyboard. One
+  controller for each player: linking one takes any other controller off that player. The
+  keyboard and the mouse are listed apart, as they often drive several players; their lines are
+  thinner and grey.
+  "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
+  buttons and the lines for that player, and "← Players" goes back. "Playing in" at the top chooses
+  the emulator and controller type, the same lists as the detailed view's: linking fills that
+  emulator's controls and Update writes them. Switching to another emulator while changes wait
+  asks first, since they would be lost. A controller moved back to a player it left, or players
+  swapped twice, puts back exactly what was there, so nothing is left waiting.
+- Changes to MAME's general controls wait for you to click **Update MAME**, in a bar under the
+  header, instead of each starting MAME as it is made. The bar says what is waiting, by player;
+  Review lists each control with what it was and what it will be, and Discard puts them back.
+  Update writes them all in one MAME run, after which the bar says MAME is up to date. If MAME's
+  own settings later differ from what PadAtlas wrote (changed in MAME's menu, say), the bar says
+  so and offers to put your setup back. A change for one game is still saved at once.
+- Dolphin and RetroArch changes wait for Update too, with the same bar, and are written in one go
+  with one backup. Linking a controller to a player fills that player's port in Dolphin from its
+  buttons, by the GameCube controller's `defaults` (A is the bottom button). In RetroArch, which
+  has a profile of its own for each controller, linking makes it the port's controller
+  (`input_player1_joypad_index`, set by a type's new `padIndex`); a controller that sends keys,
+  such as the Steam Controller, fills the RetroPad's keys in both.
 - "Looks like" over a controller's picture chooses which controller file draws it, for one that
   isn't recognised by its name or is recognised wrongly.
 - A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,
   pressing a button teaches PadAtlas which key it sends, and the key shows on the button. Lines run
   from the button to the controls its key drives, and pressing it while choosing picks its key.
-  "Use this controller as Player N", above its picture, lists each control of the player you pick,
-  the controller's button for it and the key that button sends. One click sets every control to
-  those keys (MAME's general controls in a single MAME run). A button that sends a key MAME keeps
-  for itself, such as Esc, is pointed out.
+- Linking a controller to a player fills that player's MAME controls from its buttons, as changes
+  waiting for Update, and moving it to another player takes them off the old one. Each controller
+  file says what its buttons are for (`roles`: the face buttons by where they sit, the shoulders,
+  start and back) and MAME's arcade type which of those drives each control (`defaults`: the
+  fight-stick layout, punches on the top row and kicks on the bottom). A button you change by hand
+  is kept with the controller and used the next time it fills a player. A Steam Controller fills
+  them with the keys its buttons send, leaving out a button whose key isn't learnt yet or that sends
+  a key MAME keeps for itself, such as Esc.
 
 ### Changed
 
-- "My devices" is a plain scrolling list: click a device to map it, click it again to leave it out.
+- "My devices" is a plain scrolling list. Each player has its own devices: ticking one there adds it
+  to the player on show, and a controller another player had moves over. What was ticked before
+  is player 1's.
 - A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
   where you put its buttons, the buttons found by pressing and whether it is picked stay with it
   when controllers are plugged in in a different order. What was saved before is moved across

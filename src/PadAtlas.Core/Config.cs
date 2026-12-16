@@ -24,6 +24,12 @@ public class ControllerDef
     public Dictionary<string, double[]> Layout { get; set; } = new();
     /// <summary>What is printed on a button, by button number from 1, if not its number.</summary>
     public Dictionary<string, string> Labels { get; set; } = new();
+    /// <summary>
+    /// What each button is for, by the names in <see cref="Config.Roles"/>: a button number from 1,
+    /// or "stick" for "dpad". Linking the controller to a player fills that player's controls from
+    /// these and an emulator type's "defaults".
+    /// </summary>
+    public Dictionary<string, JsonElement> Roles { get; set; } = new();
 }
 
 public class VersionDef
@@ -90,11 +96,22 @@ public class TypeDef
     public string? Show { get; set; }
     public string? UsedWhen { get; set; }
     public Dictionary<string, string> Targets { get; set; } = new();
+    /// <summary>
+    /// "mame" adapter: the role (see <see cref="Config.Roles"/>) that drives each of MAME's inputs
+    /// when a controller is linked to a player, by the input's name without the player
+    /// ("BUTTON1", "START"). "JOYSTICK" stands for its four directions.
+    /// </summary>
+    public Dictionary<string, string> Defaults { get; set; } = new();
     // "ini" adapter: where the settings are and the controls in them
     public string? File { get; set; }
     public string? Section { get; set; }
     public int Ports { get; set; } = 1;
     public string? DeviceKey { get; set; }
+    /// <summary>
+    /// The key that says which controller a port uses, by its number from 0, such as RetroArch's
+    /// input_player{port}_joypad_index. Linking a controller to the port sets it.
+    /// </summary>
+    public string? PadIndex { get; set; }
     /// <summary>Anything the user should know about this type, shown under the mappings.</summary>
     public string Note { get; set; } = "";
     public PluggedDef? Plugged { get; set; }
@@ -192,6 +209,11 @@ public class Config
 {
     /// <summary>The version of the config file format this app reads. A file may say which it was written for.</summary>
     public const int FormatVersion = 1;
+    /// <summary>
+    /// The names a controller's buttons can have, after SDL's game controller: the four face buttons by
+    /// where they sit, the shoulders and triggers, back, start, guide, the stick clicks, and dpad.
+    /// </summary>
+    public static readonly string[] Roles = ["south", "east", "west", "north", "l1", "r1", "l2", "r2", "back", "start", "guide", "l3", "r3", "dpad"];
 
     public Dictionary<string, string> Keys { get; private set; } = new();
     public List<ControllerDef> Controllers { get; } = [];
@@ -329,6 +351,13 @@ public class Config
         }
         foreach (var key in c.Labels.Keys.Where(k => !(int.TryParse(k, out var n) && n >= 1 && n <= c.Buttons)))
             problems.Add($"\"labels\" has \"{key}\", which isn't a button number from 1 to {c.Buttons}.");
+        foreach (var (role, at) in c.Roles)
+        {
+            if (!Roles.Contains(role)) problems.Add($"\"roles\" has \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
+            else if (role == "dpad" ? !(at.ValueKind == JsonValueKind.String && at.GetString() == "stick")
+                     : !(at.ValueKind == JsonValueKind.Number && at.TryGetInt32(out var n) && n >= 1 && n <= c.Buttons))
+                problems.Add(role == "dpad" ? "\"roles\" \"dpad\" can only be \"stick\"." : $"\"roles\" \"{role}\" must be a button number from 1 to {c.Buttons}.");
+        }
         return problems;
     }
 
@@ -396,6 +425,22 @@ public class Config
                     if (!drawn.Contains(c.Target)) problems.Add($"{where}: control \"{c.Key}\" has the target \"{c.Target}\", but {t.Drawing} has no data-c=\"{c.Target}\".");
                 }
                 if (t.Controls.GroupBy(c => c.Key).Any(g => g.Count() > 1)) problems.Add($"{where}: two controls have the same \"key\".");
+                if (t.PadIndex is not null && (!t.PadIndex.Contains("{port}") || !Regex.IsMatch(t.PadIndex, @"^[^\x00-\x1f\[\]=]{1,80}$")))
+                    problems.Add($"{where}: \"padIndex\" needs {{port}} in it, such as input_player{{port}}_joypad_index.");
+            }
+
+            // "defaults": which role drives each control. MAME's are by input name (BUTTON1, JOYSTICK
+            // for the stick's four directions); another emulator's by control key, a direction as "dpad:up".
+            foreach (var (input, role) in t.Defaults)
+            {
+                if (e.Adapter == "mame")
+                {
+                    if (!Regex.IsMatch(input, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
+                    else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
+                }
+                else if (!t.Controls.Any(c => c.Key == input)) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't one of this type's controls.");
+                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Match.Empty;
+                if (!Roles.Contains(role) && !dir.Success) problems.Add($"{where}: \"defaults\" \"{input}\" is \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
             }
         }
         return problems;

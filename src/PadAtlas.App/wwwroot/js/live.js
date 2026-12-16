@@ -92,8 +92,8 @@ export function loop() {
     if (knob) knob.style.transform = `translate(calc(-50% + ${dx * 60}%), calc(-50% + ${dy * 60}%))`;
     // Its row in the list lights up while anything on it is used, picked or not, so a controller can be found by pressing it
     const used = dx || dy || pad.buttons.some(b => b.pressed || b.value > 0.5);
-    const light = $('deviceList').querySelector(`[data-light="${CSS.escape(d.id)}"]`);
-    if (light && light.classList.contains('on') !== !!used) light.classList.toggle('on', !!used);
+    for (const light of document.querySelectorAll(`[data-light="${CSS.escape(d.id)}"]`))     // in the list, and on the players screen
+      if (light.classList.contains('on') !== !!used) light.classList.toggle('on', !!used);
   }
   $('dot').classList.toggle('on', connected.length > 0);
   const where = hostPads ? ` plugged into ${esc(data.hostName || 'the computer PadAtlas is running on')}` : '';

@@ -9,5 +9,10 @@
     "4": [48, 72], "5": [63, 66], "6": [78, 66],
     "7": [42, 91], "8": [53, 91], "9": [64, 91], "10": [75, 91],
     "11": [80, 13], "12": [92, 13]
+  },
+  // Top row punches, bottom row kicks, as on a fight stick; 11 is Start and 12 Coin, at the top
+  "roles": {
+    "west": 1, "north": 2, "r1": 3, "south": 4, "east": 5, "r2": 6,
+    "start": 11, "back": 12, "dpad": "stick"
   }
 }

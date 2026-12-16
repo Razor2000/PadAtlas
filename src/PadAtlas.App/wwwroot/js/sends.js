@@ -30,23 +30,6 @@ export function ctlName(d, ctl) {
   return (ctrlDef(d).labels || {})[n] || t('sends.button', { n });
 }
 
-// Which button of the controller drives each control, to use the keys it sends. MAME's controls by
-// their name without the player: the stick on the stick, buttons 1 to 4 on A B X Y, then the
-// shoulders, triggers and grips; Start and Coin on Start and Back. Any other control (another
-// emulator's) by its name where it says, else the next free button. "list" is [{ name, g }], g being
-// MAME's name; each gets "on", the button, or none when there are no more.
-const BY_MAME = { JOYSTICK_UP: 'up', JOYSTICK_DOWN: 'down', JOYSTICK_LEFT: 'left', JOYSTICK_RIGHT: 'right',
-  BUTTON1: 'b0', BUTTON2: 'b1', BUTTON3: 'b2', BUTTON4: 'b3', BUTTON5: 'b5', BUTTON6: 'b7', BUTTON7: 'b4', BUTTON8: 'b6',
-  BUTTON9: 'b11', BUTTON10: 'b12', START: 'b9', COIN: 'b8' };
-const SPARE = ['b0', 'b1', 'b2', 'b3', 'b5', 'b7', 'b4', 'b6', 'b11', 'b12', 'b13', 'b14'];
-export function buttonsFor(list) {
-  const used = new Set();
-  const by = w => BY_MAME[w.g] || (/start/i.test(w.name) ? 'b9' : /coin|select|back/i.test(w.name) ? 'b8'
-    : (/(^|\s)(up|down|left|right)$/i.exec(w.name) || [])[2]?.toLowerCase());
-  for (const w of list) { const c = by(w); if (c && !used.has(c)) { used.add(c); w.on = c; } }
-  for (const w of list) if (!w.on) { const c = SPARE.find(s => !used.has(s)); if (c) { used.add(c); w.on = c; } }
-  return list;
-}
 // Keys MAME keeps for itself whatever the mapping: Esc quits, Tab opens the menu, P pauses, the F keys,
 // ` and Scroll Lock do other things. A button that sends one is no use for a game control.
 export const emulatorKey = code => /^(Escape|Tab|KeyP|Backquote|ScrollLock|Pause|F\d+)$/.test(code);

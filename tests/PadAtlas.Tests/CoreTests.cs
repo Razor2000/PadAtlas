@@ -87,6 +87,24 @@ public class CoreTests
         Check.True(!c.Emulators.Any(e => e.Id == "retroarch"), "so the emulator is left out");
     }
 
+    [Test, DisplayName("a controller's roles and a type's defaults are checked")]
+    public void RolesAndDefaultsAreChecked()
+    {
+        using var tmp = new Temp();
+        Copy(Shipped, tmp.Path);
+        var pad = Path.Combine(tmp.Path, "controllers", "picade-player-x.json");
+        File.WriteAllText(pad, ReplaceFirst(File.ReadAllText(pad), "\"west\": 1", "\"west\": 40, \"punch\": 2"));
+        var mame = Path.Combine(tmp.Path, "emulators", "mame.json");
+        File.WriteAllText(mame, ReplaceFirst(File.ReadAllText(mame), "\"BUTTON1\": \"west\"", "\"BUTTON1\": \"kick\", \"PEDAL\": \"south\""));
+        var c = Config.Load(tmp.Path);
+        var all = string.Join(" | ", c.Problems);
+        Check.True(c.Problems.Any(p => p.Contains("picade-player-x.json") && p.Contains("\"west\" must be a button number from 1 to 12")), "a button it hasn't got: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("picade-player-x.json") && p.Contains("\"punch\", which isn't one of")), "a role that isn't one: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("mame.json") && p.Contains("\"BUTTON1\" is \"kick\"")), "a default that isn't a role: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("mame.json") && p.Contains("\"PEDAL\", which this type doesn't show")), "an input the type doesn't show: " + all);
+        Check.True(Config.Load(Shipped).Problems.Count == 0, "the shipped files are fine");
+    }
+
     [Test, DisplayName("a file in a later folder replaces the one of the same name, and a bad one falls back")]
     public void LaterFolderReplacesAndFallsBack()
     {
@@ -349,6 +367,30 @@ public class CoreTests
         Check.Equal(original.Length + 1, now.Length);
         Check.Equal("input_player1_b_btn = \"3\"", now[^1]);
         Check.True(now.Contains("some_other_setting = \"keep me\""), "other settings are untouched");
+    }
+
+    [Test, DisplayName("perDevice: what waited for Update is written in one go with one backup, or not at all")]
+    public void PerDeviceWritesManyAtOnce()
+    {
+        using var tmp = new Temp();
+        var def = Config.Load(Shipped).Emulator("retroarch");
+        def.ConfigFolders = ["{dir}"];
+        var file = Path.Combine(tmp.Path, "retroarch.cfg");
+        File.WriteAllText(file, Lines(RetroArchCfg));
+        var before = File.ReadAllText(file);
+        Check.Throws<AppException>(() => IniEmulator.WriteMany(def, "retropad", tmp.Path,
+            [new(1, "input_player1_a", "\"s\""), new(1, "video_driver", "\"d3d\"")]), "one bad change refuses them all");
+        Check.Throws<AppException>(() => IniEmulator.WriteMany(def, "retropad", tmp.Path, [new(1, "input_player1_joypad_index", "\"1\"")]),
+            "the controller number is a plain number");
+        Check.Equal(before, File.ReadAllText(file));
+
+        var backup = IniEmulator.WriteMany(def, "retropad", tmp.Path,
+            [new(1, "input_player1_a", "\"s\""), new(2, "input_player2_b_btn", "\"3\""), new(2, "input_player2_joypad_index", "1")]);
+        var now = File.ReadAllLines(file);
+        Check.True(now.Contains("input_player1_a = \"s\"") && now.Contains("input_player2_b_btn = \"3\"") && now.Contains("input_player2_joypad_index = \"1\""),
+            string.Join(" | ", now));
+        Check.Equal(1, Directory.GetFiles(backup, "retroarch.*.cfg").Length);
+        Check.Equal("1", IniEmulator.Read(def, "retropad", tmp.Path, 2).PadIndex);
     }
 
     [Test, DisplayName("perDevice: keys outside the config, bad values and bad ports are refused, and nothing is written")]

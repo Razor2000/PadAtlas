@@ -4,6 +4,8 @@
 window.PAD = { id: 'Test Pad (Vendor: 1234 Product: 5678)', index: 0, connected: true, mapping: '', timestamp: 0,
   buttons: [...Array(16)].map(() => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
 navigator.getGamepads = () => [window.PAD];
+// The page opens on the players screen; the tests start in the detailed view unless they say otherwise
+localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', linked: 2, players: { 1: ['joy1'] } }));
 
 window.T = (() => {
   const results = [];
@@ -26,6 +28,8 @@ window.T = (() => {
     cell: (name, i) => q(`#mapRows tr[data-k="${row(name)}"]`).children[i].textContent,
     ready: () => until(() => rows.length > 3 && !busy, 20000),
     // ticking one redraws the list, so it is looked at afresh each time
+    // ticks a device for the player on show, if it isn't already
+    async use(id) { const r = q(`#deviceList [data-dev="${id}"]`); if (r && r.getAttribute('aria-pressed') === 'false') { r.click(); await wait(100); } },
     async tickAll() { for (let row; (row = q('#deviceList [data-dev][aria-pressed="false"]'));) { row.click(); await wait(40); } await wait(80); },
     async select(sel, value) { const s = q(sel); s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(120); },
     async open(name) { click(q(`#mapRows tr[data-k="${row(name)}"] td`)); await wait(60); },

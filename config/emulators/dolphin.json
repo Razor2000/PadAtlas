@@ -47,6 +47,13 @@
       "section": "GCPad{port}",
       "ports": 4,
       "deviceKey": "Device",
+      // The role that drives each control when a controller is linked to the port (see the controller files' "roles"):
+      // A is the big button, so the bottom one; B left, X right, Y top
+      "defaults": {
+        "Buttons/A": "south", "Buttons/B": "west", "Buttons/X": "east", "Buttons/Y": "north", "Buttons/Z": "r1",
+        "Buttons/Start": "start", "Triggers/L": "l2", "Triggers/R": "r2",
+        "Main Stick/Up": "dpad:up", "Main Stick/Down": "dpad:down", "Main Stick/Left": "dpad:left", "Main Stick/Right": "dpad:right"
+      },
       "plugged": {
         "file": "Dolphin.ini",
         "section": "Core",

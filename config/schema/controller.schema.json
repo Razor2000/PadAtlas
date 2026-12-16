@@ -27,6 +27,13 @@
         "items": { "type": "number", "minimum": 0, "maximum": 100 }
       }
     },
+    "roles": {
+      "type": "object",
+      "description": "What each button is for, by role: a button number from 1, or \"stick\" for dpad. Linking the controller to a player fills that player's controls from these.",
+      "properties": { "dpad": { "const": "stick" } },
+      "propertyNames": { "enum": ["south", "east", "west", "north", "l1", "r1", "l2", "r2", "back", "start", "guide", "l3", "r3", "dpad"] },
+      "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 64 }
+    },
     "labels": {
       "type": "object",
       "description": "What is printed on a button, by button number from 1, where that is not its number.",

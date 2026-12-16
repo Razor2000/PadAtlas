@@ -18,5 +18,9 @@
     "5": "LB", "6": "RB", "7": "LT", "8": "RT",
     "9": "Back", "10": "Start", "11": "Steam",
     "12": "L grip", "13": "R grip", "14": "Stick", "15": "R pad"
+  },
+  "roles": {
+    "south": 1, "east": 2, "west": 3, "north": 4, "l1": 5, "r1": 6, "l2": 7, "r2": 8,
+    "back": 9, "start": 10, "guide": 11, "l3": 14, "dpad": "stick"
   }
 }

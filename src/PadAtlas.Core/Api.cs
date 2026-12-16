@@ -75,13 +75,14 @@ public class Api
         public string? Seen { get; init; }
         public Dictionary<string, string>? Keys { get; init; }
         public List<Mame.GeneralWrite>? Writes { get; init; }
+        public List<IniEmulator.Change>? Changes { get; init; }
     }
 
     /// <summary>The requests that change something. These are the ones the log records.</summary>
     static readonly HashSet<string> Changes =
     [
         "/api/setpath", "/api/browse", "/api/install/remove", "/api/install/add", "/api/config/import", "/api/mame/write",
-        "/api/mame/mouse", "/api/mame/plugin", "/api/mame/writegeneral", "/api/ini/write", "/api/controller/save", "/api/backups/restore",
+        "/api/mame/mouse", "/api/mame/plugin", "/api/mame/writegeneral", "/api/ini/write", "/api/ini/writemany", "/api/controller/save", "/api/backups/restore",
         "/api/device/save",
     ];
 
@@ -110,6 +111,7 @@ public class Api
                 "/api/mame/plugin" => MamePlugin(req),
                 "/api/ini/read" => IniEmulator.Read(Ini(req.Id), req.Type, Dir(req.Id), req.Port),
                 "/api/ini/write" => IniWrite(req),
+                "/api/ini/writemany" => IniWriteMany(req),
                 "/api/controller/save" => SaveController(req),
                 "/api/device/save" => SaveDevice(req),
                 "/api/backups" => BackupList(req.Id),
@@ -408,6 +410,16 @@ public class Api
         var dir = Dir(r.Id);
         IniEmulator.Write(def, r.Type, dir, r.Port, r.Key ?? "", r.Value ?? "", string.IsNullOrWhiteSpace(r.Device) ? null : r.Device);
         return IniEmulator.Read(def, r.Type, dir, r.Port);
+    }
+
+    /// <summary>Writes what waited for Update in one go, then reads back every port it touched.</summary>
+    List<IniPad> IniWriteMany(Request r)
+    {
+        var def = Ini(r.Id);
+        var dir = Dir(r.Id);
+        var changes = r.Changes ?? [];
+        IniEmulator.WriteMany(def, r.Type, dir, changes);
+        return [.. changes.Select(c => c.Port).Distinct().Order().Select(p => IniEmulator.Read(def, r.Type, dir, p))];
     }
 
     /// <summary>Keeps the user's name for a device and the controller file chosen for it, and returns them all.</summary>

@@ -22,6 +22,7 @@
   </label>
   <button class="small" id="manageToggle" title="Where each emulator is installed">Emulators…</button>
 </header>
+<div id="changes" role="region" aria-label="Changes waiting for Update" aria-live="polite" hidden></div>
 
 <!-- The Emulators page: which emulators are set up and where. Shown instead of the mapping page below. -->
 <div id="manage" hidden>
@@ -63,10 +64,24 @@
   </div>
 </div>
 
+<div id="home">
+  <div class="colhead" id="homeEmu"><h2 id="homeEmuHead"></h2><span id="homeEmuSlot"></span><span class="sub" id="homeEmuHint"></span></div>
+  <div id="homeCols"><svg id="homeLines" aria-hidden="true"></svg>
+    <section>
+      <div class="colhead"><h2 id="homeDevHead"></h2><span class="sub" id="homeDevHint"></span></div>
+      <div id="homeDevices" role="list" aria-labelledby="homeDevHead"></div>
+    </section>
+    <section>
+      <div class="colhead"><h2 id="homePlayersHead"></h2><button class="small" id="swapPlayers"></button></div>
+      <div id="homePlayers"></div>
+    </section>
+  </div>
+</div>
+
 <div id="wrap">
   <div id="cols">
     <section id="left">
-      <div class="colhead"><h2>My devices</h2><span class="sub">Click the ones you want to map</span></div>
+      <div class="colhead"><button class="small" id="toPlayers"></button><h2>My devices</h2><span class="sub" id="detailHint"></span></div>
       <div id="deviceList" role="group"></div>
       <div id="panels"></div>
     </section>

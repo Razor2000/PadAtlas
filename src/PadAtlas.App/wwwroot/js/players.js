@@ -1,0 +1,211 @@
+// ---- Players: which controller each player plays with -----------------------------------------
+// The page opens on the players screen: the controllers on the left, one card for each player the
+// emulator has on the right, and a line from each controller to the player it drives. The lines are
+// read from the emulator's controls (with the changes waiting for Update): a solid line when the
+// controller drives every control of that player it has a button for, a dashed one when only some.
+// Clicking a device or a player opens the detailed view (the pictures, the lines and the list of
+// mappings) for that player.
+//
+// Most of the time a controller plays as one player and a player has one controller: linking one to
+// a player moves it there and takes any other controller off that player. The keyboard and the mouse
+// are the exception (a light gun set-up, or keys for two players on one keyboard): they can drive
+// several players, so they are listed apart and their lines are drawn thinner.
+import { api } from './api.js';
+import { linkOf } from './automap.js';
+import { emuDef, general, isMame, typeDef } from './config.js';
+import { devices, mine } from './devices.js';
+import { iniRows, portPad } from './ini.js';
+import { mamePlayers, mameRows, playerFields } from './mame.js';
+import { overlay } from './pending.js';
+import { sendsKeys } from './sends.js';
+import { data, save, state } from './state.js';
+import { t } from './text.js';
+import { $, esc } from './util.js';
+
+export const shared = key => key === 'kb' || key === 'mouse';
+// Whether what is kept for a player (k) is this device. A first install keeps "joy1", the first
+// controller, until a real one is seen and it is moved to that controller's key (devices.js).
+const same = (k, key) => k === key || (/^joy\d+$/.test(k) && (devices.find(x => x.id === k) || {}).key === key);
+const has = (n, key) => (state.players[n] || []).some(k => same(k, key));
+// The players a device plays as, lowest first
+export const playersOf = key => Object.keys(state.players).map(Number).filter(n => has(n, key)).sort((a, b) => a - b);
+// How many players the emulator on show has: the players MAME lists controls for (four until they are
+// read), or the controller type's number of ports
+export const playerCount = () => isMame() ? (mamePlayers().length ? Math.max(...mamePlayers()) : 4) : Math.max(1, (typeDef() || {}).ports || 4);
+
+// Links a device to player n. A controller leaves any other player; says which, so it can be told.
+export function link(key, n) {
+  const from = shared(key) ? [] : playersOf(key).filter(p => p !== n);
+  for (const p of from) state.players[p] = state.players[p].filter(k => !same(k, key));
+  if (!has(n, key)) (state.players[n] || (state.players[n] = [])).push(key);
+  save();
+  return from;
+}
+export function unlink(key, n) {
+  state.players[n] = (state.players[n] || []).filter(k => !same(k, key));
+  save();
+}
+export function swap(a, b) {
+  [state.players[a], state.players[b]] = [state.players[b] || [], state.players[a] || []];
+  save();
+}
+
+// ---- Links read from the emulator's controls ----
+// Another emulator than MAME keeps each player's controls in a port of its own: every port is read
+// (with the changes waiting on it) for the players screen, again whenever what is waiting changes.
+let ports = null, portsKey = '', reading = null;
+const portsWanted = () => `${state.target}|${state.type}|${JSON.stringify(state.pending)}|${JSON.stringify(state.written)}`;
+export async function readPorts() {
+  if (isMame()) return null;
+  const key = portsWanted();
+  if (ports && portsKey === key) return ports;
+  if (reading && reading.key === key) return reading.p;
+  const def = emuDef(state.target), count = playerCount();
+  const p = (async () => {
+    const out = {};
+    for (let n = 1; n <= count; n++) {
+      try { out[n] = data.pad && data.pad.port === n ? data.pad : overlay(await api('ini/read', { id: def.id, type: state.type, port: n }), false); }
+      catch { /* not set up, or no such port: no links for it */ }
+    }
+    ports = out; portsKey = key; reading = null;
+    return out;
+  })();
+  reading = { key, p };
+  return p;
+}
+const portOf = n => ports && portsKey === portsWanted() ? ports[n] : null;
+// Player n's controls as rows, or null when they aren't read yet
+function rowsOf(n) {
+  if (isMame()) return data.fields ? mameRows(playerFields(n)) : null;
+  const pad = portOf(n), def = emuDef(state.target);
+  return pad && typeDef() ? iniRows(pad, typeDef(), def.syntax) : null;
+}
+// How device d is linked to player n (see linkOf), or undefined when that can't be read yet.
+// RetroArch names each port's controller and keeps its buttons in a profile of its own: a controller
+// drives the port that names it.
+export function linkTo(d, n) {
+  if (!isMame() && (emuDef(state.target) || {}).syntax && emuDef(state.target).syntax.style === 'perDevice' && d.kind === 'pad' && !sendsKeys(d)) {
+    const pad = portOf(n);
+    return pad ? (portPad(pad) === d ? { full: true, used: 0, of: 0 } : null) : undefined;
+  }
+  const rows = rowsOf(n);
+  return rows ? linkOf(d, rows) : undefined;
+}
+// Makes who plays with what match the emulator's controls: a controller is on the players it drives
+// and no other; the keyboard and the mouse are also on the players they drive (and stay on the ones
+// they were put on, so their keys can be mapped there). Says whether the links could be read.
+function syncLinks(ns) {
+  if (!ns.length || rowsOf(1) === null) return false;
+  for (const d of devices) {
+    if (d.kind === 'pad' && !d.real && !d.pad) continue;      // not connected: kept as it was
+    for (const n of ns) {
+      const on = linkTo(d, n);
+      if (on === undefined) continue;
+      if (on && !has(n, d.key)) (state.players[n] || (state.players[n] = [])).push(d.key);
+      else if (!on && d.kind === 'pad' && has(n, d.key)) state.players[n] = state.players[n].filter(k => !same(k, d.key));
+    }
+  }
+  save();
+  return true;
+}
+
+// The name to show for a device by its key: the device's own label when it is here, else what was saved about it
+const nameOf = key => {
+  const d = devices.find(x => x.key === key);
+  if (d) return d.label;
+  const m = data.devices[key] || {};
+  return m.name || m.seen || (key.startsWith('name:') ? key.slice(5) : t('players.unknown'));      // a controller known only by its name
+};
+
+export function renderHome() {
+  const count = playerCount(), ns = [...Array(count).keys()].map(i => i + 1);
+  const word = n => isMame() ? t('sends.player', { n }) : t('sends.port', { n });
+  if (!isMame() && document.body.classList.contains('home') && portsKey !== portsWanted()) readPorts().then(() => { if (document.body.classList.contains('home')) renderHome(); });
+  const read = document.body.classList.contains('home') && syncLinks(ns);
+  const linkText = (d, n) => {
+    const on = read && linkTo(d, n);
+    return !on ? '' : on.full ? t('players.linkFull') : t('players.linkPart', { n: on.used, of: on.of });
+  };
+  const row = d => {
+    const on = playersOf(d.key).filter(n => n <= count), many = shared(d.key);
+    const what = d.kind === 'pad' ? [mine(d).name ? d.name : '', d.pad || d.real ? '' : t('players.notConnected')].filter(Boolean).join(' · ')
+      : on.length ? on.map(word).join(', ') : t('players.shared');
+    // A controller plays as one player, picked here; the keyboard and the mouse are added to one more at a time
+    const opts = many
+      ? [`<option value="">${esc(on.length ? t('players.addOne') : t('players.notLinked'))}</option>`,
+         ...ns.filter(n => !on.includes(n)).map(n => `<option value="${n}">${esc(t('players.addTo', { who: word(n) }))}</option>`)]
+      : [`<option value=""${on.length ? '' : ' selected'}>${esc(t('players.notLinked'))}</option>`,
+         ...ns.map(n => `<option value="${n}"${on[0] === n ? ' selected' : ''}>${esc(word(n))}</option>`)];
+    return `<div class="hdev${on.length ? ' linked' : ''}${many ? ' kbm' : ''}" role="listitem" draggable="true" data-key="${esc(d.key)}">${d.kind === 'pad' ? `<span class="light" data-light="${d.id}" aria-hidden="true"></span>` : '<span class="nolight"></span>'}
+      <button type="button" class="open" data-opendev="${d.id}" title="${esc(t('players.openDevice'))}"><b>${esc(d.label)}</b><small>${esc(what)}</small></button>
+      <select class="playas" data-link="${esc(d.key)}" aria-label="${esc(t('players.playsAs', { name: d.label }))}">${opts.join('')}</select><span class="pin" aria-hidden="true"></span></div>`;
+  };
+  // Left: the controllers, then the keyboard and the mouse apart
+  const pads = devices.filter(d => !shared(d.key)), kbm = devices.filter(d => shared(d.key));
+  $('homeDevices').innerHTML = pads.map(row).join('')
+    + (kbm.length ? `<div class="hsub" role="presentation">${esc(t('players.kbmHead'))}</div>${kbm.map(row).join('')}` : '');
+  // Right: one card for each player the emulator has, with the devices linked to it. A device can be
+  // dragged from one player to another, or back onto the list on the left to take it off.
+  $('homePlayers').innerHTML = ns.map(n => {
+    // A key from before keys (joy1) is the controller with that number until a real one is seen
+    const keys = [...new Set((state.players[n] || []).map(k => (devices.find(x => x.id === k && /^joy\d+$/.test(k)) || { key: k }).key))]
+      .sort((a, b) => shared(a) - shared(b));
+    const items = keys.map(k => {
+      const d = devices.find(x => x.key === k), how = d && !shared(k) ? linkText(d, n) : '';
+      return `<li draggable="true" class="${shared(k) ? 'kbm' : ''}" data-key="${esc(k)}" data-from="${n}">${d && d.kind === 'pad' ? `<span class="light" data-light="${d.id}" aria-hidden="true"></span>` : '<span class="nolight"></span>'}<span class="${d ? '' : 'gone'}">${esc(nameOf(k))}${d ? '' : ` (${esc(t('players.notConnected'))})`}</span>${how ? `<small>${esc(how)}</small>` : ''}
+        <button type="button" class="unlink" data-unlink="${esc(k)}" data-n="${n}" aria-label="${esc(t('players.unlink', { name: nameOf(k), who: word(n) }))}" title="${esc(t('players.unlink', { name: nameOf(k), who: word(n) }))}">×</button></li>`;
+    }).join('');
+    return `<section class="pcard" data-drop="${n}"><span class="pin" aria-hidden="true"></span><button type="button" class="open" data-openplayer="${n}" title="${esc(t('players.openPlayer'))}">${esc(word(n))}</button>
+      ${keys.length ? `<ul>${items}</ul>` : `<p class="empty">${esc(t('players.empty'))}</p>`}</section>`;
+  }).join('');
+  $('swapPlayers').textContent = isMame() ? t('players.swap') : t('players.swapPorts');
+  $('swapPlayers').hidden = count < 2;
+  $('homeDevHead').textContent = t('players.devices'); $('homeDevHint').textContent = t('players.devicesHint');
+  $('homePlayersHead').textContent = t('players.players');
+  placeEmu();
+  $('toPlayers').textContent = t('players.back');
+  $('detailHint').textContent = t('players.detailHint', { who: word(state.player) });
+  drawLinks(read);
+}
+
+// ---- The lines from each device to the players it drives ----
+// Solid: every control it could fill; dashed: only some. The keyboard's and the mouse's are thinner
+// and grey, as they often drive several players.
+export function drawLinks(read = true) {
+  const svg = $('homeLines'), box = $('homeCols');
+  if (!svg || !box || !document.body.classList.contains('home')) return;
+  const at = box.getBoundingClientRect();
+  svg.setAttribute('width', at.width); svg.setAttribute('height', at.height);
+  const paths = [];
+  const cards = [...$('homePlayers').querySelectorAll('.pcard')];
+  for (const card of cards) {
+    const n = +card.dataset.drop, c = card.getBoundingClientRect();
+    const items = [...card.querySelectorAll('li[data-key]')];
+    items.forEach(li => {
+      const key = li.dataset.key, d = devices.find(x => x.key === key);
+      const from = $('homeDevices').querySelector(`.hdev[data-key="${CSS.escape(key)}"]`);
+      if (!d || !from) return;
+      const on = read ? linkTo(d, n) : null;
+      const r = from.getBoundingClientRect(), i = li.getBoundingClientRect();
+      const x1 = r.right - at.left, y1 = r.top + r.height / 2 - at.top, x2 = c.left - at.left, y2 = i.top + i.height / 2 - at.top;
+      const mid = (x1 + x2) / 2;
+      const cls = [shared(key) ? 'kbm' : '', on && !on.full ? 'part' : '', !on ? 'unread' : ''].filter(Boolean).join(' ');
+      paths.push(`<path class="${cls}" data-key="${esc(key)}" d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}"/>`);
+    });
+  }
+  svg.innerHTML = paths.join('');
+}
+window.addEventListener('resize', () => drawLinks());
+
+// The emulator, its version and the controller type are chosen on whichever screen shows: on the
+// players screen they say which emulator linking fills and Update writes. One set of lists, moved
+// between the two, so the choice is the same in both.
+const EMU_LISTS = ['targetSel', 'versionSel', 'typeSel'];
+function placeEmu() {
+  const home = document.body.classList.contains('home'), slot = $('homeEmuSlot');
+  if (home && $(EMU_LISTS[0]).parentNode !== slot) slot.append(...EMU_LISTS.map($));
+  else if (!home && $(EMU_LISTS[0]).parentNode === slot) $('gameBox').before(...EMU_LISTS.map($));
+  $('homeEmuHead').textContent = t('players.emuHead');
+  $('homeEmuHint').textContent = isMame() && !general() ? t('players.emuHintGame')
+    : t('players.emuHint', { emu: isMame() ? 'MAME' : emuDef(state.target).name });
+}

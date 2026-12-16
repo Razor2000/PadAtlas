@@ -39,18 +39,25 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 
 ## What it does
 
+- **Starts from the players.** The first screen lists your controllers, each with the player it
+  plays as, and the players with their controllers. Pick a player on a controller's row or drag it
+  onto a player, and swap players 1 and 2 in one click. A controller or a player opens its buttons.
 - **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
   and you can drag them to where they sit on your real controller.
 - **Shows the real mapping.** For MAME it asks MAME itself for a game's controls, so it sees the
   built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini`.
-- **Uses several devices at once.** Tick a controller, the keyboard and the mouse together, for
-  example mouse and keyboard for a light-gun game. Each ticked device gets its own panel.
+- **Uses several devices at once.** A player can have a controller, the keyboard and the mouse, for
+  example mouse and keyboard for a light-gun game. Each of its devices gets its own panel.
 - **Changes one mapping.** Click a control in the right-hand picture or in the list. A bar docks at
   the bottom and the control pulses. Then either use the input (press a button, move the stick,
   press a key, click a mouse button) or click it in the left-hand picture of your device. It
   replaces what that one device does for the control and leaves the others alone. For MAME you can
   apply it to one game or to all games. A control with several parts, such as the stick, asks for
   each part in turn.
+- **Writes when you say so.** Changes to an emulator's controls (MAME's general ones, Dolphin's
+  and RetroArch's) wait in a bar under the header, which says what will change. "Update" writes
+  them all in one go, and the bar notices when the emulator's own settings no longer match what
+  PadAtlas wrote.
 - **Sets a whole player in one go.** "Set all controls…" walks through every control for the
   player being shown, one at a time. Choose the input for each, Skip to leave one as it is, or
   Stop. Each choice is saved as you make it.
@@ -73,7 +80,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 - **Maps a Steam Controller through Steam's keys.** Emulators started outside Steam get a Steam
   Controller as the keys Steam's desktop layout sends. PadAtlas learns which key each button sends
   as you press it, draws the lines from the button, maps a control when you press the button,
-  and sets a player's controls to the keys its buttons send in one click.
+  and fills a player's controls with the keys its buttons send when it is linked to that player.
 - **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
   at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
 - **Draws the right controller.** No game is special-cased. MAME labels every input with a generic

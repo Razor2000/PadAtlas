@@ -1,6 +1,6 @@
 // ---- "ini" emulators: the syntax in the emulator's config file says how an input is written ----
 // For example Dolphin writes a control as `Name` on the port's own device, or `Device:Name` on any other
-import { emuDef, keyCode } from './config.js';
+import { emuDef, keyCode, typeDef } from './config.js';
 import { ctlLabel, device, iniDevice, padDevices } from './devices.js';
 import { has } from './mame.js';
 import { MOUSE_BUTTONS, data, state } from './state.js';
@@ -33,8 +33,12 @@ export function iniAlt(raw, pad, syn) {
 }
 // The other style: a control has a key of its own for each kind of device, such as RetroArch's
 // input_player1_a (a key), input_player1_a_btn (a controller button) and input_player1_a_axis.
-// A player's controller is the one with that player's number.
-export const portPad = () => padDevices().find(d => d.n === state.player) || padDevices()[0];
+// A player's controller is the one its port's setting names (RetroArch's input_player1_joypad_index,
+// from 0), or else the one with that player's number.
+export function portPad(pad = data.pad) {
+  const i = pad && /^\d+$/.test(pad.padIndex || '') ? +pad.padIndex + 1 : pad ? pad.port : state.player;
+  return padDevices().find(d => d.n === i) || padDevices()[0];
+}
 export function perDeviceRows(pad, type, syn) {
   const [pre, post] = syn.quote.split('{input}');
   const val = key => {
@@ -44,7 +48,7 @@ export function perDeviceRows(pad, type, syn) {
     return v && v !== syn.none ? v : '';
   };
   const dirOf = (table, v) => Object.keys(table || {}).find(k => table[k] === v) || null;
-  const p = portPad();
+  const p = portPad(pad);
   return type.controls.map(c => {
     const key = c.key.replace('{port}', pad.port), alts = [];
     const add = (suffix, dev, ctl, v, what) =>
@@ -53,7 +57,7 @@ export function perDeviceRows(pad, type, syn) {
     if ((v = val(key + syn.keyboardSuffix))) add(syn.keyboardSuffix, 'kb', keyCode(state.target, v) || null, v, 'Key');
     if ((v = val(key + syn.padButtonSuffix))) add(syn.padButtonSuffix, p.id, (n = unfill(syn.padButton, v)) !== null ? 'b' + n : dirOf(syn.padHat, v), v, 'Controller button');
     if ((v = val(key + syn.padAxisSuffix))) add(syn.padAxisSuffix, p.id, dirOf(syn.padStick, v), v, 'Controller axis');
-    return { alts, dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key } };
+    return { alts, dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key, ctl: c.key } };
   });
 }
 // What to write so that one device drives a control (ctl null: so that it doesn't): [{ key, value }]
@@ -81,7 +85,7 @@ export function iniRows(pad, type, syn) {
   const or = syn.or.trim();
   return type.controls.map(c => ({
     alts: (pad.map[c.key] || '').split(or).map(s => s.trim()).filter(Boolean).map(raw => iniAlt(raw, pad, syn)),
-    dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key: c.key } }));
+    dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key: c.key.replace('{port}', pad.port), ctl: c.key } }));
 }
 
 // How an "ini" emulator writes one of a device's controls, from the syntax in its config file
@@ -99,4 +103,16 @@ export function iniCode(d, ctl) {
   const mine = iniDevice(d), own = data.pad.device || mine;
   const quote = s => syn.quote.replace('{input}', () => s);
   return { code: quote(mine === own ? name : fill(syn.onOtherDevice, { device: mine, input: name })), device: data.pad.device ? '' : mine };
+}
+
+// The lines one change touches, [{ key, value }]: replacing what device d does for a control (ctl
+// null: so that it does nothing), keeping the other devices' inputs. For the expression style, a
+// port with no device of its own yet gets d's, as the emulator does.
+export function iniWrites(row, d, ctl, keep) {
+  const syn = emuDef(state.target).syntax;
+  if (syn.style === 'perDevice') return perDeviceWrites(row, d, ctl);
+  const c = ctl ? iniCode(d, ctl) : { code: '', device: '' }, out = [];
+  if (c.device && typeDef().deviceKey) out.push({ key: typeDef().deviceKey, value: c.device });
+  out.push({ key: row.edit.key, value: [...keep, c.code].filter(Boolean).join(syn.or) });
+  return out;
 }

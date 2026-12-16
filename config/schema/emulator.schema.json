@@ -127,10 +127,16 @@
           "additionalProperties": { "type": "string", "format": "regex" },
           "description": "mame adapter: for each part of the drawing, a pattern for the inputs that join it."
         },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^(south|east|west|north|l1|r1|l2|r2|back|start|guide|l3|r3|dpad|dpad:(up|down|left|right))$" },
+          "description": "The role that drives each control when a controller is linked to a player. MAME: by the input's name without the player (BUTTON1, START), JOYSTICK standing for its four directions. Other emulators: by the control's key, a direction as dpad:up."
+        },
         "file": { "type": "string", "pattern": "^[^/\\\\]+$", "description": "ini adapter: the settings file's name." },
         "section": { "type": "string", "description": "ini adapter: the section holding a port's controls, with {port} for its number." },
         "ports": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "ini adapter: how many ports or players it has." },
         "deviceKey": { "type": "string", "description": "ini adapter: the key that holds a port's own device." },
+        "padIndex": { "type": "string", "description": "ini adapter: the key that says which controller a port uses, by its number from 0, with {port}." },
         "plugged": { "$ref": "#/$defs/plugged" },
         "controls": { "type": "array", "items": { "$ref": "#/$defs/control" }, "description": "ini adapter: the controls in the settings file." }
       }

@@ -40,9 +40,9 @@ export const mameAlts = seq => (seq || '').split(' OR ').map(s => s.trim()).filt
 export const playerOf = tok => { const m = tok.match(/^P(\d+)_/) || tok.match(/^(?:START|COIN)(\d+)$/); return m ? +m[1] : 0; };
 export const generic = tok => tok.replace(/^P\d+_/, '').replace(/^(START|COIN)\d+$/, '$1');
 export const mamePlayers = () => [...new Set((data.fields || []).map(f => playerOf(f.token)).filter(Boolean))].sort();
-export function playerFields() {
+export function playerFields(n = state.player) {
   const show = general() ? new RegExp(typeDef().show) : null;      // a type shows the inputs its config file lists
-  return (data.fields || []).filter(f => playerOf(f.token) === state.player).map(f => ({ ...f, g: generic(f.token) }))
+  return (data.fields || []).filter(f => playerOf(f.token) === n).map(f => ({ ...f, g: generic(f.token) }))
     .filter(f => !show || (show.test(f.g) && !/^P\d+_START$/.test(f.token)));    // P1_START is a console's Start, not the arcade one
 }
 export const has = (fields, re) => fields.some(f => re.test(f.g));
