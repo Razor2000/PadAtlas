@@ -41,6 +41,15 @@
       "name": "RetroPad (every core)",
       "drawing": "retropad.svg",
       "file": "retroarch.cfg",
+      "padIndex": "input_player{port}_joypad_index",
+      // The role that drives each control when a controller is linked to the port (see the controller files' "roles").
+      // A controller of its own keeps RetroArch's profile for it, so these are for one that sends keys.
+      "defaults": {
+        "input_player{port}_a": "east", "input_player{port}_b": "south", "input_player{port}_x": "north", "input_player{port}_y": "west",
+        "input_player{port}_l": "l1", "input_player{port}_r": "r1", "input_player{port}_l2": "l2", "input_player{port}_r2": "r2",
+        "input_player{port}_select": "back", "input_player{port}_start": "start", "input_player{port}_l3": "l3", "input_player{port}_r3": "r3",
+        "input_player{port}_up": "dpad:up", "input_player{port}_down": "dpad:down", "input_player{port}_left": "dpad:left", "input_player{port}_right": "dpad:right"
+      },
       "ports": 4,
       "note": "RetroArch gives player 1 the first controller, player 2 the second, and so on. A control with nothing set here uses RetroArch's own default: its built-in key, or the controller's autoconfig profile. Buttons are numbered as RetroArch's controller driver numbers them, which can differ from the numbers shown here.",
       "controls": [

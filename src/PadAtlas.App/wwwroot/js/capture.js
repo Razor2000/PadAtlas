@@ -2,12 +2,12 @@
 import { api } from './api.js';
 import { remember } from './automap.js';
 import { scopeRows, usesOf } from './clash.js';
-import { emuDef, general } from './config.js';
+import { emuDef, general, isMame } from './config.js';
 import { ctlLabel, device, devices, isSel, padDevices, refreshDevices } from './devices.js';
-import { iniCode, perDeviceWrites } from './ini.js';
+import { iniWrites } from './ini.js';
 import { isAnalogAxis, mameCodes, mameGame } from './mame.js';
 import { panels, renderDevices } from './panels.js';
-import { queue, setGeneral, waiting, written } from './pending.js';
+import { queue, queueLine, setGeneral, setPad, waiting, written } from './pending.js';
 import { render, rows, srcsOf } from './render.js';
 import { ctlName, sendsKeys, sendsOf } from './sends.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, state } from './state.js';
@@ -131,14 +131,9 @@ export async function applyChange(row, devId, ctl, scope) {
       data.fields = r.fields; data.mameDevices = r.devices || data.mameDevices;
       toast(scope === 'all' ? 'Saved for all MAME games.' : `Saved for ${state.game}.`);
     } else {
-      const def = emuDef(state.target), to = { id: def.id, type: state.type, port: state.player };
-      if (def.syntax.style === 'perDevice') {
-        for (const w of perDeviceWrites(row, d, ctl)) data.pad = await api('ini/write', { ...to, ...w });
-      } else {
-        const c = ctl ? iniCode(d, ctl) : { code: '', device: '' };
-        data.pad = await api('ini/write', { ...to, key: row.edit.key, value: [...keep, c.code].filter(Boolean).join(def.syntax.or), device: c.device });
-      }
-      toast(`Saved in ${def.name}'s settings.`);
+      // Another emulator's controls wait for Update too: each line the change touches
+      for (const w of iniWrites(row, d, ctl, keep)) queueLine(data.pad, w.key, w.value);
+      toast(t('changes.queued', { name: row.name }));
     }
     refreshDevices(); renderDevices(); render();
     return true;
@@ -146,19 +141,29 @@ export async function applyChange(row, devId, ctl, scope) {
   finally { busy = false; }
 }
 
-// Update: writes every waiting change to MAME's general controls in one MAME run
+// Update: writes every waiting change in one go: for MAME's general controls, one MAME run
 export async function updateMame() {
   const items = waiting();
   if (busy || !items.length) return;
   busy = true;
   try {
-    toast(t('changes.saving', { n: items.length }));
-    const writes = items.map(({ token, seqType, seq }) => ({ token, seqType, seq }));
-    const r = await api('mame/writegeneral', { writes });
-    written(writes);
-    if (general()) setGeneral(r.fields);
-    data.mameDevices = r.devices || data.mameDevices;
-    toast(t('changes.saved', { n: writes.length }));
+    if (isMame()) {
+      toast(t('changes.saving', { n: items.length }));
+      const writes = items.map(({ token, seqType, seq }) => ({ token, seqType, seq }));
+      const r = await api('mame/writegeneral', { writes });
+      written(items);
+      if (general()) setGeneral(r.fields);
+      data.mameDevices = r.devices || data.mameDevices;
+      toast(t('changes.saved', { n: writes.length }));
+    } else {
+      toast(t('changes.savingIni', { n: items.length }));
+      const def = emuDef(state.target);
+      const pads = await api('ini/writemany', { id: def.id, type: state.type, changes: items.map(({ port, key, seq }) => ({ port, key, value: seq })) });
+      written(items);
+      const shown = pads.find(p => p.port === state.player);
+      if (shown) setPad(shown);
+      toast(t('changes.savedIni', { emu: def.name, n: items.length }));
+    }
   } catch (e) { toast(e.message, true); }
   finally { busy = false; refreshDevices(); renderDevices(); render(); }
 }

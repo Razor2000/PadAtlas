@@ -20,17 +20,34 @@ What changed in each version, for people who use PadAtlas. The format follows
   reports is shown under yours.
 - A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
   which row is which controller.
-- PadAtlas opens on a players screen: your controllers on the left, each with a 1 2 3 4 to pick the
-  player it plays as, and the players on the right with their controllers. A controller can also be
-  dragged onto a player. A controller plays as one player; the keyboard and the mouse can be shared.
+- PadAtlas opens on a players screen: every controller on the left, one column of players on the
+  right (one for each player the chosen emulator has: the players MAME lists controls for, or the
+  controller type's ports), and a line from each controller to the player it drives. The links are
+  read from the emulator's own settings, with the changes waiting for Update: a solid line when the
+  controller drives every control it has a button for, a dashed one (and "7 of 11 controls") when
+  only some. Drag a controller onto a player to link it, from one player to another to move it, or
+  back onto the list to take it off; its list on the left does the same from the keyboard. One
+  controller for each player: linking one takes any other controller off that player. The
+  keyboard and the mouse are listed apart, as they often drive several players; their lines are
+  thinner and grey.
   "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
-  buttons and the lines for that player, and "← Players" goes back.
+  buttons and the lines for that player, and "← Players" goes back. "Playing in" at the top chooses
+  the emulator and controller type, the same lists as the detailed view's: linking fills that
+  emulator's controls and Update writes them. Switching to another emulator while changes wait
+  asks first, since they would be lost. A controller moved back to a player it left, or players
+  swapped twice, puts back exactly what was there, so nothing is left waiting.
 - Changes to MAME's general controls wait for you to click **Update MAME**, in a bar under the
   header, instead of each starting MAME as it is made. The bar says what is waiting, by player;
   Review lists each control with what it was and what it will be, and Discard puts them back.
   Update writes them all in one MAME run, after which the bar says MAME is up to date. If MAME's
   own settings later differ from what PadAtlas wrote (changed in MAME's menu, say), the bar says
   so and offers to put your setup back. A change for one game is still saved at once.
+- Dolphin and RetroArch changes wait for Update too, with the same bar, and are written in one go
+  with one backup. Linking a controller to a player fills that player's port in Dolphin from its
+  buttons, by the GameCube controller's `defaults` (A is the bottom button). In RetroArch, which
+  has a profile of its own for each controller, linking makes it the port's controller
+  (`input_player1_joypad_index`, set by a type's new `padIndex`); a controller that sends keys,
+  such as the Steam Controller, fills the RetroPad's keys in both.
 - "Looks like" over a controller's picture chooses which controller file draws it, for one that
   isn't recognised by its name or is recognised wrongly.
 - A Steam Controller can be mapped through the keys Steam sends for it. With PadAtlas in front,

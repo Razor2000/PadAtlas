@@ -107,6 +107,11 @@ public class TypeDef
     public string? Section { get; set; }
     public int Ports { get; set; } = 1;
     public string? DeviceKey { get; set; }
+    /// <summary>
+    /// The key that says which controller a port uses, by its number from 0, such as RetroArch's
+    /// input_player{port}_joypad_index. Linking a controller to the port sets it.
+    /// </summary>
+    public string? PadIndex { get; set; }
     /// <summary>Anything the user should know about this type, shown under the mappings.</summary>
     public string Note { get; set; } = "";
     public PluggedDef? Plugged { get; set; }
@@ -404,12 +409,6 @@ public class Config
                     if (!IsPattern(pattern)) problems.Add($"{where}: target \"{target}\" isn't a valid pattern.");
                     if (!drawn.Contains(target)) problems.Add($"{where}: target \"{target}\" has no data-c=\"{target}\" in {t.Drawing}.");
                 }
-                foreach (var (input, role) in t.Defaults)
-                {
-                    if (!Regex.IsMatch(input, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
-                    else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
-                    if (!Roles.Contains(role)) problems.Add($"{where}: \"defaults\" \"{input}\" is \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
-                }
             }
             else
             {
@@ -426,6 +425,22 @@ public class Config
                     if (!drawn.Contains(c.Target)) problems.Add($"{where}: control \"{c.Key}\" has the target \"{c.Target}\", but {t.Drawing} has no data-c=\"{c.Target}\".");
                 }
                 if (t.Controls.GroupBy(c => c.Key).Any(g => g.Count() > 1)) problems.Add($"{where}: two controls have the same \"key\".");
+                if (t.PadIndex is not null && (!t.PadIndex.Contains("{port}") || !Regex.IsMatch(t.PadIndex, @"^[^\x00-\x1f\[\]=]{1,80}$")))
+                    problems.Add($"{where}: \"padIndex\" needs {{port}} in it, such as input_player{{port}}_joypad_index.");
+            }
+
+            // "defaults": which role drives each control. MAME's are by input name (BUTTON1, JOYSTICK
+            // for the stick's four directions); another emulator's by control key, a direction as "dpad:up".
+            foreach (var (input, role) in t.Defaults)
+            {
+                if (e.Adapter == "mame")
+                {
+                    if (!Regex.IsMatch(input, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
+                    else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
+                }
+                else if (!t.Controls.Any(c => c.Key == input)) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't one of this type's controls.");
+                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Match.Empty;
+                if (!Roles.Contains(role) && !dir.Success) problems.Add($"{where}: \"defaults\" \"{input}\" is \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
             }
         }
         return problems;

@@ -194,6 +194,8 @@ In this style a player's controller is the one with the player's number, and the
 | `section` | The section for a port, without its brackets. `{port}` is the port number from 1. Leave it out for a file with no sections, and put `{port}` in each control's `key` instead. |
 | `ports` | How many controller ports (players) there are. |
 | `deviceKey` | Optional. The key that names the port's own device, if the emulator has one. |
+| `padIndex` | Optional. The key that says which controller a port uses, by its number from 0, with `{port}`, such as RetroArch's `input_player{port}_joypad_index`. Linking a controller to a player sets it, and leaves its buttons to the emulator's own profile for it. |
+| `defaults` | Optional. The role (see `roles` for controllers) that drives each control when a controller is linked to a player, by the control's `key`; a stick direction is `dpad:up` and so on: `{ "Buttons/A": "south", "Main Stick/Up": "dpad:up" }`. |
 | `plugged` | Optional. A separate setting that says whether a controller is plugged into the port: `file`, `section`, `key` (`{port}` from 1, `{port0}` from 0), the value that means `unplugged`, the `default` per port when the setting is absent, and a `hint` telling the user how to plug one in. |
 | `note` | Optional. Anything the user should know about this type, shown under the mappings. |
 | `controls` | One per control: its `key` in the file, the `name` to show, and the `target`: the part of the drawing it joins (`data-c` in the SVG). `also` lists other keys that always take the same value. Only these keys can ever be written. |

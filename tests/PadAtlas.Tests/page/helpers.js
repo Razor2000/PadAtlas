@@ -5,7 +5,7 @@ window.PAD = { id: 'Test Pad (Vendor: 1234 Product: 5678)', index: 0, connected:
   buttons: [...Array(16)].map(() => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
 navigator.getGamepads = () => [window.PAD];
 // The page opens on the players screen; the tests start in the detailed view unless they say otherwise
-localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail' }));
+localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', linked: 2, players: { 1: ['joy1'] } }));
 
 window.T = (() => {
   const results = [];

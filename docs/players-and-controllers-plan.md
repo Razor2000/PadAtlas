@@ -190,11 +190,21 @@ The page tests that expect a change to be written at once are rewritten as each 
 
 **Progress (16 December 2026):** step 1 is built ([players.js](../src/PadAtlas.App/wwwroot/js/players.js)),
 with a page test. Differences from the above:
-- A device row has a 1 2 3 4 button group in place of a `Player 1 ▾` chooser: one click, and the
-  keyboard and mouse can have several pressed. A player's card has a × to take a device off.
+- The links are read from the emulator's controls (with what waits for Update), not kept by
+  PadAtlas: a controller is on a player when it drives any of that player's controls, solid when it
+  drives every control its roles fill, dashed when only some. RetroArch: the controller the port
+  names. One controller for each player: linking one takes any other off. The keyboard and the
+  mouse are listed apart and their lines are thinner and grey; × on one takes its inputs off
+  that player's controls. Players are one column, with the lines drawn between.
+- Linking is by dragging: a row onto a player, a device from one player to another, or back onto
+  the list to take it off. Each row also has a small list ("Not linked", "Player 1" …; "Add to
+  Player 2" for the keyboard and mouse) so it can be done without a mouse. A player's card has a ×
+  to take a device off. There is a card for each player the emulator has: the players MAME lists
+  controls for, or the type's `ports`.
 - Who plays with what is kept with the page's other choices (where the buttons are put, the buttons
   found), as `players` in place of the ticked set, not in `settings.json`. It is the same whatever
-  the emulator either way. What was ticked becomes player 1's.
+  the emulator either way. Nothing is linked until the user links it: links kept before linking was
+  by dragging came from devices ticked only to see them, so they were cleared once.
 - In the detailed view the device list is the player on show's: ticking adds to that player.
   Switching player there switches the devices too. The "Use its keys" card's player buttons also
   put the controller on that player.
@@ -212,7 +222,7 @@ with page tests. Differences from the above:
 - A waiting change whose control MAME changed meanwhile is marked in Review.
 - One game's controls, "all MAME games" chosen from a game, and the mouse switch are still written
   at once. "Use its keys" now waits for Update like any other change.
-- Dolphin and RetroArch still write each change at once (step 4).
+- Dolphin and RetroArch: see step 4's progress below.
 
 **Progress (16 December 2026):** step 3 is built for MAME's general controls
 ([automap.js](../src/PadAtlas.App/wwwroot/js/automap.js)), with page tests and a core test for the
@@ -228,6 +238,27 @@ config checks. Differences from the above and from section 4:
   A) comes off when the Steam Controller sends A for Button 4.
 - Linking with another emulator, or one game, on show links without filling, and says so.
 - The "Use its keys" card is gone: linking does what it did.
+
+**Progress (16 December 2026):** step 4 is built. Dolphin and RetroArch changes wait in the same bar
+(by emulator, type and folder) and Update writes them with one request and one backup
+(`/api/ini/writemany`). Linking fills the player's port, read first when it isn't the one on show.
+Differences from the above:
+- RetroArch keeps a profile of its own for each controller (its autoconfig), so linking a
+  controller of its own only names it as the port's controller (a type's `padIndex`:
+  `input_player{port}_joypad_index`), and the buttons are left to that profile. Moving it off a port
+  leaves the old port's number as it was, since there is no "none" to set. A controller that sends
+  keys fills the RetroPad's keys, by the type's `defaults`.
+- Dolphin is filled from the controller's buttons by the GameCube controller's `defaults` (A is the
+  bottom button, B left, X right, Y top; the main stick from the stick). Inputs on a device other
+  than the port's own are written in full (`DInput/0/Name:Button 0`), so the port's keyboard
+  mappings keep working.
+- The D-pad, C-stick and analog sticks have no defaults yet, so linking leaves them alone.
+- The emulator, version and type lists are on the players screen too ("Playing in"): one set,
+  moved to whichever screen shows. Switching emulator, or another emulator's version or type,
+  with changes waiting asks first: they are lost, and the other is read as it is.
+- A controller that comes back to a player it left while changes wait (moved away and back, or
+  swapped twice) gets back what it had there, not its defaults, and the same inputs in another
+  order count as no change, so nothing is left waiting.
 
 Done when: the Picade on player 1 and the Steam Controller on player 2, swapped with one click and
 written with one Update, play Street Fighter II, and the bar says "Up to date".

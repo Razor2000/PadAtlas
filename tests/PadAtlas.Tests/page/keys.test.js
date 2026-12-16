@@ -70,7 +70,7 @@ T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by 
 await press([9], ['Digit1']); await press([8], ['Escape']);
 await T.player(1); await T.use(id);
 T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
-T.check('and puts them on player 1, its controller and mouse kept', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && /JOYCODE_1_BUTTON4/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
+T.check('and puts them on player 1, without the controller it took player 1 from at the start: one controller for each player', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
 T.check('Back sends Esc, which MAME keeps for itself: Coin is left as it was', !/KEYCODE_ESC/.test(seqOf('COIN1')) && /Coin 1/.test(T.toast()), `${seqOf('COIN1')} | ${T.toast()}`);
 const calls = CALLS.length;
 T.click(T.q('#changes [data-changes="update"]')); await T.idle(); await T.wait(100);

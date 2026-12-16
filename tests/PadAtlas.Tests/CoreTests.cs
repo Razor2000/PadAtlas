@@ -369,6 +369,30 @@ public class CoreTests
         Check.True(now.Contains("some_other_setting = \"keep me\""), "other settings are untouched");
     }
 
+    [Test, DisplayName("perDevice: what waited for Update is written in one go with one backup, or not at all")]
+    public void PerDeviceWritesManyAtOnce()
+    {
+        using var tmp = new Temp();
+        var def = Config.Load(Shipped).Emulator("retroarch");
+        def.ConfigFolders = ["{dir}"];
+        var file = Path.Combine(tmp.Path, "retroarch.cfg");
+        File.WriteAllText(file, Lines(RetroArchCfg));
+        var before = File.ReadAllText(file);
+        Check.Throws<AppException>(() => IniEmulator.WriteMany(def, "retropad", tmp.Path,
+            [new(1, "input_player1_a", "\"s\""), new(1, "video_driver", "\"d3d\"")]), "one bad change refuses them all");
+        Check.Throws<AppException>(() => IniEmulator.WriteMany(def, "retropad", tmp.Path, [new(1, "input_player1_joypad_index", "\"1\"")]),
+            "the controller number is a plain number");
+        Check.Equal(before, File.ReadAllText(file));
+
+        var backup = IniEmulator.WriteMany(def, "retropad", tmp.Path,
+            [new(1, "input_player1_a", "\"s\""), new(2, "input_player2_b_btn", "\"3\""), new(2, "input_player2_joypad_index", "1")]);
+        var now = File.ReadAllLines(file);
+        Check.True(now.Contains("input_player1_a = \"s\"") && now.Contains("input_player2_b_btn = \"3\"") && now.Contains("input_player2_joypad_index = \"1\""),
+            string.Join(" | ", now));
+        Check.Equal(1, Directory.GetFiles(backup, "retroarch.*.cfg").Length);
+        Check.Equal("1", IniEmulator.Read(def, "retropad", tmp.Path, 2).PadIndex);
+    }
+
     [Test, DisplayName("perDevice: keys outside the config, bad values and bad ports are refused, and nothing is written")]
     public void PerDeviceRefusesBadRequests()
     {

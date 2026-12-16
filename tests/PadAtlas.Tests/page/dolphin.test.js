@@ -45,23 +45,30 @@ T.key('Escape'); await T.wait(60);
 T.check('Esc goes back to mapping', T.q('#manage').hidden, 'still on the Emulators page');
 
 await T.select('#targetSel', 'dolphin'); await T.ready(); await T.tickAll();
+// Each change waits for Update; here each is written straight after, so each keeps a backup
+const update = async () => { T.click(T.q('#changes [data-changes="update"]')); await T.until(() => /Dolphin is up to date/.test(T.q('#changes').textContent) && !busy, 5000); };
 T.check('Dolphin shows port 1 of a GameCube controller', /Dolphin.*GameCube controller, port 1$/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
 T.check('every control starts with nothing', rows.length >= 20 && rows.every(r => !r.alts.length), rows.filter(r => r.alts.length).map(r => r.name).join(', '));
 
 await T.open('A'); T.key('KeyX'); await T.idle();
 T.equal('a key is saved and read back', 'Key X', T.cell('A', 0));
 T.check('the first device mapped becomes the port\'s own', /This port's own device is "DInput\/0\/Keyboard Mouse"/.test(T.q('#about').textContent), T.q('#about').textContent);
+await update();
+T.equal('Update writes it, and the bar says Dolphin is up to date', 'Dolphin is up to date.', T.q('#changes').textContent.trim());
 
 await T.open('B'); T.click(T.q('#panels .btn[data-a="joy1:b2"]')); await T.idle();
 T.equal('a clicked controller button is saved and read back', 'Button 3', T.cell('B', 0));
+await update();
 
 await T.open('X'); T.key('KeyX'); await T.wait(120);
 T.check('the same key for a second control is warned about', /Key X already drives A\./.test(T.bar().warn) && T.cell('X', 0) === 'nothing', T.bar().warn);
 T.click(T.q('#pickAnyway')); await T.idle();
 T.check('"Use it for both" saves it and both are marked', T.cell('X', 0) === 'Key X' && T.warnings().length === 2, T.warnings().join(' | '));
+await update();
 
 await T.open('A'); T.click(T.q('#modalRemoves [data-remove="kb"]')); await T.idle();
 T.check('Remove empties the control and the marks go', T.cell('A', 0) === 'nothing' && T.warnings().length === 0, T.cell('A', 0) + ' ' + T.warnings().join(' | '));
+await update();
 
 T.click(T.q('#setAll')); await T.wait(80);
 T.equal('"Set all controls" names the port', 'Port 1, 1 of ' + rows.length + ': Main stick up', T.bar().title);
@@ -69,9 +76,18 @@ T.stick('up'); await T.idle(); await T.wait(60);
 T.check('a click on the drawn stick is saved and it moves on', T.cell('Main stick up', 0) === 'Stick up' && / 2 of /.test(T.bar().title), T.cell('Main stick up', 0) + ' / ' + T.bar().title);
 T.click(T.q('#modalCancel')); await T.wait(60);
 T.check('Stop closes the bar', !T.bar().open, 'still open');
+await update();
 
 await T.player(2); await T.until(() => /port 2$/.test(T.q('#mapTitle').textContent), 5000);
 T.check('port 2 is read on its own and says nothing is plugged in', rows.every(r => !r.alts.length) && /Port 2 has no controller plugged in yet/.test(T.q('#about').textContent), T.q('#about').textContent);
+await T.tickAll(); await T.wait(250);
+T.check('ticking the controller for port 2 fills port 2 from its buttons (A is the bottom one) and takes it off port 1, waiting for Update',
+        T.cell('A', 0) === 'Button 1' && /fills Player 2/.test(T.toast()) && /Player 1: [^.]*\bB\b/.test(T.q('#changes').textContent) && /Player 2: [^.]*Device/.test(T.q('#changes').textContent),
+        `${T.cell('A', 0)} | ${T.toast()} | ${T.q('#changes').textContent}`);
+T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);
+await T.player(1); await T.until(() => /port 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => r.alts.length), 5000);
+await T.tickAll(); await T.wait(250);
+T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);
 await T.player(1); await T.until(() => /port 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => r.alts.length), 5000);
 T.equal('port 1 still has what was saved', 'Button 3', T.cell('B', 0));
 

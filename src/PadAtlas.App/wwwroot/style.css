@@ -81,8 +81,26 @@ body.managing #changes { display: none; }
 /* The players screen: devices on the left, players on the right. The page shows it or the detailed view (#wrap). */
 #home { padding: 16px 22px 26px; }
 body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
-#homeCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
-@media (max-width: 900px) { #homeCols { grid-template-columns: 1fr; gap: 24px; } }
+#homeEmu { margin-bottom: 18px; }
+#homeEmuSlot { display: contents; }
+/* The controllers, a gap the lines cross, and one column of players */
+#homeCols { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(70px, 150px) minmax(220px, 0.9fr); }
+#homeCols > section:first-of-type { grid-column: 1; }
+#homeCols > section:last-of-type { grid-column: 3; }
+#homeLines { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+#homeLines path { fill: none; stroke: var(--link); stroke-width: 2.5; stroke-linecap: round; }
+#homeLines path.part { stroke-dasharray: 7 6; stroke-width: 2; }
+#homeLines path.unread { stroke: var(--muted); stroke-dasharray: 2 5; stroke-width: 1.5; }
+#homeLines path.kbm { stroke: var(--muted); stroke-width: 1.5; }
+#homeCols[data-hover] #homeLines path { opacity: .3; }
+#homeCols[data-hover] #homeLines path[data-hover] { opacity: 1; }
+#homePlayers { display: flex; flex-direction: column; gap: 12px; }
+.hsub { padding: 10px 12px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+.hdev.kbm { padding-top: 5px; padding-bottom: 5px; }
+.hsub + .hdev { border-top: 0; }
+.pcard li small { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
+.pcard li.kbm { color: var(--muted); }
+@media (max-width: 760px) { #homeCols { grid-template-columns: 1fr; gap: 24px; } #homeCols > section:last-of-type { grid-column: 1; } #homeLines { display: none; } }
 #homeDevices { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .hdev { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: grab; }
 .hdev:first-child { border-top: 0; }
@@ -93,11 +111,12 @@ body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
 .light, .nolight { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; align-self: center; }
 .light { background: var(--line); }
 .light.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
-.playas { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.playas button { background: var(--panel2); color: var(--muted); border: 0; border-left: 1px solid var(--line); padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-.playas button:first-child { border-left: 0; }
-.playas button[aria-pressed="true"] { background: var(--link); color: var(--on-link); font-weight: 650; }
-#homePlayers { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.playas { flex: 0 0 auto; max-width: 46%; font: inherit; font-size: 12.5px; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; cursor: pointer; }
+.hdev.linked .playas { color: var(--text); border-color: var(--link); font-weight: 600; }
+#homeDevices.over { outline: 2px dashed var(--link); outline-offset: 2px; }
+.pcard li[draggable] { cursor: grab; border-radius: 6px; }
+.pcard li[draggable]:hover { background: var(--panel2); }
+#home.dragging .pcard .empty { color: var(--link); }
 .pcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 92px; }
 .pcard.over { border-color: var(--link); background: var(--sel-bg); }
 .pcard .open { padding: 0; font: inherit; font-size: 14px; font-weight: 650; color: var(--text); background: none; border: 0; cursor: pointer; }
@@ -311,7 +330,7 @@ td .warn { color: var(--warn); font-size: 12px; margin-top: 2px; }
   .btn.pressed, .btn.hl, .key.pressed, .key.hl { outline: 3px solid Highlight; }
   .btn.mapped, .stick.mapped { border-style: double !important; }
   tr.on td, #mapRows tr.pick td { outline: 1px solid Highlight; outline-offset: -1px; }
-  #players button.sel, .dev.sel, .playas button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  #players button.sel, .dev.sel, .hdev.linked .playas { outline: 2px solid Highlight; outline-offset: -2px; }
   .light { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
   .light.on { background: Highlight; }
   #target .c.pick, #target .c.on { stroke: Highlight; }

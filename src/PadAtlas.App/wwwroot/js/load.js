@@ -4,7 +4,7 @@ import { cfg, emuDef, general, setConfig } from './config.js';
 import { refreshDevices, useDirect, useHost, watchDirect, watchHost } from './devices.js';
 import { has, mameGame } from './mame.js';
 import { renderDevices } from './panels.js';
-import { setGeneral } from './pending.js';
+import { setGeneral, setPad } from './pending.js';
 import { emu, message, render } from './render.js';
 import { data, state } from './state.js';
 import { $, esc, short, toast } from './util.js';
@@ -31,7 +31,7 @@ export async function loadTarget() {
       if (!emu(def.id).found) return message(`Choose the folder where ${def.name} is installed, on the Emulators page.`, false, true);
       const pad = await api('ini/read', { id: def.id, type: state.type, port: state.player });
       if (mine !== loads) return;
-      data.pad = pad;
+      setPad(pad);       // with the changes waiting for Update on top
     }
     refreshDevices(); renderDevices(); render();
   } catch (e) { if (mine === loads) message(e.message, true); }
