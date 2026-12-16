@@ -137,6 +137,15 @@ public sealed class PageTests
                    "the name is saved under the key, with the name it reports: " + settings);
     }
 
+    [Test, DisplayName("page: a controller that sends keys")]
+    public void KeysFromControllers()
+    {
+        var box = RunPage("keys.test.js", "", mockMame: true);
+        var settings = File.ReadAllText(Path.Combine(box.Home, "settings.json"));
+        Check.True(settings.Contains("\"28de:1142\"") && settings.Contains("\"b0\": \"KeyA\"") && settings.Contains("\"b3\": \"KeyY\""),
+                   "the keys learnt are saved with the controller: " + settings);
+    }
+
     [Test, DisplayName("page: Dolphin, and what it wrote to GCPadNew.ini")]
     public void Dolphin()
     {

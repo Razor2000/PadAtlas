@@ -1,13 +1,15 @@
 // ---- Changing a mapping ----------------------------------------------------------------------
 import { api } from './api.js';
 import { scopeRows, usesOf } from './clash.js';
-import { emuDef, general } from './config.js';
+import { emuDef, general, isMame } from './config.js';
 import { ctlLabel, device, devices, isSel, padDevices, refreshDevices } from './devices.js';
 import { iniCode, perDeviceWrites } from './ini.js';
 import { isAnalogAxis, mameCodes, mameGame } from './mame.js';
 import { panels, renderDevices } from './panels.js';
 import { render, rows, srcsOf } from './render.js';
+import { ctlName, sendsKeys, sendsOf } from './sends.js';
 import { BROWSER_BUTTON, DIRS, MOUSE_BUTTONS, data, state } from './state.js';
+import { t } from './text.js';
 import { $, esc, toast } from './util.js';
 
 export let capture = null;     // the control an input is being chosen for: { k, row, armed, seq, pending }
@@ -53,6 +55,25 @@ export function closeCapture() { capture = null; $('modal').hidden = true; docum
 export async function choose(devId, ctl, anyway) {
   if (!capture || busy) return;
   const { row, seq } = capture, scope = general() ? 'all' : $('scopeSel').value;
+  // A controller that sends keys reaches the emulator as those keys: its button chooses the key it sends
+  const d = device(devId);
+  if (d && ctl && sendsKeys(d)) {
+    let sent = sendsOf(d)[ctl];
+    if (!sent && ctl && !isAnalogAxis(row)) {
+      // Pressed for the first time: its key is learnt a moment after the press (sends.js), so wait for it
+      const asked = capture;
+      capture.armed = false;
+      await new Promise(r => setTimeout(r, 400));
+      if (capture !== asked) return;
+      sent = sendsOf(d)[ctl];
+    }
+    if (!sent || isAnalogAxis(row)) {
+      capture.armed = false;
+      const what = { name: d.label, ctl: ctlName(d, ctl) };
+      return toast(sent ? t('sends.analog', what) : t('sends.unknown', what), true, 6000);
+    }
+    devId = 'kb'; ctl = sent;
+  }
   // An input that already drives something else: say so, and save only if the user wants it on both
   if (ctl && !anyway && device(devId)) {
     const c = device(devId).kind === 'pad' && isAnalogAxis(row) && DIRS.includes(ctl) ? (ctl === 'left' || ctl === 'right' ? 'x' : 'y') : ctl;
@@ -113,6 +134,34 @@ export async function applyChange(row, devId, ctl, scope) {
     return true;
   } catch (e) { toast(e.message, true); return false; }
   finally { busy = false; }
+}
+
+// Sets several controls to keys at once: [{ row, key }], from a controller that sends keys (the
+// "Use its keys" card). Each control's keys are replaced by the one; its other devices are kept.
+// MAME's general controls are saved in one MAME run; anything else one change at a time.
+export async function useKeys(changes) {
+  if (busy || !changes.length) return;
+  closeCapture();
+  const kb = device('kb');
+  if (isMame() && general()) {
+    busy = true;
+    try {
+      toast(t('sends.saving', { n: changes.length }));
+      const writes = changes.map(({ row, key }) => ({ token: row.edit.field.token, seqType: row.edit.seqType,
+        seq: [...row.alts.filter(a => a.dev !== 'kb' && !a.gone).map(a => a.raw), ...mameCodes(row, kb, key)].join(' OR ') }));
+      const r = await api('mame/writegeneral', { writes });
+      data.fields = r.fields; data.mameDevices = r.devices || data.mameDevices;
+      toast(t('sends.saved', { n: changes.length }));
+    } catch (e) { toast(e.message, true); }
+    finally { busy = false; }
+    refreshDevices(); renderDevices(); render();
+    return;
+  }
+  // The rows are drawn afresh after each change, so each is found again by its name and where it goes
+  for (const { row, key } of changes) {
+    const now = rows.find(r => r.dst === row.dst && r.name === row.name) || row;
+    if (!await applyChange(now, 'kb', key, general() ? 'all' : 'game')) break;
+  }
 }
 
 // ---- Events: starting a choice, and making one ------------------------------------------------

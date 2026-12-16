@@ -5,6 +5,7 @@ import { hostPads, isSel, padDevices, refreshDevices } from './devices.js';
 import { managing, showManage } from './emulators.js';
 import { mouseDown, mouseMoved, panels, renderDevices } from './panels.js';
 import { render, rows, srcsOf } from './render.js';
+import { ctlWent, keyWent, learn, sendsKeys } from './sends.js';
 import { data, save, state } from './state.js';
 import { $, esc, toast } from './util.js';
 
@@ -37,11 +38,14 @@ export function hatDir(v) {
   return dirs[Math.round((v + 1) / (2 / 7))] || null;
 }
 export let hover = -1;         // the row the pointer is over
+const heldBefore = {};         // controller id -> what was held on it last frame
 export const keysDown = new Set();
 export const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (capture) closeCapture(); else if (managing) showManage(false); return; }
   const key = e.code in cfg.keys ? e.code : null;
+  // maybe sent by a controller: see sends.js. Any key, so a button that sends one MAME keeps for itself (Esc) can be warned about
+  if (/^[A-Za-z][A-Za-z0-9]{0,29}$/.test(e.code) && !e.repeat && !typing(e)) keyWent(e.code);
+  if (e.key === 'Escape') { if (capture) closeCapture(); else if (managing) showManage(false); return; }
   if (capture) {
     e.preventDefault();
     if (e.repeat || !isSel('kb')) return;
@@ -76,6 +80,14 @@ export function loop() {
     if (dx) { live.add(`${d.id}:${dx < 0 ? 'left' : 'right'}`); live.add(d.id + ':x'); }
     if (dy) { live.add(`${d.id}:${dy < 0 ? 'up' : 'down'}`); live.add(d.id + ':y'); }
     if (dx || dy) confirm('stick');
+    // What goes down on a controller that sends keys, to be paired with the key that arrives
+    if (sendsKeys(d)) {
+      const held = new Set(pad.buttons.flatMap((b, i) => b.pressed || b.value > 0.5 ? ['b' + i] : []));
+      if (dx) held.add(dx < 0 ? 'left' : 'right');
+      if (dy) held.add(dy < 0 ? 'up' : 'down');
+      for (const c of held) if (!(heldBefore[d.id] || new Set()).has(c)) ctlWent(d, c);
+      heldBefore[d.id] = held;
+    }
     const knob = panels[d.id] && panels[d.id].ctls.stick.querySelector('.knob');
     if (knob) knob.style.transform = `translate(calc(-50% + ${dx * 60}%), calc(-50% + ${dy * 60}%))`;
     // Its row in the list lights up while anything on it is used, picked or not, so a controller can be found by pressing it
@@ -88,6 +100,7 @@ export function loop() {
   const status = connected.length ? `Connected: <b>${esc(connected.join(', '))}</b>${where}`
     : hostPads ? `No controller is${where}` : 'Press any button on your controller to connect it';
   if ($('statusText').innerHTML !== status) $('statusText').innerHTML = status;
+  if (learn()) render();
   if (changed) { save(); render(); }
   if (isSel('kb')) for (const k of keysDown) live.add('kb:' + k);
   if (isSel('mouse')) {

@@ -565,7 +565,32 @@ public class CoreTests
         Ask(new { key = "", name = "No key" }, 400);
         Check.True(!Settings.Load().Devices.ContainsKey("1234:5678"), "a refused name saves nothing");
         Check.True(Log.Tail(50).Any(l => l.Contains("/api/device/save")), "a change is in the log");
+
+        // The keys a controller sends: kept when a save leaves them out, gone when saved empty
+        Ask(new { key = "28de:1142", name = "", controller = "", seen = "Steam Controller", keys = new Dictionary<string, string> { ["b0"] = "KeyA", ["up"] = "KeyR" } });
+        Check.True(Settings.Load().Devices["28de:1142"].Keys is { Count: 2 } k && k["b0"] == "KeyA" && k["up"] == "KeyR", "learnt keys are saved");
+        Ask(new { key = "28de:1142", name = "Steam", controller = "" });
+        Check.True(Settings.Load().Devices["28de:1142"] is { Name: "Steam", Keys.Count: 2 }, "a rename keeps the keys");
+        Ask(new { key = "28de:1142", keys = new Dictionary<string, string> { ["stick"] = "KeyA" } }, 400);
+        Ask(new { key = "28de:1142", keys = new Dictionary<string, string> { ["b0"] = "Key A" } }, 400);
+        Ask(new { key = "28de:1142", name = "", controller = "", keys = new Dictionary<string, string>() });
+        Check.True(!Settings.Load().Devices.ContainsKey("28de:1142"), "with no name, file or keys left, it is forgotten");
     });
+
+    [Test, DisplayName("MAME: several general controls at once are all checked before MAME is started")]
+    public void MameWriteGeneralRefusesBadWrites()
+    {
+        static Mame.GeneralWrite W(string token, string seq, string type = "standard") => new(token, type, seq);
+        foreach (var (writes, why) in new (Mame.GeneralWrite[], string)[]
+        {
+            ([], "nothing to write"),
+            ([W("P1_BUTTON1", "KEYCODE_A\") os.exit() --")], "a sequence that could end the Lua string"),
+            ([W("P1_BUTTON1", "KEYCODE_A"), W("P1_BUTTON1", "KEYCODE_B")], "the same control twice"),
+            ([W("P1_BUTTON1", "KEYCODE_A", "sideways")], "a sequence type MAME hasn't got"),
+            ([.. Enumerable.Range(0, Mame.MaxWrites + 1).Select(i => W($"P1_BUTTON{i}", "KEYCODE_A"))], "too many"),
+        })
+            Check.Throws<AppException>(() => Mame.WriteGeneralAsync(Path.Combine(Path.GetTempPath(), "no-mame-here"), writes).GetAwaiter().GetResult(), why);
+    }
 
     [Test, DisplayName("controllers: an ID is four hex digits, or nothing when the system gives none")]
     public void PadIdsAreHex()

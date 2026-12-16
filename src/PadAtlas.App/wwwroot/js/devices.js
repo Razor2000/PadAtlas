@@ -121,8 +121,8 @@ function moveKey(from, to) {
   // and the user's name for it, kept in the settings
   for (const [k, v] of Object.entries(data.devices)) if (keyed(k) && !(moved(k) in data.devices)) {
     data.devices[moved(k)] = v; delete data.devices[k];
-    api('device/save', { key: moved(k), name: v.name || '', controller: v.controller || '', seen: v.seen || '' })
-      .then(() => api('device/save', { key: k, name: '', controller: '' })).catch(() => {});
+    api('device/save', { key: moved(k), name: v.name || '', controller: v.controller || '', seen: v.seen || '', keys: v.keys || {} })
+      .then(() => api('device/save', { key: k, name: '', controller: '', keys: {} })).catch(() => {});
   }
 }
 // From before keys: what was saved under joy1, joy2… is copied to the key of the controller with that
@@ -187,9 +187,11 @@ export function ctlLabel(devId, ctl) {
   if (devId === 'mouse') return { left: 'Mouse left button', right: 'Mouse right button', middle: 'Mouse middle button', b4: 'Mouse button 4', b5: 'Mouse button 5',
                                   x: 'Mouse left / right', y: 'Mouse up / down' }[ctl];
   const who = padDevices().length > 1 && d ? `${d.label}: ` : '';
-  if (/^b\d+$/.test(ctl)) return `${who}Button ${+ctl.slice(1) + 1}`;
+  // A controller that sends keys says which: that key is what the emulator is told
+  const sent = d && mine(d).keys && mine(d).keys[ctl], via = sent ? ` (key ${keyLabel(sent)})` : '';
+  if (/^b\d+$/.test(ctl)) return `${who}Button ${+ctl.slice(1) + 1}${via}`;
   if (ctl === 'x' || ctl === 'y') return `${who}Stick ${ctl === 'x' ? 'left / right' : 'up / down'} (analog)`;
-  return `${who}Stick ${ctl}`;
+  return `${who}Stick ${ctl}${via}`;
 }
 
 // How MAME sees the mouse: off, as a mouse (trackballs, spinners) or as a light gun (aims at the pointer)

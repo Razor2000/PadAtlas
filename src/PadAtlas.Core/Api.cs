@@ -73,13 +73,15 @@ public class Api
         public Dictionary<string, double[]>? Layout { get; init; }
         public string? Controller { get; init; }
         public string? Seen { get; init; }
+        public Dictionary<string, string>? Keys { get; init; }
+        public List<Mame.GeneralWrite>? Writes { get; init; }
     }
 
     /// <summary>The requests that change something. These are the ones the log records.</summary>
     static readonly HashSet<string> Changes =
     [
         "/api/setpath", "/api/browse", "/api/install/remove", "/api/install/add", "/api/config/import", "/api/mame/write",
-        "/api/mame/mouse", "/api/mame/plugin", "/api/ini/write", "/api/controller/save", "/api/backups/restore",
+        "/api/mame/mouse", "/api/mame/plugin", "/api/mame/writegeneral", "/api/ini/write", "/api/controller/save", "/api/backups/restore",
         "/api/device/save",
     ];
 
@@ -103,6 +105,7 @@ public class Api
                 "/api/config/import" => ImportConfig(req),
                 "/api/mame/read" => await MameRead(req.Game),
                 "/api/mame/write" => await MameWrite(req),
+                "/api/mame/writegeneral" => await MameWriteGeneral(req),
                 "/api/mame/mouse" => await MameMouse(req),
                 "/api/mame/plugin" => MamePlugin(req),
                 "/api/ini/read" => IniEmulator.Read(Ini(req.Id), req.Type, Dir(req.Id), req.Port),
@@ -314,6 +317,13 @@ public class Api
         return new { game = r.Game, now.Fields, now.Devices, backup };
     }
 
+    /// <summary>Several changes to MAME's general controls in one go (Mame.WriteGeneralAsync).</summary>
+    async Task<object> MameWriteGeneral(Request r)
+    {
+        var (backup, now) = await Mame.WriteGeneralAsync(Dir(Mame.Id), r.Writes ?? []);
+        return new { game = "", now.Fields, now.Devices, backup };
+    }
+
     /// <summary>Turns the mouse off or on in MAME, for one game or (with no game) for all, then reads the result back.</summary>
     async Task<object> MameMouse(Request r)
     {
@@ -403,7 +413,7 @@ public class Api
     /// <summary>Keeps the user's name for a device and the controller file chosen for it, and returns them all.</summary>
     object SaveDevice(Request r)
     {
-        _settings.SetDevice(r.Key, r.Name, r.Controller, r.Seen);
+        _settings.SetDevice(r.Key, r.Name, r.Controller, r.Seen, r.Keys);
         _settings.Save();
         return new { devices = _settings.Devices };
     }
