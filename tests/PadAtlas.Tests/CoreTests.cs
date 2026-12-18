@@ -856,8 +856,8 @@ public class CoreTests
         Check.Equal("8100000000, 8703080700", string.Join(", ", quiet.Select(Start)), "forget the keys; right pad mouse off");
         Check.Equal("8500000000, 8E00000000", string.Join(", ", back.Select(Start)), "the default keys and settings again");
         Check.True(quiet.Concat(back).All(c => c.Length == 64), "each fills a 64-byte feature report");
-        // On a computer without Windows, or with no driver or controller, nothing is on and nothing throws
-        Check.True(VirtualPad.Status is "" or "nodriver" or "steam" or "on", VirtualPad.Status);
+        // On a computer without Windows, or with or without the driver and with no controller, nothing is on and nothing throws
+        Check.True(VirtualPad.Status is "" or "nodriver" or "off" or "steam" or "on", VirtualPad.Status);
         Check.True(!VirtualPad.Live(@"\\?\hid#nothing"), "an interface never fed isn't live");
 
         // It is the user's choice, kept in the settings

@@ -14,23 +14,25 @@
 // ("padIndex"); a controller that sends keys fills its keys as anywhere else.
 import { api } from './api.js';
 import { emuDef, general, isMame, typeDef } from './config.js';
-import { ctrlDef, device, iniDevice, mameOf } from './devices.js';
+import { ctrlDef, device, devices, iniDevice, mameOf } from './devices.js';
 import { iniRows, iniWrites } from './ini.js';
-import { generic, isAnalogAxis, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
-import { lineOf, overlay, padIndexKey, pendingOf, queue, queueLine, setLine } from './pending.js';
+import { generic, isAnalogAxis, isXinput, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
+import { forget, lineOf, overlay, padIndexKey, pendingOf, queue, queueLine, setLine, waiting } from './pending.js';
 import { emulatorKey, sendsKeys, sendsOf } from './sends.js';
 import { data, save, state } from './state.js';
 
-const defaults = () => (typeDef() || {}).defaults || {};
+// What fills each control of the type on show. An arcade stick (a controller whose file says so)
+// can have its own, as its buttons are in rows and a game controller's aren't.
+const defaults = d => { const type = typeDef() || {}, stick = d && ctrlDef(d).form === 'stick' && type.stickDefaults; return (stick && Object.keys(stick).length ? stick : type.defaults) || {}; };
 export const canFill = () => isMame() ? general() && !!data.fields
   : !!(data.pad && typeDef() && (Object.keys(defaults()).length || typeDef().padIndex));
 
 // The role that drives a control, with the stick's direction: "west", "dpad:up". Null for one the
 // type gives no role, or an analog control.
-export function roleKey(row) {
-  if (row.edit.kind === 'ini') return defaults()[row.edit.ctl] || null;
+export function roleKey(row, d) {
+  if (row.edit.kind === 'ini') return defaults(d)[row.edit.ctl] || null;
   if (row.edit.kind !== 'mame' || isAnalogAxis(row) || row.edit.seqType !== 'standard') return null;
-  const def = defaults(), g = row.edit.field.g || '';
+  const def = defaults(d), g = row.edit.field.g || '';
   const m = g.match(/^JOYSTICK_(UP|DOWN|LEFT|RIGHT)$/);
   if (m) return def.JOYSTICK ? `${def.JOYSTICK}:${m[1].toLowerCase()}` : null;
   return def[g] || null;
@@ -45,7 +47,7 @@ export function controlFor(d, key) {
 }
 // A control changed by hand to a controller's button: kept with the controller
 export function remember(d, row, ctl) {
-  const k = roleKey(row);
+  const k = roleKey(row, d);
   if (!k || !d || d.kind !== 'pad' || !ctl || ctl === 'x' || ctl === 'y') return;
   if (controlFor(d, k) === ctl) return;
   (state.roles[d.key] || (state.roles[d.key] = {}))[k] = ctl;
@@ -61,14 +63,16 @@ const owns = (d, a) => sendsKeys(d) ? a.dev === 'kb' && Object.values(sendsOf(d)
 // this controller's number. Where no player has one, the names MAME has long used. Null when the
 // type fills nothing there or the controller sends keys; "left" when MAME lists no such axis for it.
 const AXES = { x: 'XAXIS', y: 'YAXIS', rt: 'ZAXIS_NEG', lt: 'ZAXIS_POS' };
+// An Xbox controller's are known (mame.js): its Z axis is the right stick, and its triggers sliders
+const XINPUT_AXES = { x: 'XAXIS', y: 'YAXIS', rt: 'SLIDER2_NEG', lt: 'SLIDER1_NEG' };
 function analogCodes(d, row) {
-  const m = isAnalogAxis(row) && /^axis:(x|y|rt|lt)$/.exec(defaults()[row.edit.field.g] || '');
+  const m = isAnalogAxis(row) && /^axis:(x|y|rt|lt)$/.exec(defaults(d)[row.edit.field.g] || '');
   if (!m || sendsKeys(d) || !d.n) return null;
   const g = row.edit.field.g;
   // Before the changes now waiting too: linking a controller takes the others off first
   const seqs = (data.fields || []).filter(f => f.analog && generic(f.token) === g).flatMap(f => [f.seq.standard, (pendingOf(`${f.token} standard`) || {}).was]);
   const used = seqs.flatMap(s => mameAlts(s)).map(a => /^JOYCODE_\d+_([A-Z0-9]+AXIS\w*|SLIDER\w*)$/.exec(a.raw)).find(Boolean);
-  const item = used ? used[1] : AXES[m[1]];
+  const item = isXinput(d.n) ? XINPUT_AXES[m[1]] : used ? used[1] : AXES[m[1]];
   const seen = mameOf('joystick').find(x => x.index === d.n);
   if (seen && seen.items.length && !seen.items.includes(item.replace(/_(NEG|POS)$/, ''))) return 'left';
   return [`JOYCODE_${d.n}_${item}`];
@@ -77,7 +81,7 @@ function analogCodes(d, row) {
 // one that sends keys. Null when the type gives the control no role or d has nothing for it; "left"
 // when it has a button whose key isn't learnt yet, or is one the emulator keeps for itself.
 function source(d, row) {
-  const k = roleKey(row), ctl = k && controlFor(d, k);
+  const k = roleKey(row, d), ctl = k && controlFor(d, k);
   if (!ctl) return null;
   if (!sendsKeys(d)) return [d, ctl];
   const key = sendsOf(d)[ctl];
@@ -110,30 +114,61 @@ function fillMame(d, n) {
   const out = { set: 0, left: [] }, rows = mameRows(playerFields(n));
   // What its inputs were before the changes now waiting: a controller coming back to a player it
   // left (moved away and back, or swapped twice) gets those back rather than its defaults, so
-  // nothing is left to write
+  // nothing is left to write. A control it drove nothing of there is filled as on a first link: its
+  // steering and pedals were being left empty on a wheel, where only its buttons had been set.
   const before = row => { const it = pendingOf(`${row.edit.field.token} ${row.edit.seqType}`); return it ? mameAlts(it.was).filter(a => owns(d, a)).map(a => a.raw) : []; };
   const back = rows.some(row => before(row).length && !row.alts.some(a => owns(d, a)));
   for (const row of rows) {
     // Its inputs come off every control first: one it doesn't fill keeps none of them, or pressing
     // that button (or the key it sends) would drive both
-    const keep = row.alts.filter(a => !owns(d, a)).map(a => a.raw), src = back ? null : analogCodes(d, row) || source(d, row);
+    // MAME read before this controller was there has only "unknown" for what it drove: those are its
+    // own, out of date, and written back they make MAME drop the whole control
+    const stale = new RegExp(`^JOYCODE_${d.n}_UNKNOWN`);
+    const others = row.alts.filter(a => !owns(d, a)), keep = others.filter(a => !(a.gone && stale.test(a.raw))).map(a => a.raw), had = back ? before(row) : [], src = had.length ? null : analogCodes(d, row) || source(d, row);
     if (src === 'left') out.left.push(row.name);
     // An analog control's codes are ready made; a button's are made from the device and its control
-    const codes = back ? before(row) : !Array.isArray(src) ? [] : typeof src[0] === 'string' ? src : mameCodes(row, src[0], src[1]);
+    let codes = [];
+    // A button MAME has no name for on this controller is left, and said so
+    try { codes = had.length ? had : !Array.isArray(src) ? [] : typeof src[0] === 'string' ? src : mameCodes(row, src[0], src[1]); }
+    catch { out.left.push(row.name); }
     const seq = [...keep, ...codes].join(' OR '), was = row.edit.field.seq[row.edit.seqType] || '';
-    if (seq !== was && (codes.length || keep.length < row.alts.length)) { queue(row, seq); if (codes.length) out.set++; }
+    if (seq !== was && (codes.length || others.length < row.alts.length)) { queue(row, seq); if (codes.length) out.set++; }
   }
   return out;
 }
 function clearMame(d, n) {
   let changed = 0;
   for (const row of mameRows(playerFields(n))) {
-    const keep = row.alts.filter(a => !owns(d, a));
+    const keep = row.alts.filter(a => !owns(d, a)), stale = new RegExp(`^JOYCODE_${d.n}_UNKNOWN`);
     if (keep.length === row.alts.length) continue;
-    queue(row, keep.map(a => a.raw).join(' OR '));
+    queue(row, keep.filter(a => !(a.gone && stale.test(a.raw))).map(a => a.raw).join(' OR '));
     changed++;
   }
   return changed;
+}
+
+// Waiting changes outlast the read of MAME they were made from, and PadAtlas itself. A later read
+// can show them to be out of date: they name an input MAME doesn't list for that controller (an
+// Xbox controller's "button 10", made before MAME had seen it), or one MAME then called "unknown"
+// on a controller it now lists. MAME would drop those and Update would be refused, so that player's
+// waiting changes are dropped and made again from the controllers linked to the player.
+function outOfDate(raw) {
+  const m = /^JOYCODE_(\d+)_(.+)$/.exec(raw), seen = m && mameOf('joystick').find(x => x.index === +m[1]);
+  if (!seen || !seen.items.length) return false;
+  return /^UNKNOWN/.test(m[2]) || !seen.items.includes(m[2].replace(/_(LEFT|RIGHT|UP|DOWN)_SWITCH$|_(NEG|POS)(_SWITCH)?$|_SWITCH$/, ''));
+}
+// Says how many players' changes were made again
+export function rebuild() {
+  if (!isMame() || !general()) return 0;
+  const players = [...new Set(waiting().filter(it => it.token && it.player && it.seq.split(' ').some(outOfDate)).map(it => it.player))];
+  for (const p of players) {
+    forget(p);
+    for (const d of devices.filter(x => x.kind === 'pad' && (state.players[p] || []).includes(x.key))) {
+      for (let q = 1; q <= 4; q++) if (q !== p) clearMame(d, q);
+      fillMame(d, p);
+    }
+  }
+  return players.length;
 }
 
 // Another emulator: works on port n as if it were the one on show, reading it first if it isn't

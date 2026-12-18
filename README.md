@@ -85,7 +85,8 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   and fills a player's controls with the keys its buttons send when it is linked to that player.
 - **Or takes a Steam Controller over and shows it to emulators as an Xbox controller.** With the
   [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) installed, a bar on the players
-  screen offers it when a Steam Controller is found. If Steam is running it asks for Steam to be
+  screen offers it when a Steam Controller is found; without the driver, the bar's button opens
+  that page. If Steam is running it asks for Steam to be
   closed, and switches once it has gone. Then
   PadAtlas reads the controller itself and feeds an Xbox 360 controller that Windows, and so every
   emulator, sees: analog stick and triggers, the right pad as the right stick, the left pad as the
@@ -162,11 +163,13 @@ PadAtlas can add a small plugin to MAME that draws your controller over the game
 labelled with what it does in the game that is running. Click **Menu**, then **Emulators…**, at the top of the
 window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** takes it out again.
 
-- It shows for 10 seconds when a game starts. To change that, press Tab in a game and open
-  Plugin Options, PadAtlas controls: when a game starts, always or off, how many seconds, and
+- It shows when a game starts and stays until someone holds Left and Button 1, or Buttons 1 and 2,
+  for two seconds; its top line says so. A game with neither closes it after 10 seconds. To change
+  when it shows, press Tab in a game and open
+  Plugin Options, PadAtlas controls: when a game starts, always or off, those seconds, and
   "Show now".
 - The labels are asked of MAME as the game runs, so they are the mappings in use, including a
-  game's own. It shows the first controller.
+  game's own. It shows the controller that drives the most of the game, player 1's controls first.
 - The stick's box is named after what it moves in the game ("Stick", "Lightgun", "Paddle") and
   has the same line a player, saying what they move it with: "Mouse", "Arrow keys", "R F D G keys".
   Anything else the stick does, such as a pedal on up, is listed under it. A "Mouse" line lights

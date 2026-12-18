@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/controller.schema.json",
+  // An Xbox controller, and anything Windows shows as one: a Steam Controller that PadAtlas has taken
+  // over is one of these. The buttons are numbered as a browser numbers them: A B X Y, the shoulders,
+  // the triggers, Back, Start, the stick clicks, the d-pad and the Guide button. MAME calls it "XInput".
+  "name": "Xbox controller",
+  "match": ["Xbox", "XInput"],
+  "buttons": 17,
+  "layout": {
+    "stick": [22, 44],
+    "1": [80, 62], "2": [91, 48], "3": [69, 48], "4": [80, 34],
+    "5": [22, 13], "6": [80, 13], "7": [8, 13], "8": [93, 13],
+    "9": [42, 36], "10": [58, 36],
+    "11": [8, 62], "12": [62, 78],
+    "13": [36, 68], "14": [36, 90], "15": [26, 79], "16": [46, 79],
+    "17": [50, 20]
+  },
+  "labels": {
+    "1": "A", "2": "B", "3": "X", "4": "Y",
+    "5": "LB", "6": "RB", "7": "LT", "8": "RT",
+    "9": "Back", "10": "Start", "11": "LS", "12": "RS",
+    "13": "D up", "14": "D down", "15": "D left", "16": "D right", "17": "Guide"
+  },
+  "roles": {
+    "south": 1, "east": 2, "west": 3, "north": 4, "l1": 5, "r1": 6, "l2": 7, "r2": 8,
+    "back": 9, "start": 10, "l3": 11, "r3": 12, "guide": 17, "dpad": "stick"
+  }
+}

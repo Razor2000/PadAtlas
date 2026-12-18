@@ -103,7 +103,7 @@ T.check('inputs MAME shares between kinds of control are not flagged', T.warning
 const axis = rows.find(r => /^Paddle.*analog axis$/.test(r.name)).name;
 await T.open(axis); before = writes();
 T.key('KeyU'); await T.idle();
-T.check('a key is refused for an analog axis', writes() === before && /analog axis needs the stick or mouse movement/.test(T.toast()), T.toast());
+T.check('a key is refused for an analog axis', writes() === before && /analog axis needs the stick, a trigger or mouse movement/.test(T.toast()), T.toast());
 await T.show('joy1', 1); await T.open(axis);
 T.stick('up'); await T.idle();
 T.check('a click on the top of the stick gives its up/down axis, the mouse kept', writes() > before && last().token === 'P1_PADDLE' && last().seq === 'MOUSECODE_1_XAXIS OR JOYCODE_1_YAXIS', JSON.stringify(last()));

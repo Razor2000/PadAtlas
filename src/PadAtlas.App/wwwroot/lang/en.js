@@ -61,6 +61,7 @@ export default {
   'learn.openTitle': 'Shows which key each of its buttons sends, and which are still to press',
 
   // A Steam Controller shown to Windows as an Xbox controller
+  'mame.noButton': 'MAME has no name for that button on this controller, so it can\'t be used there.',
   'xbox.offerHead': 'Steam Controller found.',
   'xbox.offer': 'PadAtlas can take it over and show it to emulators as an Xbox controller: analog stick and triggers, and no keys to learn. It lasts while PadAtlas is open.',
   'xbox.take': 'Use as an Xbox controller',
@@ -71,7 +72,8 @@ export default {
   'xbox.on': 'Emulators see it as one while PadAtlas is open. Link the Xbox controller in the list to a player.',
   'xbox.giveBack': 'Give it back',
   'xbox.noDriverHead': 'Steam Controller found.',
-  'xbox.noDriver': 'PadAtlas can show it to emulators as an Xbox controller, with an analog stick and triggers, once the ViGEmBus driver is installed (version 1.22.0, from github.com/nefarius/ViGEmBus/releases).',
+  'xbox.noDriver': 'PadAtlas can show it to emulators as an Xbox controller, with an analog stick and triggers, once the ViGEmBus driver is installed. The button opens its download page: run the installer listed there, and PadAtlas finds the driver within a few seconds.',
+  'xbox.getDriver': 'Get the driver',
 
   // Choosing an input for a control, in the bar at the bottom
   'pick.pad': 'Press a button or move the stick on {name}, or click it in its picture.',
@@ -123,6 +125,7 @@ export default {
   'changes.leaveMany': '{n} changes to {emu} are waiting for Update. Switch anyway? They will be lost, and the other one is read as it is now.',
   'changes.savingIni': 'Updating {n} settings…',
   'changes.savedIni': '{emu} is up to date: {n} settings saved.',
+  'changes.rebuilt': 'MAME now sees the controllers differently, so the changes waiting for Update were made again to match.',
   'changes.device': 'Device',
   'changes.padIndex': 'Controller',
   'changes.padNumber': 'controller {n}',

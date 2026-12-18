@@ -151,3 +151,55 @@ T.check('its buttons fill player 2\'s too', /JOYCODE_1_BUTTON\d+/.test(std('P2_B
 await pick(PAD_KEY, 1);
 T.check('linked back to player 1, nothing is left to write', !waiting('P1_PEDAL') && !waiting('P2_PEDAL') && !waiting('P1_PADDLE'), JSON.stringify(Object.values(Object.values(state.pending)[0] || {}).map(q => q.token)));
 await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+
+// An Xbox controller in MAME: Start and Back are START and SELECT there, the stick clicks buttons 7
+// and 8, and the triggers sliders, so a control is written with those names
+const joy = padatlas.data.mameDevices.find(x => x.class === 'joystick' && x.index === 1), listed = joy.items;
+joy.items = ['XAXIS', 'YAXIS', 'ZAXIS', 'RZAXIS', 'SLIDER1', 'SLIDER2', 'HAT1UP', 'HAT1DOWN', 'HAT1LEFT', 'HAT1RIGHT',
+  'BUTTON1', 'BUTTON2', 'BUTTON3', 'BUTTON4', 'BUTTON5', 'BUTTON6', 'BUTTON7', 'BUTTON8', 'START', 'SELECT'];
+const { mameCodes, mameAlt } = await import('./js/mame.js');
+const code = ctl => { try { return mameCodes({ edit: { kind: 'mame', field: {}, seqType: 'standard' } }, { kind: 'pad', n: 1 }, ctl)[0]; } catch (e) { return 'refused: ' + e.message; } };
+T.check('an Xbox controller\'s Start and Back are written as MAME names them', code('b9') === 'JOYCODE_1_START' && code('b8') === 'JOYCODE_1_SELECT', code('b9') + ' | ' + code('b8'));
+T.check('its face buttons keep their numbers, its stick clicks are 7 and 8 and its d-pad a hat', code('b0') === 'JOYCODE_1_BUTTON1' && code('b5') === 'JOYCODE_1_BUTTON6' && code('b10') === 'JOYCODE_1_BUTTON7' && code('b11') === 'JOYCODE_1_BUTTON8' && code('b12') === 'JOYCODE_1_HAT1UP', [code('b0'), code('b5'), code('b10'), code('b11'), code('b12')].join(' | '));
+T.check('a trigger on a pedal is read back as that trigger, analog', mameAlt('JOYCODE_1_SLIDER2_NEG').ctl === 'b7' && / \(analog\)$/.test(mameAlt('JOYCODE_1_SLIDER2_NEG').text) && mameAlt('JOYCODE_1_SLIDER1_NEG').ctl === 'b6', mameAlt('JOYCODE_1_SLIDER2_NEG').text);
+T.check('a trigger is the slider MAME reads it as, pulled', code('b6') === 'JOYCODE_1_SLIDER1_NEG_SWITCH' && code('b7') === 'JOYCODE_1_SLIDER2_NEG_SWITCH' && mameAlt('JOYCODE_1_SLIDER2_NEG_SWITCH').ctl === 'b7', code('b6') + ' | ' + code('b7'));
+T.check('and they are read back as the same buttons', mameAlt('JOYCODE_1_START').ctl === 'b9' && mameAlt('JOYCODE_1_SELECT').ctl === 'b8' && mameAlt('JOYCODE_1_BUTTON7').ctl === 'b10' && mameAlt('JOYCODE_1_BUTTON1').ctl === 'b0', JSON.stringify(['START', 'SELECT', 'BUTTON7', 'BUTTON1'].map(i => mameAlt('JOYCODE_1_' + i).ctl)));
+joy.items = listed;
+T.check('any other controller keeps its numbered buttons, and one MAME doesn\'t list is refused', code('b9') === 'JOYCODE_1_BUTTON10' && mameAlt('JOYCODE_1_BUTTON7').ctl === 'b6' && /^refused/.test(code('b19')), code('b9') + ' | ' + code('b19'));
+
+// Changes left waiting from before MAME had seen a controller as it is now: made again when a fresh
+// read shows they name inputs MAME doesn't list for it, or Update would be refused
+const { rebuild, roleKey } = await import('./js/automap.js');
+const field = padatlas.data.fields.find(f => f.token === 'START1'), had = field.seq.standard;
+T.check('nothing is made again while the waiting changes name inputs MAME lists', rebuild() === 0 && /JOYCODE_1_BUTTON11/.test(had), had);
+// As a change left waiting would be: a button MAME doesn't list for the controller
+const kept = state.pending[Object.keys(state.pending)[0]];
+kept['START1 standard'] = { token: 'START1', seqType: 'standard', seq: 'KEYCODE_1 OR JOYCODE_1_BUTTON19', was: had, name: 'Start', player: 1 };
+field.seq.standard = kept['START1 standard'].seq;
+T.check('a waiting change naming a button MAME doesn\'t list is dropped, and the player filled again from its controller', rebuild() === 1 && std('START1') === had && !waiting('START1') && rebuild() === 0, std('START1'));
+
+// Which button is Button 1: on an arcade stick the first of its top row, on a game controller A
+const button = n => ({ edit: { kind: 'mame', field: { g: 'BUTTON' + n }, seqType: 'standard' } });
+const first = name => [1, 2, 4, 6].map(n => roleKey(button(n), { name })).join(' ');
+T.check('an arcade stick is filled in rows, a game controller in its own order: A B X Y, shoulders, triggers', first('Picade Player X USB') === 'west north south r2' && first('Xbox 360 Controller') === 'south east north r1', first('Picade Player X USB') + ' | ' + first('Xbox 360 Controller'));
+
+// On a wheel, a controller that drives a player's buttons but not the steering or the pedals: taken
+// off and linked again, it gets its buttons back and the steering and pedals filled, not left empty
+await T.select('#typeSel', 'wheel'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+for (const tok of ['P1_PADDLE', 'P1_DIAL', 'P1_PEDAL', 'P1_PEDAL2']) padatlas.data.fields.find(f => f.token === tok).seq.standard = '';
+await pick(PAD_KEY, 0);
+await pick(PAD_KEY, 1);
+T.check('linked again on a wheel, it is given the steering and the pedals it had none of', /JOYCODE_1_XAXIS/.test(std('P1_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P1_DIAL')) && /JOYCODE_1_ZAXIS_NEG/.test(std('P1_PEDAL')) && /JOYCODE_1_ZAXIS_POS/.test(std('P1_PEDAL2')),
+  [std('P1_PADDLE'), std('P1_DIAL'), std('P1_PEDAL'), std('P1_PEDAL2')].join(' | '));
+await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+
+// Choosing a pedal's analog axis by hand: an Xbox controller's trigger is analog and is taken as
+// the slider MAME reads; a plain button still isn't
+const joyNow = padatlas.data.mameDevices.find(x => x.class === 'joystick' && x.index === 1), listedNow = joyNow.items;
+joyNow.items = ['XAXIS', 'YAXIS', 'ZAXIS', 'RZAXIS', 'SLIDER1', 'SLIDER2', 'HAT1UP', 'HAT1DOWN', 'HAT1LEFT', 'HAT1RIGHT',
+  'BUTTON1', 'BUTTON2', 'BUTTON3', 'BUTTON4', 'BUTTON5', 'BUTTON6', 'BUTTON7', 'BUTTON8', 'START', 'SELECT'];
+const pedal = { edit: { kind: 'mame', field: { analog: true }, seqType: 'standard' } };
+const onPedal = ctl => { try { return mameCodes(pedal, { kind: 'pad', n: 1 }, ctl)[0]; } catch (e) { return 'refused: ' + e.message; } };
+T.check('a trigger pulled for a pedal\'s analog axis is taken, and a button is refused', onPedal('b7') === 'JOYCODE_1_SLIDER2_NEG' && onPedal('b6') === 'JOYCODE_1_SLIDER1_NEG' && /^refused: An analog axis needs/.test(onPedal('b0')), onPedal('b7') + ' | ' + onPedal('b0'));
+joyNow.items = listedNow;
+T.check('on any other controller a trigger is a button, so it is refused there', /^refused/.test(onPedal('b7')), onPedal('b7'));

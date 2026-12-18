@@ -5,12 +5,22 @@ import { emuDef, general, keyCode, keyLabel, typeDef } from './config.js';
 import { MOUSE, ctlLabel, device, mameOf } from './devices.js';
 import { rows } from './render.js';
 import { MOUSE_BUTTONS, data, state } from './state.js';
+import { t } from './text.js';
 import { $ } from './util.js';
 
 export const mameKeyLabel = n => { const code = keyCode('mame', n); return code ? keyLabel(code) : n[0] + n.slice(1).toLowerCase(); };
 export function prettyMame(raw) {
   return raw.split(' ').map(c => c.startsWith('KEYCODE_') ? mameKeyLabel(c.slice(8)) : c.replace(/CODE_/, ' ').replace(/_/g, ' ').toLowerCase()).join(' + ');
 }
+// MAME reads an Xbox controller through XInput and names its buttons its own way: A, B, X, Y and the
+// two shoulders are buttons 1 to 6 as anywhere, but the stick clicks are 7 and 8, Back and Start are
+// SELECT and START, the d-pad is a hat, and the triggers are sliders 1 and 2, which read below nought
+// as they are pulled. The browser numbers them 0 to 15. Told by what MAME lists for the controller:
+// a START and a SELECT, and no button 9.
+const XINPUT = { b6: 'SLIDER1_NEG_SWITCH', b7: 'SLIDER2_NEG_SWITCH', b8: 'SELECT', b9: 'START', b10: 'BUTTON7', b11: 'BUTTON8', b12: 'HAT1UP', b13: 'HAT1DOWN', b14: 'HAT1LEFT', b15: 'HAT1RIGHT' };
+const itemsOf = n => (mameOf('joystick').find(x => x.index === +n) || { items: [] }).items;
+export const isXinput = n => { const i = itemsOf(n); return i.includes('START') && i.includes('SELECT') && !i.includes('BUTTON9'); };
+
 export function mameAlt(raw) {
   const a = { raw, dev: null, ctl: null, text: prettyMame(raw), gone: /_UNKNOWN/.test(raw) };
   let m, k;
@@ -23,7 +33,12 @@ export function mameAlt(raw) {
   if ((m = raw.match(/^KEYCODE_(.+)$/))) { a.dev = 'kb'; a.ctl = keyCode('mame', m[1]) || null; }
   else if ((m = raw.match(/^JOYCODE_(\d+)_(.+)$/))) {
     a.dev = 'joy' + m[1];
-    if ((k = m[2].match(/^BUTTON(\d+)$/))) a.ctl = 'b' + (k[1] - 1);
+    const x = isXinput(m[1]) && Object.keys(XINPUT).find(c => XINPUT[c] === m[2]);
+    // a trigger as itself, how far it is pulled, not as a button: what a pedal takes
+    const pull = isXinput(m[1]) && m[2].match(/^SLIDER([12])_NEG$/);
+    if (x) a.ctl = x;
+    else if (pull) { a.ctl = 'b' + (5 + +pull[1]); a.pull = true; }
+    else if ((k = m[2].match(/^BUTTON(\d+)$/))) a.ctl = 'b' + (k[1] - 1);
     else if ((k = m[2].match(/^[XY]AXIS_(LEFT|RIGHT|UP|DOWN)_SWITCH$/) || m[2].match(/^HAT1(UP|DOWN|LEFT|RIGHT)$/))) a.ctl = k[1].toLowerCase();
     else if ((k = m[2].match(/^([XY])AXIS$/))) a.ctl = k[1].toLowerCase();
   } else if ((m = raw.match(/^(?:MOUSECODE|GUNCODE)_1_(.+)$/))) {
@@ -31,7 +46,7 @@ export function mameAlt(raw) {
     if ((k = m[1].match(/^BUTTON([1-5])$/))) a.ctl = MOUSE_BUTTONS[k[1] - 1];
     else if ((k = m[1].match(/^([XY])AXIS$/))) a.ctl = k[1].toLowerCase();
   }
-  if (a.dev && a.ctl) a.text = ctlLabel(a.dev, a.ctl);
+  if (a.dev && a.ctl) a.text = ctlLabel(a.dev, a.ctl) + (a.pull ? ' (analog)' : '');
   return a;
 }
 export const mameAlts = seq => (seq || '').split(' OR ').map(s => s.trim()).filter(s => s && s !== 'NONE').map(mameAlt);
@@ -84,7 +99,10 @@ export const isAnalogAxis = row => row.edit.kind === 'mame' && row.edit.field.an
 
 export function mameCodes(row, d, ctl) {
   const axis = ctl === 'x' || ctl === 'y';
-  if (isAnalogAxis(row) && !axis) throw new Error('An analog axis needs the stick or mouse movement, not a button or key. Use the other rows for those.');
+  // An Xbox controller's triggers are analog too: MAME reads how far each is pulled, as a slider
+  const pull = d.kind === 'pad' && isXinput(d.n) && { b6: 'SLIDER1_NEG', b7: 'SLIDER2_NEG' }[ctl];
+  if (isAnalogAxis(row) && pull) return [`JOYCODE_${d.n}_${pull}`];
+  if (isAnalogAxis(row) && !axis) throw new Error('An analog axis needs the stick, a trigger or mouse movement, not a button or key. Use the other rows for those.');
   if (d.kind === 'keyboard') {
     const name = emuDef('mame').keys[ctl];
     if (!name) throw new Error('That key has no MAME name yet. Add it to "keys" in config\\emulators\\mame.json.');
@@ -100,7 +118,12 @@ export function mameCodes(row, d, ctl) {
   }
   const j = `JOYCODE_${d.n}_`;
   if (axis) return [j + ctl.toUpperCase() + 'AXIS'];
-  if (/^b\d+$/.test(ctl)) return [`${j}BUTTON${+ctl.slice(1) + 1}`];
+  if (/^b\d+$/.test(ctl)) {
+    const item = isXinput(d.n) && ctl in XINPUT ? XINPUT[ctl] : 'BUTTON' + (+ctl.slice(1) + 1), listed = itemsOf(d.n);
+    // One MAME doesn't list for the controller would be dropped when MAME next saved its controls
+    if (listed.length && !listed.includes(item.replace(/_NEG_SWITCH$/, ''))) throw new Error(t('mame.noButton'));
+    return [j + item];
+  }
   if (d.hat) return [j + 'HAT1' + ctl.toUpperCase()];
   return [`${j}${ctl === 'left' || ctl === 'right' ? 'X' : 'Y'}AXIS_${ctl.toUpperCase()}_SWITCH`];
 }

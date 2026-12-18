@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -56,9 +58,16 @@ public partial class MainWindow : Window
             };
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
-            // The page is local; anything else opens in the user's browser instead of this window
+            // The page is local, and this window shows nothing else. The one page it asks to open, where
+            // the Xbox controller driver comes from (xbox.js), goes to the user's browser.
             core.NavigationStarting += (_, e) => { if (new Uri(e.Uri).Host != Host) e.Cancel = true; };
-            core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.NewWindowRequested += (_, e) =>
+            {
+                e.Handled = true;
+                if (e.Uri.StartsWith("https://github.com/nefarius/ViGEmBus/", StringComparison.Ordinal))
+                    try { Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true })?.Dispose(); }
+                    catch (Exception x) when (x is Win32Exception or InvalidOperationException) { Log.Error("The driver's page couldn't be opened", x); }
+            };
             // "PadAtlas.exe sf2ce" opens straight on that MAME game
             var game = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(a => !a.StartsWith('-'));
             core.Navigate($"https://{Host}/index.html" + (game is null ? "" : "#game=" + Uri.EscapeDataString(game)));

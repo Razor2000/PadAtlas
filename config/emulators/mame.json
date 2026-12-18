@@ -20,9 +20,16 @@
         "SPIN": "^(PADDLE|DIAL|POSITIONAL)",
         "BALL": "^(TRACKBALL|MOUSE)_[XY]$"
       },
-      // A controller linked to a player: the fight-stick layout, punches on the top row (west north r1),
-      // kicks on the bottom (south east r2)
+      // A game controller linked to a player: its buttons in their usual order, A B X Y, the shoulders
+      // and the triggers, as MAME itself has them
       "defaults": {
+        "JOYSTICK": "dpad", "BUTTON1": "south", "BUTTON2": "east", "BUTTON3": "west", "BUTTON4": "north",
+        "BUTTON5": "l1", "BUTTON6": "r1", "BUTTON7": "l2", "BUTTON8": "r2",
+        "START": "start", "COIN": "back"
+      },
+      // An arcade stick: the fight-stick layout, punches on the top row (west north r1),
+      // kicks on the bottom (south east r2)
+      "stickDefaults": {
         "JOYSTICK": "dpad", "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1",
         "BUTTON4": "south", "BUTTON5": "east", "BUTTON6": "r2", "BUTTON7": "l1", "BUTTON8": "l2",
         "START": "start", "COIN": "back"

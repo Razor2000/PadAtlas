@@ -43,6 +43,15 @@ function padatlas.startplugin()
 	local PLAYER_COLOURS = { 0xffff2e88, 0xff00e5ff, 0xfffff000, 0xff39ff14 }
 	local codes = {}         -- button number or stick way -> the controller's input codes, to see what is held
 	local show_until = 0
+	-- Shown when a game starts, it stays until someone holds Left and Button 1, or Buttons 1 and 2,
+	-- for two seconds: a press alone is part of playing. closers: each such pair of a player's inputs
+	-- that this game has and that are mapped. A game with neither goes by the clock (settings.seconds).
+	local HOLD = 2
+	local closers = {}
+	local close_hint = nil   -- how to close it, for the top line
+	local closed = false
+	local held_since = nil   -- when a pair was first seen held
+	local read_closers
 	local next_read = 0
 	local started = false
 	local failed = false
@@ -134,9 +143,96 @@ function padatlas.startplugin()
 			and (not alt:match('GUNCODE_') or class_on('lightgun'))
 	end
 
-	-- Asks MAME what the first controller's buttons and stick do in this game
+	-- Which of MAME's controllers is drawn: the one that drives the most of this game, player 1's
+	-- controls counting for most. With two controllers plugged in, the first may be one nobody is
+	-- playing with, and then nothing it showed would light up.
+	local pad = 1
+	-- MAME reads an Xbox controller through XInput and names its inputs its own way: Back and Start
+	-- are SELECT and START, the stick clicks buttons 7 and 8, the triggers sliders and the d-pad a hat. In the order a
+	-- game controller's buttons are numbered: A B X Y, the shoulders, the triggers, back, start, the clicks, the d-pad.
+	local xinput = false
+	local XINPUT_ITEMS = { 'BUTTON1', 'BUTTON2', 'BUTTON3', 'BUTTON4', 'BUTTON5', 'BUTTON6', 'SLIDER1_NEG_SWITCH', 'SLIDER2_NEG_SWITCH',
+		'SELECT', 'START', 'BUTTON7', 'BUTTON8', 'HAT1UP', 'HAT1DOWN', 'HAT1LEFT', 'HAT1RIGHT' }
+	local XINPUT_NAMES = { 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'D up', 'D down', 'D left', 'D right' }
+	-- How far the stick is pushed is shown where the game takes the stick itself, not just its four
+	-- ways as switches: a wheel or a paddle on the stick's axis. axis: 'x' or 'y' -> that axis's code.
+	local analog = {}
+	local analog_used = {}   -- 'x' or 'y' -> whether this game takes that axis of the drawn controller
+
+	-- MAME's name for button n of the controller drawn, and the button one of its names is
+	local function item_of(n)
+		if xinput then
+			return XINPUT_ITEMS[n]
+		end
+		return 'BUTTON' .. n
+	end
+
+	local function button_of(item)
+		if not xinput then
+			return tonumber(item:match('^BUTTON(%d+)$'))
+		end
+		for n, name in ipairs(XINPUT_ITEMS) do
+			-- a trigger pulled part of the way (a pedal) is the same button as the trigger pressed
+			if name == item or name == item .. '_SWITCH' then
+				return n
+			end
+		end
+		return nil
+	end
+
+	-- Whether controller n has an input of that name: MAME answers "unknown" for one it hasn't
+	local function has_item(n, item)
+		local input = manager.machine.input
+		local token = 'JOYCODE_' .. n .. '_' .. item
+		local ok, back = pcall(function () return input:code_to_token(input:code_from_token(token)) end)
+		return ok and back == token
+	end
+
+	local function controller_name(n)
+		local name
+		pcall(function ()
+			for _, dev in pairs(manager.machine.input.device_classes.joystick.devices) do
+				if dev.devindex == n - 1 then
+					name = dev.name
+				end
+			end
+		end)
+		return name
+	end
+
+	local function pick_pad()
+		local score = {}
+		local ioport, input = manager.machine.ioport, manager.machine.input
+		for _, port in pairs(ioport.ports) do
+			for _, field in pairs(port.fields) do
+				local token = ioport:input_type_to_token(field.type, field.player)
+				local player = tonumber(token:match('^P(%d+)_') or token:match('^START(%d+)$') or token:match('^COIN(%d+)$'))
+				if player then
+					for n, item in input:seq_to_tokens(field:input_seq('standard')):gmatch('JOYCODE_(%d+)_([%w_]+)') do
+						if not item:match('^UNKNOWN') then
+							score[tonumber(n)] = (score[tonumber(n)] or 0) + (player == 1 and 100 or 1)
+						end
+					end
+				end
+			end
+		end
+		local best = 1
+		for n, points in pairs(score) do
+			if points > (score[best] or 0) or (points == score[best] and n < best) then
+				best = n
+			end
+		end
+		if best ~= pad or not layout then
+			pad = best
+			layout = pick_layout(controller_name(pad) or '') or layout
+		end
+		xinput = has_item(pad, 'START') and has_item(pad, 'SELECT') and not has_item(pad, 'BUTTON9')
+	end
+
+	-- Asks MAME what the drawn controller's buttons and stick do in this game
 	local function read_controls()
 		labels, stick, actions = {}, {}, {}
+		analog_used = {}
 		players = 1
 		moves = {}
 		local inputs = {}      -- the same input of every player: "BUTTON1|standard" -> player -> { seq, tokens }
@@ -179,6 +275,11 @@ function padatlas.startplugin()
 						-- the same input of another player has the same name once the player's number is taken off
 						local same = token:gsub('^P%d+_', ''):gsub('^START%d+$', 'START'):gsub('^COIN%d+$', 'COIN') .. '|' .. seqtype
 						if move and seq ~= '' and seq ~= 'NONE' then
+							for axis, item in pairs({ x = 'XAXIS', y = 'YAXIS' }) do
+								if (' ' .. seq .. ' '):find(' JOYCODE_' .. pad .. '_' .. item .. ' ', 1, true) then
+									analog_used[axis] = true
+								end
+							end
 							-- ranked up, down, left, right, so that keys are listed in that order
 							local vertical = kind:match('UP$') or kind:match('DOWN$') or kind:match('_Y$') or kind:match('_V$')
 							local far = kind:match('DOWN$') or kind:match('RIGHT$') or seqtype == 'increment'
@@ -202,11 +303,12 @@ function padatlas.startplugin()
 							local who = player > 1 and 'P' .. player .. ' ' or ''
 							actions[#actions + 1] = { text = who .. text .. way, player = player, seq = held_seq, tokens = seq }
 						end
-						for code in seq:gmatch('JOYCODE_1_([%w_]+)') do
-							local button = tonumber(code:match('^BUTTON(%d+)$'))
+						for code in seq:gmatch('JOYCODE_' .. pad .. '_([%w_]+)') do
+							local button = button_of(code)
 							if button then
 								if not labels[button] or player < labels[button].player then
-									labels[button] = { text = text, player = player, same = same }
+									-- analog: the game takes how far a trigger is pulled, not just whether it is
+									labels[button] = { text = text, player = player, same = same, analog = not digital and code:match('^SLIDER') ~= nil }
 								end
 							elseif not moving then
 								local way = code:match('LEFT') and 'Left' or code:match('RIGHT') and 'Right'
@@ -230,9 +332,10 @@ function padatlas.startplugin()
 				stick[#stick + 1] = stick_seen[way].text
 			end
 		end
+		read_closers(inputs)
 	end
 
-	-- The first controller's own inputs, to show which are held: button number or stick way -> MAME's codes for it
+	-- The drawn controller's own inputs, to show which are held: button number or stick way -> MAME's codes for it
 	local STICK_WAYS = {
 		left = { 'XAXIS_LEFT_SWITCH', 'HAT1LEFT' }, right = { 'XAXIS_RIGHT_SWITCH', 'HAT1RIGHT' },
 		up = { 'YAXIS_UP_SWITCH', 'HAT1UP' }, down = { 'YAXIS_DOWN_SWITCH', 'HAT1DOWN' } }
@@ -241,20 +344,65 @@ function padatlas.startplugin()
 		codes = {}
 		local input = manager.machine.input
 		local function add(key, item)
-			local ok, code = pcall(function () return input:code_from_token('JOYCODE_1_' .. item) end)
+			local ok, code = pcall(function () return input:code_from_token('JOYCODE_' .. pad .. '_' .. item) end)
 			if ok and code then
 				codes[key] = codes[key] or {}
 				table.insert(codes[key], code)
 			end
 		end
 		for n = 1, layout.buttons or 12 do
-			add(n, 'BUTTON' .. n)
+			if item_of(n) then
+				add(n, item_of(n))
+			end
 		end
 		for way, items in pairs(STICK_WAYS) do
 			for _, item in ipairs(items) do
-				add(way, item)
+				-- an Xbox controller's d-pad has boxes of its own where the layout draws them
+				if not (xinput and item:match('^HAT') and (layout.buttons or 12) >= 16) then
+					add(way, item)
+				end
 			end
 		end
+		-- the stick's own axes, where the game takes them (read_controls), to show how far it is pushed
+		analog = {}
+		for axis, item in pairs({ x = 'XAXIS', y = 'YAXIS' }) do
+			if analog_used[axis] and has_item(pad, item) then
+				local ok, code = pcall(function () return input:code_from_token('JOYCODE_' .. pad .. '_' .. item) end)
+				if ok and code then
+					analog[axis] = code
+				end
+			end
+		end
+	end
+
+	-- The pairs of inputs that close the overlay when held, from every player's inputs as read_controls found them
+	read_closers = function (inputs)
+		closers = {}
+		local function mapped(same, player)
+			local input = inputs[same .. '|standard'] and inputs[same .. '|standard'][player]
+			return input and input.tokens ~= '' and input.tokens ~= 'NONE' and input.seq or nil
+		end
+		local left, both = false, false
+		for player = 1, 4 do
+			local first = mapped('BUTTON1', player)
+			local way, second = mapped('JOYSTICK_LEFT', player), mapped('BUTTON2', player)
+			if first and way then
+				closers[#closers + 1] = { first, way }
+				left = true
+			end
+			if first and second then
+				closers[#closers + 1] = { first, second }
+				both = true
+			end
+		end
+		close_hint = left and both and 'Hold Left + Button 1, or Buttons 1 + 2, to close'
+			or left and 'Hold Left + Button 1 to close' or both and 'Hold Buttons 1 + 2 to close' or nil
+	end
+
+	-- Seconds that keep counting whatever the game's speed, or while it is paused
+	local function clock()
+		local ok, ticks = pcall(function () return emu.osd_ticks() / emu.osd_ticks_per_second() end)
+		return ok and ticks or os.time()
 	end
 
 	local function held(key)
@@ -286,12 +434,19 @@ function padatlas.startplugin()
 
 	-- One of MAME's input codes in plain words
 	local function code_name(code)
-		local pad, item = code:match('^JOYCODE_(%d+)_(.+)$')
-		if pad then
-			local who = pad == '1' and '' or ' (pad ' .. pad .. ')'
+		local num, item = code:match('^JOYCODE_(%d+)_(.+)$')
+		if num then
+			-- the drawn controller's own: by the name on the button where it has one
+			local own = tonumber(num) == pad
+			local at = own and button_of(item)
+			local named = at and (layout and layout.labels and layout.labels[tostring(at)] or xinput and XINPUT_NAMES[at])
+			if named then
+				return named
+			end
+			local who = own and '' or ' (pad ' .. num .. ')'
 			local button = item:match('^BUTTON(%d+)$')
 			if button then
-				return 'Pad ' .. (pad == '1' and '' or pad .. ' ') .. 'button ' .. button
+				return 'Pad ' .. (own and '' or num .. ' ') .. 'button ' .. button
 			end
 			local way = item:match('LEFT') or item:match('RIGHT') or item:match('UP') or item:match('DOWN')
 			return 'Stick ' .. (way or item):lower():gsub('_', ' ') .. who
@@ -351,7 +506,7 @@ function padatlas.startplugin()
 						parts[#parts + 1] = code_name(code)
 					end
 					text = table.concat(parts, ' + ')
-					r = alt:match('^JOYCODE_1_') and 4 or alt:match('^JOYCODE_') and 2 or 3
+					r = alt:match('^JOYCODE_' .. pad .. '_') and 4 or alt:match('^JOYCODE_') and 2 or 3
 				end
 				if text ~= '' and (not rank or r < rank) then
 					best, rank = text, r
@@ -370,14 +525,14 @@ function padatlas.startplugin()
 			local alt = entry.alt
 			if alt ~= '' and alt ~= 'NONE' and usable(alt) then
 				local mouse = alt:match('^MOUSECODE_(%d+)_') or alt:match('^GUNCODE_(%d+)_')
-				local pad = alt:match('^JOYCODE_(%d+)_')
+				local num = alt:match('^JOYCODE_(%d+)_')
 				if mouse then
 					if best > 1 then
 						best, text = 1, 'Mouse' .. (mouse == '1' and '' or ' ' .. mouse)
 					end
-				elseif pad and pad ~= '1' then
+				elseif num and tonumber(num) ~= pad then
 					if best > 2 then
-						best, text = 2, 'Pad ' .. pad .. ' stick'
+						best, text = 2, 'Pad ' .. num .. ' stick'
 					end
 				elseif alt:match('^KEYCODE_%S+$') then
 					local key = code_name(alt)
@@ -386,7 +541,7 @@ function padatlas.startplugin()
 						keys[#keys + 1] = key
 					end
 					best = math.min(best, 3)
-				elseif pad and best > 4 then
+				elseif num and best > 4 then
 					best, text = 4, 'Stick'
 				end
 			end
@@ -486,8 +641,10 @@ function padatlas.startplugin()
 	local function start()
 		load_settings()
 		layouts = read_json(first_path('pluginspath') .. '/padatlas/layouts.json') or {}
+		pad, xinput = 1, false
 		layout = pick_layout(first_controller() or '')
 		show_until = os.time() + settings.seconds
+		closed, held_since, closers, close_hint = false, nil, {}, nil
 		next_read = 0
 		started = true
 	end
@@ -516,12 +673,18 @@ function padatlas.startplugin()
 		local screen = manager.machine.render.ui_container
 		local line = ui.line_height
 		local left, right, bottom = 0.03, 0.97, 0.985
+		-- Buttons this game doesn't use are kept out of the way, small, in a strip along the bottom
+		local used, spare = {}, {}
+		for n = 1, layout.buttons or 12 do
+			table.insert(labels[n] and used or spare, n)
+		end
+		local strip = #spare > 0 and line * 1.3 or 0
 		-- The panel has four rows of buttons; it grows so that the tallest box (a name and a line a player) fits in a row
 		local most = 0
 		for _, label in pairs(labels) do
 			most = math.max(most, #label.lines)
 		end
-		local height = math.max(0.34, line * 8.5, line * 4 * (1.5 + most * 0.95))
+		local height = math.max(0.34, line * 8.5, line * 4 * (1.5 + most * 0.95)) + strip
 		height = math.min(height, bottom - line * 1.5 - 0.01)
 		local top = bottom - height
 		local width = right - left
@@ -537,25 +700,30 @@ function padatlas.startplugin()
 				break
 			end
 		end
-		if said and os.time() <= said_until then
+		if said and os.time() <= said_until and not held_since then
 			local fits = said
 			while #fits > 3 and ui:get_string_width(fits) > width - line * 0.8 do
 				fits = fits:sub(1, -2)
 			end
 			screen:draw_text(left + line * 0.4, top - line * 1.15, fits, said_colour)
 		else
-			screen:draw_text(left + line * 0.4, top - line * 1.15, (layout.name or 'Controller') .. ': controls for this game', 0xff00e5ff)
+			local title = (layout.name or 'Controller') .. ': controls for this game'
+			if settings.mode == 'start' and close_hint then
+				title = held_since and 'Keep holding to close' or close_hint
+			end
+			screen:draw_text(left + line * 0.4, top - line * 1.15, title, 0xff00e5ff)
 		end
 
 		-- Every control's place, so that a label can be as wide as the gap to its neighbour in the same row
 		local places = { { place('stick') } }
-		for n = 1, layout.buttons or 12 do
+		for _, n in ipairs(used) do
 			places[#places + 1] = { place(tostring(n)) }
 		end
 
 		-- A control's box: what it does and, under that, a line for each player in their colour.
 		-- A player's line fills with their colour while they press it; "pressed" lights a box that has no lines.
-		local function box(px, py, text, mapped, pressed, lines)
+		-- at: where its middle goes once the boxes have been moved apart; dry: measure it, draw nothing
+		local function box(px, py, text, mapped, pressed, lines, at, dry)
 			lines = lines or {}
 			local gap = 30
 			for _, other in ipairs(places) do
@@ -589,7 +757,13 @@ function padatlas.startplugin()
 			local step = line * 0.95
 			local h = line * 1.15 + step * #rows
 			local cx = math.min(math.max(left + width * px / 100, left + w / 2), right - w / 2)
-			local cy = math.min(math.max(top + height * py / 100, top + h / 2), bottom - h / 2 - line * 0.1)
+			local cy = math.min(math.max(top + (height - strip) * py / 100, top + h / 2), bottom - strip - h / 2 - line * 0.1)
+			if at then
+				cx, cy = at[1], at[2]
+			end
+			if dry then
+				return cx, cy + h / 2, w, h
+			end
 			local edge, fill, ink = 0x807a5a9a, 0x80241838, 0xff9a86b8
 			if pressed then
 				-- held right now: bright, whether or not the game uses it, so a button can be found by pressing it
@@ -615,33 +789,130 @@ function padatlas.startplugin()
 		end
 
 		local sx, sy = place('stick')
-		local ways = { left = held('left'), right = held('right'), up = held('up'), down = held('down') }
-		local pushed = ways.left or ways.right or ways.up or ways.down
-		local cx, below, w, h = box(sx, sy, stick_title, true, #stick_lines == 0 and pushed, stick_lines)
-		-- a bar on each side of the stick's box that it is pushed towards
+		-- How far it is pushed each way: 1 for a way that is on, and up to 3 where the game takes the
+		-- stick's own axis, so a wheel on the stick shows right, more right and hard right
+		local function reach(axis, negative, positive)
+			local code = analog[axis]
+			if not code then
+				return held(negative) and 1 or 0, held(positive) and 1 or 0
+			end
+			local ok, value = pcall(function () return manager.machine.input:code_value(code) end)
+			value = ok and value or 0
+			local part = math.abs(value) / 65536
+			local steps = part >= 0.85 and 3 or part >= 0.5 and 2 or part >= 0.15 and 1 or 0
+			return value < 0 and steps or 0, value > 0 and steps or 0
+		end
+		local ways = {}
+		ways.left, ways.right = reach('x', 'left', 'right')
+		ways.up, ways.down = reach('y', 'up', 'down')
+		local pushed = ways.left + ways.right + ways.up + ways.down > 0
 		local tx, ty, gap = line * 0.16, line * 0.2, line * 0.08
+		-- The boxes go where the layout puts their buttons, and then any that overlap are moved apart:
+		-- a box with a line a player is wider and taller than a button. Room is kept for the bars
+		-- beside the stick and under a trigger.
+		local items = { { key = 'stick', px = sx, py = sy, text = stick_title, lines = stick_lines, padx = (tx + gap) * 3, pady = (ty + gap) * 3 } }
+		for _, n in ipairs(used) do
+			local px, py = place(tostring(n))
+			items[#items + 1] = { key = n, px = px, py = py, text = labels[n].text, lines = labels[n].lines,
+				padx = 0, pady = labels[n].analog and (ty + gap) * 3 or 0 }
+		end
+		for _, item in ipairs(items) do
+			local bx, under, bw, bh = box(item.px, item.py, item.text, true, false, item.lines, nil, true)
+			item.x, item.y, item.w, item.h = bx, under - bh / 2, bw + item.padx * 2, bh + item.pady * 2
+		end
+		local floor = bottom - strip - line * 0.1
+		for _ = 1, 40 do
+			local shifted = false
+			for i = 1, #items do
+				for j = i + 1, #items do
+					local a, b = items[i], items[j]
+					local ox = (a.w + b.w) / 2 + line * 0.15 - math.abs(b.x - a.x)
+					local oy = (a.h + b.h) / 2 + line * 0.15 - math.abs(b.y - a.y)
+					if ox > 0 and oy > 0 then
+						shifted = true
+						-- apart by the shorter way, half each
+						if oy <= ox then
+							local sign = b.y >= a.y and 1 or -1
+							a.y, b.y = a.y - sign * oy / 2, b.y + sign * oy / 2
+						else
+							local sign = b.x >= a.x and 1 or -1
+							a.x, b.x = a.x - sign * ox / 2, b.x + sign * ox / 2
+						end
+					end
+				end
+			end
+			for _, item in ipairs(items) do
+				item.x = math.min(math.max(item.x, left + item.w / 2), right - item.w / 2)
+				item.y = math.min(math.max(item.y, top + item.h / 2), floor - item.h / 2)
+			end
+			if not shifted then
+				break
+			end
+		end
+		local spots = {}
+		for _, item in ipairs(items) do
+			spots[item.key] = { item.x, item.y }
+		end
+
+		local cx, below, w, h = box(sx, sy, stick_title, true, #stick_lines == 0 and pushed, stick_lines, spots.stick)
+		-- a bar on each side of the stick's box that it is pushed towards, and more of them the further it is
 		local x0, x1, y0, y1 = cx - w / 2, cx + w / 2, below - h, below
 		local bars = {
 			left = { x0 - gap - tx, y0, x0 - gap, y1 }, right = { x1 + gap, y0, x1 + gap + tx, y1 },
 			up = { x0, y0 - gap - ty, x1, y0 - gap }, down = { x0, y1 + gap, x1, y1 + gap + ty } }
 		for way, at in pairs(bars) do
-			if ways[way] then
-				screen:draw_box(at[1], at[2], at[3], at[4], 0xffffffff, 0xf0ff9a00)
+			local dx = way == 'left' and -(tx + gap) or way == 'right' and (tx + gap) or 0
+			local dy = way == 'up' and -(ty + gap) or way == 'down' and (ty + gap) or 0
+			for i = 0, ways[way] - 1 do
+				screen:draw_box(at[1] + dx * i, at[2] + dy * i, at[3] + dx * i, at[4] + dy * i, 0xffffffff, 0xf0ff9a00)
 			end
 		end
-		below = below + gap * 2 + ty
+		below = below + gap * 2 + ty + (analog.y and (ty + gap) * 2 or 0)
 		for i, text in ipairs(stick) do
 			local w = ui:get_string_width(text)
 			local x = math.min(math.max(cx - w / 2, left + line * 0.2), right - w - line * 0.2)
 			screen:draw_text(x, below + line * (i - 1), text, 0xff00e5ff)
 		end
 
-		for n = 1, layout.buttons or 12 do
+		for _, n in ipairs(used) do
 			local px, py = place(tostring(n))
 			local label = labels[n]
 			-- a button with players' lines lights the line of whoever presses it; any other lights up whole
-			local bare = not label or #label.lines == 0
-			box(px, py, label and label.text or tostring(n), label ~= nil, bare and held(n), label and label.lines)
+			local bare = #label.lines == 0
+			local bx, under, bw = box(px, py, label.text, true, bare and held(n), label.lines, spots[n])
+			-- A trigger the game takes as itself (a pedal): bars under its box, more of them the further
+			-- it is pulled, as beside the stick. MAME reads it as a slider that goes below nought.
+			if label.analog and xinput and (n == 7 or n == 8) then
+				local ok, value = pcall(function ()
+					return manager.machine.input:code_value(manager.machine.input:code_from_token('JOYCODE_' .. pad .. '_SLIDER' .. (n - 6)))
+				end)
+				local part = ok and math.max(-value, 0) / 65536 or 0
+				local steps = part >= 0.85 and 3 or part >= 0.5 and 2 or part >= 0.15 and 1 or 0
+				for i = 0, steps - 1 do
+					local y = under + gap + (ty + gap) * i
+					screen:draw_box(bx - bw / 2, y, bx + bw / 2, y + ty, 0xffffffff, 0xf0ff9a00)
+				end
+			end
+		end
+
+		-- The rest in a strip along the bottom, by name only: each still lights while it is held, so a
+		-- button can be found by pressing it
+		if #spare > 0 then
+			local x, y = left + line * 0.4, bottom - strip + line * 0.1
+			local note = 'Not used:'
+			screen:draw_text(x, y, note, 0xff9a86b8)
+			x = x + ui:get_string_width(note) + line * 0.4
+			for _, n in ipairs(spare) do
+				local name = layout.labels and layout.labels[tostring(n)] or xinput and XINPUT_NAMES[n] or tostring(n)
+				local cw = ui:get_string_width(name) + line * 0.4
+				if x + cw > right - line * 0.2 then
+					break
+				end
+				local lit = held(n)
+				screen:draw_box(x, y, x + cw, y + line * 1.05, lit and 0xffffffff or 0x807a5a9a, lit and 0xf0ff9a00 or 0x80241838)
+				screen:draw_text(x + line * 0.2, y + line * 0.02, name, lit and 0xff101010 or 0xff9a86b8)
+				x = x + cw + line * 0.2
+			end
 		end
 	end
 
@@ -650,7 +921,9 @@ function padatlas.startplugin()
 			return
 		end
 		local now = os.time()
-		local visible = settings.mode == 'always' or now < show_until
+		-- When a game starts: until a closing pair has been held, or by the clock in a game that has none
+		local visible = settings.mode == 'always'
+			or (settings.mode == 'start' and not closed and (#closers > 0 or next_read == 0 or now < show_until))
 		if not visible then
 			return
 		end
@@ -660,10 +933,29 @@ function padatlas.startplugin()
 			end
 			if now >= next_read then
 				-- read again every couple of seconds, so a change made in MAME's own menu shows up
+				pick_pad()
 				read_controls()
 				read_codes()
 				read_lines()
 				next_read = now + 2
+			end
+			if settings.mode == 'start' then
+				local holding = false
+				for _, pair in ipairs(closers) do
+					if on(pair[1]) and on(pair[2]) then
+						holding = true
+						break
+					end
+				end
+				if not holding then
+					held_since = nil
+				elseif not held_since then
+					held_since = clock()
+				elseif clock() - held_since >= HOLD then
+					closed, held_since = true, nil
+					emu.print_verbose('PadAtlas overlay closed: held for ' .. HOLD .. ' seconds')
+					return
+				end
 			end
 			draw()
 		end)
@@ -678,7 +970,7 @@ function padatlas.startplugin()
 		local arrows = mode == MODES[1] and 'r' or mode == MODES[#MODES] and 'l' or 'lr'
 		return {
 			{ 'Show my controller\'s controls', MODE_NAMES[mode], arrows },
-			{ 'Seconds shown when a game starts', tostring(settings.seconds), settings.seconds <= 1 and 'r' or settings.seconds >= 120 and 'l' or 'lr' },
+			{ 'Seconds shown, in a game with no buttons to close it', tostring(settings.seconds), settings.seconds <= 1 and 'r' or settings.seconds >= 120 and 'l' or 'lr' },
 			{ 'Show now', '', '' } }
 	end
 
@@ -700,6 +992,7 @@ function padatlas.startplugin()
 			return true
 		elseif index == 3 and event == 'select' then
 			show_until = os.time() + settings.seconds
+			closed, held_since = false, nil
 			next_read = 0
 			failed = false
 		end

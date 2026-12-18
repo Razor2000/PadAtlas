@@ -20,7 +20,10 @@ T.check('the Steam Controller is listed', await T.until(steam, 5000), devices.ma
 // The offer to take it over and show it as an Xbox controller, in a bar on the players screen
 const bar = () => T.q('#xboxBar'), barButton = () => bar().querySelector('button');
 const barIs = async what => T.until(() => bar().dataset.what === what, 3000);
-T.check('without the driver, the bar says the driver is needed and offers nothing to press', await barIs('noDriver') && !bar().hidden && /ViGEmBus driver is installed/.test(bar().textContent) && !barButton(), bar().outerHTML);
+let opened = '';
+const open = window.open; window.open = url => { opened = url; return null; };
+T.check('without the driver, the bar says the driver is needed and its button opens the driver\'s page', await barIs('noDriver') && !bar().hidden && /ViGEmBus driver is installed/.test(bar().textContent) && barButton().textContent === 'Get the driver' && (T.click(barButton()), /^https:\/\/github\.com\/nefarius\/ViGEmBus\//.test(opened)) && bar().dataset.what === 'noDriver', opened + bar().outerHTML);
+window.open = open;
 XBOX = 'off';
 T.check('with it, the bar offers to use it as an Xbox controller', await barIs('offer') && barButton().textContent === 'Use as an Xbox controller', bar().outerHTML);
 T.click(barButton());
@@ -73,24 +76,24 @@ T.click(T.q('#learnDone')); await T.wait(300);
 T.check('Done closes it, and the controller is filled with what was learnt', !T.q('#learn').open, 'the box is still open');
 const linkToast = T.toast();
 await T.show(id, 2);
-T.check('linking it to player 2 puts key A on Button 4 and key Y on Button 2, waiting for Update',
-        /KEYCODE_A/.test(seqOf('P2_BUTTON4')) && /KEYCODE_Y/.test(seqOf('P2_BUTTON2')) && queued().some(q => q.token === 'P2_BUTTON4'), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
-T.check('and takes key A off Button 1, where pressing A would also land', !/KEYCODE_A/.test(seqOf('P2_BUTTON1')), seqOf('P2_BUTTON1'));
-T.check('buttons with no key learnt yet are left, and it says so', /Left as they were: .*Button 1/.test(linkToast), linkToast);
+T.check('linking it to player 2 puts key A on Button 1 and key Y on Button 4, waiting for Update',
+        /KEYCODE_A/.test(seqOf('P2_BUTTON1')) && /KEYCODE_Y/.test(seqOf('P2_BUTTON4')) && queued().some(q => q.token === 'P2_BUTTON4'), `${seqOf('P2_BUTTON1')} | ${seqOf('P2_BUTTON4')}`);
+T.check('key A, which Button 1 already had from the keyboard, is there once', seqOf('P2_BUTTON1').match(/KEYCODE_A\b/g).length === 1, seqOf('P2_BUTTON1'));
+T.check('buttons with no key learnt yet are left, and it says so', /Left as they were: .*Button 2/.test(linkToast), linkToast);
 const b4 = rows[T.row('Button 4')];
-T.check('the line starts at the Steam Controller\'s A', b4.srcs.includes(`${id}:b0`), JSON.stringify(b4.srcs));
-T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
+T.check('the line starts at the Steam Controller\'s Y', b4.srcs.includes(`${id}:b3`), JSON.stringify(b4.srcs));
+T.check('and the list says which button and which key', /Steam Controller: Button 4 \(key Y\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
 T.check('its page has a button that opens the box again', T.q(`#panels [data-learn="${id}"]`) && !T.q(`#panels [data-learn="${id}"]`).hidden, 'no "Learn its keys" button');
 T.check('its button in the picture shows the key', /^A · /.test(T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent),
         T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent);
 
 // Choosing: its button picks the key it sends
-await T.open('Button 2');
+await T.open('Button 4');
 await press([3], []);
 await T.idle();
-T.check('pressing Y on it while choosing saves key Y, in place of the keyboard\'s', last() && last().token === 'P2_BUTTON2' && /KEYCODE_Y/.test(last().seq) && !/KEYCODE_S/.test(last().seq),
+T.check('pressing Y on it while choosing saves key Y, in place of the keyboard\'s', last() && last().token === 'P2_BUTTON4' && /KEYCODE_Y/.test(last().seq) && !/KEYCODE_W/.test(last().seq),
         JSON.stringify(last()));
-T.check('and the list shows its button', /Steam Controller: Button 4 \(key Y\)/.test(T.cell('Button 2', 0)), T.cell('Button 2', 0));
+T.check('and the list shows its button', /Steam Controller: Button 4 \(key Y\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
 const before = JSON.stringify(state.pending);
 await T.open('Button 3');
 await press([5], []);
@@ -102,12 +105,12 @@ await press([9], ['Digit1']); await press([8], ['Escape']);
 await T.link('28de:1142', 1);
 T.check('linking it again asks again, as buttons are still unknown; Back says the emulator keeps Esc', T.q('#learn').open && /key Esc.*keeps for itself/i.test(learnRow('Back')) && /key 1$/.test(learnRow('Start')), T.q('#learnList').textContent);
 T.click(T.q('#learnDone')); await T.wait(300);
-T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
-T.check('and puts them on player 1, without the controller it took player 1 from at the start: one controller for each player', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
+T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON1')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON1')} | ${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
+T.check('and puts them on player 1, without the controller it took player 1 from at the start: one controller for each player', /KEYCODE_A/.test(seqOf('P1_BUTTON1')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON1')), seqOf('P1_BUTTON1'));
 T.check('Back sends Esc, which MAME keeps for itself: Coin is left as it was', !/KEYCODE_ESC/.test(seqOf('COIN1')) && /Coin 1/.test(T.toast()), `${seqOf('COIN1')} | ${T.toast()}`);
 const calls = CALLS.length;
 T.click(T.q('#changes [data-changes="update"]')); await T.idle(); await T.wait(100);
 const batch = CALLS.slice(calls);
 T.check('Update: one request to MAME for everything waiting', batch.length === 1 && batch[0].path === 'mame/writegeneral'
-        && batch[0].writes.some(w => w.token === 'P1_BUTTON4' && /KEYCODE_A/.test(w.seq)), JSON.stringify(batch).slice(0, 300));
+        && batch[0].writes.some(w => w.token === 'P1_BUTTON1' && /KEYCODE_A/.test(w.seq)), JSON.stringify(batch).slice(0, 300));
 await T.wait(1000);         // learnt keys are saved once the presses stop

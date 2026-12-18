@@ -1,5 +1,6 @@
 // ---- Loading ---------------------------------------------------------------------------------
 import { api } from './api.js';
+import { rebuild } from './automap.js';
 import { capture, closeCapture } from './capture.js';
 import { cfg, emuDef, general, setConfig } from './config.js';
 import { refreshDevices, useDirect, useHost, watchDirect, watchHost } from './devices.js';
@@ -8,6 +9,7 @@ import { renderDevices } from './panels.js';
 import { setGeneral, setPad } from './pending.js';
 import { emu, message, render } from './render.js';
 import { data, state } from './state.js';
+import { t } from './text.js';
 import { $, esc, short, toast } from './util.js';
 
 export let loads = 0;
@@ -44,7 +46,10 @@ export async function loadTarget() {
       if (mine !== loads) return;
       setPad(pad);       // with the changes waiting for Update on top
     }
-    refreshDevices(); renderDevices(); render();
+    refreshDevices();
+    // Changes waiting since before this read may name inputs MAME doesn't have (automap.js)
+    if (state.target === 'mame' && rebuild()) toast(t('changes.rebuilt'));
+    renderDevices(); render();
   } catch (e) { if (mine === loads) message(e.message, true); }
   // Drawn again once it is over: which screen shows is only settled then (players.js)
   finally { if (mine === loads) { setLoading(false); renderDevices(); render(); } }

@@ -136,8 +136,9 @@ public static class VirtualPad
             catch (Exception e) when (e is VigemBusNotFoundException or VigemBusAccessFailedException or VigemBusVersionMismatchException
                                         or VigemAllocFailedException or DllNotFoundException or BadImageFormatException or TypeInitializationException)
             {
+                // Said once, not every ten seconds
+                if (!noDriver) Log.Info($"Steam Controller as an Xbox controller: the ViGEmBus driver isn't there ({e.GetType().Name}).");
                 noDriver = true;
-                Log.Info($"Steam Controller as an Xbox controller: the ViGEmBus driver isn't there ({e.GetType().Name}).");
             }
             return client;
         }

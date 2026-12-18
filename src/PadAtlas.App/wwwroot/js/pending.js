@@ -106,6 +106,7 @@ export function setGeneral(fields) {
   for (const it of Object.values(list)) {
     const f = field(it.token); if (!f) continue;
     const now = f.seq[it.seqType] || '';
+    fresh.set(`${it.token} ${it.seqType}`, now);
     it.elsewhere = now !== it.was && now !== it.seq;
     f.seq[it.seqType] = it.seq;
   }
@@ -113,6 +114,21 @@ export function setGeneral(fields) {
     const [token, seqType] = id.split(' '), f = field(token), now = f ? f.seq[seqType] || '' : seq;
     return now === seq ? null : { id, token, seqType, seq, now, name: cleanName(f.name), player: playerOf(token) };
   }).filter(Boolean);
+}
+
+// What MAME had for each waiting control when it was last read, under the waiting change
+const fresh = new Map();
+// Drops a player's waiting changes to MAME's general controls, back to what MAME has: for ones a
+// fresh read shows to be out of date, which are then made again (automap.js)
+export function forget(player) {
+  const list = state.pending[store()] || {};
+  for (const [id, it] of Object.entries(list)) {
+    if (!it.token || it.player !== player) continue;
+    const f = general() && (data.fields || []).find(x => x.token === it.token);
+    if (f) f.seq[it.seqType] = fresh.has(id) ? fresh.get(id) : it.was;
+    delete list[id];
+  }
+  save();
 }
 
 // After Update: what was written is remembered, and nothing waits

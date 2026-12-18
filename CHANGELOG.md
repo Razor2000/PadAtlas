@@ -14,7 +14,29 @@ What changed in each version, for people who use PadAtlas. The format follows
   and moving the mouse meanwhile, and lets it again when it closes or Steam starts. It is a choice,
   offered in a bar on the players screen when a Steam Controller is found and kept in the settings:
   with Steam running the bar asks for Steam to be closed and it switches once Steam has gone, and
-  the same bar gives the controller back. It needs the ViGEmBus driver; without it the bar says so.
+  the same bar gives the controller back. It needs the ViGEmBus driver; without it the bar says so,
+  and its button opens the driver's download page in your browser.
+- An Xbox controller's buttons are written to MAME under MAME's own names for them (Start and Back
+  are START and SELECT, the stick clicks buttons 7 and 8, the triggers sliders 1 and 2), so Update
+  no longer fails on them. A button MAME doesn't list for a controller is left alone and named in
+  the message. MAME is read again when a Steam Controller becomes an Xbox controller or is given
+  back, as it numbers and names the controllers.
+- Changes left waiting for Update are made again when a fresh read of MAME shows they name inputs it
+  doesn't list for that controller, so an update MAME refused isn't sent again unchanged. An input
+  of a device that isn't connected, which MAME drops when it is written back, no longer makes
+  Update fail.
+- The in-game overlay, shown when a game starts, now stays until Left and Button 1, or Buttons 1
+  and 2, are held for two seconds, where it used to go after ten. A game with neither still goes
+  by the clock. It also draws the controller that drives the game, where it always drew the first
+  one MAME lists, and knows an Xbox controller's buttons, so they light up when pressed. Where a
+  game takes the stick itself (a wheel or a paddle on it), the stick's box shows how far it is
+  pushed: one, two or three bars. Add the
+  overlay again from the Emulators page to get this.
+- An Xbox controller has a layout of its own (`config/controllers/xbox-controller.json`), used on
+  its page and by the in-game overlay; a Steam Controller taken over as one gets it too.
+- On MAME's arcade type a game controller is filled in its own order (Button 1 is A, then B, X, Y,
+  the shoulders and the triggers), as MAME itself has them. An arcade stick, a controller whose
+  file says `"form": "stick"`, keeps the fight-stick rows (the type's `stickDefaults`).
 - Linking a controller to a player on MAME's steering wheel type fills the steering and the pedals
   too: the stick's left and right steer, the right trigger is the accelerator and the left the
   brake, with the four face buttons, Start and Coin. A type's "defaults" can now give an analog

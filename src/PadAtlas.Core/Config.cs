@@ -30,6 +30,8 @@ public class ControllerDef
     /// these and an emulator type's "defaults".
     /// </summary>
     public Dictionary<string, JsonElement> Roles { get; set; } = new();
+    /// <summary>"stick" for an arcade stick and its buttons, whose buttons are laid out in rows; a game controller otherwise. An emulator type can fill the two differently ("stickDefaults").</summary>
+    public string? Form { get; set; }
 }
 
 public class VersionDef
@@ -102,6 +104,8 @@ public class TypeDef
     /// ("BUTTON1", "START"). "JOYSTICK" stands for its four directions.
     /// </summary>
     public Dictionary<string, string> Defaults { get; set; } = new();
+    /// <summary>The same, for a controller whose "form" is "stick", where that differs: a fight stick's rows of punches and kicks.</summary>
+    public Dictionary<string, string> StickDefaults { get; set; } = new();
     // "ini" adapter: where the settings are and the controls in them
     public string? File { get; set; }
     public string? Section { get; set; }
@@ -351,6 +355,7 @@ public class Config
         }
         foreach (var key in c.Labels.Keys.Where(k => !(int.TryParse(k, out var n) && n >= 1 && n <= c.Buttons)))
             problems.Add($"\"labels\" has \"{key}\", which isn't a button number from 1 to {c.Buttons}.");
+        if (c.Form is not (null or "stick")) problems.Add("\"form\" can only be \"stick\".");
         foreach (var (role, at) in c.Roles)
         {
             if (!Roles.Contains(role)) problems.Add($"\"roles\" has \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
@@ -432,7 +437,8 @@ public class Config
             // "defaults": which role drives each control. MAME's are by input name (BUTTON1, JOYSTICK
             // for the stick's four directions; an analog input, a wheel or a pedal, takes the stick or a
             // trigger as "axis:x", "axis:rt"); another emulator's by control key, a direction as "dpad:up".
-            foreach (var (input, role) in t.Defaults)
+            // "stickDefaults": the same, for an arcade stick (a controller whose "form" is "stick")
+            foreach (var (input, role) in t.Defaults.Concat(t.StickDefaults))
             {
                 if (e.Adapter == "mame")
                 {
