@@ -14,7 +14,7 @@ import { cleanName, mameAlts, playerOf } from './mame.js';
 import { emu } from './render.js';
 import { data, save, state } from './state.js';
 import { t } from './text.js';
-import { $, esc } from './util.js';
+import { $, esc, keyAt } from './util.js';
 
 const store = () => isMame() ? emu('mame').path || '' : `${state.target}|${state.type}|${emu(state.target).path || ''}`;
 const listOf = all => all[store()] || (all[store()] = {});
@@ -43,7 +43,7 @@ export function queue(row, seq) {
 // ---- Other emulators: a line of a port's settings --------------------------------------------
 // The port's device and its controller number are lines too, kept on the port as pad.device and
 // pad.padIndex rather than in pad.map
-export const padIndexKey = port => typeDef().padIndex ? typeDef().padIndex.replace('{port}', port) : null;
+export const padIndexKey = port => typeDef().padIndex ? keyAt(typeDef().padIndex, port) : null;
 function unquote(v) {
   const [pre, post] = (emuDef(state.target).syntax.quote || '{input}').split('{input}');
   let s = (v || '').trim();
@@ -66,7 +66,7 @@ function nameOf(port, key) {
   const type = typeDef();
   if (key === type.deviceKey) return t('changes.device');
   if (key === padIndexKey(port)) return t('changes.padIndex');
-  const c = type.controls.map(x => ({ x, k: x.key.replace('{port}', port) })).filter(({ k }) => key.startsWith(k)).sort((a, b) => b.k.length - a.k.length)[0];
+  const c = type.controls.map(x => ({ x, k: keyAt(x.key, port) })).filter(({ k }) => key.startsWith(k)).sort((a, b) => b.k.length - a.k.length)[0];
   return c ? c.x.name : key;
 }
 // Keeps a change to one line of a port as waiting, and shows it on that port's settings

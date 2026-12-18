@@ -72,6 +72,15 @@ public class SyntaxDef
     public string PadButtonSuffix { get; set; } = "";
     public string PadAxisSuffix { get; set; } = "";
     public Dictionary<string, string> PadHat { get; set; } = new();
+    // "expression" style, for an emulator that puts the device in every input and one pair of quotes round the lot (Supermodel)
+    /// <summary>What goes round the whole value, with {value} for it: "\"{value}\"".</summary>
+    public string Wrap { get; set; } = "{value}";
+    /// <summary>What starts a comment after a value on its line, such as ";". The comment is kept when the value changes.</summary>
+    public string Comment { get; set; } = "";
+    /// <summary>Whether every input names its device, with "onOtherDevice", there being no device of the port's own.</summary>
+    public bool DeviceAlways { get; set; }
+    /// <summary>The mouse buttons by name, in the order left, right, middle, 4, 5, where they aren't numbered ("mouseButton").</summary>
+    public List<string> MouseButtons { get; set; } = [];
 }
 
 public class ControlDef
@@ -437,7 +446,7 @@ public class Config
             {
                 if (string.IsNullOrWhiteSpace(t.File) || t.File != Path.GetFileName(t.File)) problems.Add($"{where}: \"file\" needs the settings file's name.");
                 if (t.Ports is < 1 or > 8) problems.Add($"{where}: \"ports\" must be from 1 to 8.");
-                if (t.Ports > 1 && t.Section?.Contains("{port}") != true && !t.Controls.All(c => c.Key.Contains("{port}")))
+                if (t.Ports > 1 && t.Section?.Contains("{port}") != true && !t.Controls.All(c => c.Key.Contains("{port}") || c.Key.Contains("{portAfter1}")))
                     problems.Add($"{where}: with more than one port, \"section\" or every control's \"key\" needs {{port}} in it.");
                 if (e.Syntax is { Style: not ("expression" or "perDevice") }) problems.Add("\"syntax\" \"style\" must be \"expression\" or \"perDevice\".");
                 if (t.Controls.Count == 0) problems.Add($"{where}: \"controls\" is empty.");

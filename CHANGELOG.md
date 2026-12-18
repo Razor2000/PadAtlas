@@ -8,6 +8,18 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- Supermodel (Sega Model 3): the fighting games' stick and buttons for players 1 and 2, the driving
+  games' wheel, pedals, gears and view buttons, and The Lost World's light guns. Its settings are
+  read from and written to `Config\Supermodel.ini` beside the program. Steering, pedals and gun
+  aiming on an axis, and the controls of its other cabinets, are still set in Supermodel's own file.
+
+- An emulator's config file can now describe a settings file like Supermodel's: one pair of quotes
+  round all a control's inputs (`wrap`), the device named in every input (`deviceAlways`, with
+  `{n}` in `padDevice` for the controller's number), mouse buttons by name (`mouseButtons`), a
+  comment after a value that is kept when the value changes (`comment`), and a key that has no
+  number for player 1 (`{portAfter1}`). A section written with spaces inside its brackets,
+  `[ Global ]`, is found too.
+
 - Dolphin's Wii Remote with a Nunchuk: its buttons and d-pad, and the Nunchuk's stick and buttons,
   for Wii Remotes 1 to 4. Choose "Wii Remote + Nunchuk" as the controller type. Pointing, shaking
   and tilting are still set in Dolphin itself, and the Nunchuk has to be chosen as the Wii Remote's

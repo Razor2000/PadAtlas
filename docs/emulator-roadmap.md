@@ -2,7 +2,7 @@
 
 Which emulators PadAtlas could support, how much work each is, and the order to do them in.
 
-Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, and RetroArch (both `"adapter": "ini"`).
+Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, RetroArch and Supermodel (all three `"adapter": "ini"`).
 
 > The settings formats below are from memory of each emulator, not yet checked against a current
 > release. The first job for every entry is to look at a real settings file. Treat anything marked
@@ -29,11 +29,11 @@ in `Config.cs` and `config/README.md`.
 | G1 | Named controller buttons | **Done for the one-value style** (`syntax.padNames`, see `config/README.md`): the emulator's name for each role, used before `padButton`. Which button plays a role comes from the browser's "standard" mapping where it reports one, and otherwise from the controller file's `roles`, so a name is only right for a controller SDL recognises. The names differ between emulators (PCSX2 `FaceSouth`, DuckStation `A`), so each config file carries its own table. Not done for the `perDevice` style, so RetroArch's numbering caveat stands. | PCSX2, DuckStation, Switch and 3DS emulators |
 | G2 | Device always written in the value | **Checked: needs adapter work.** PCSX2 and DuckStation put the device in every binding (`SDL-0/FaceSouth`, `Keyboard/Up`) and have no per-pad device key. Reading already works with `"onOtherDevice": "{device}/{input}"`. Writing does not: with no `deviceKey` the page treats every device as the port's own and leaves the prefix off (`iniCode` in `js/ini.js`). Needs a syntax option that says the device is always written. | PCSX2, DuckStation |
 | G3 | Several bindings as repeated lines | **Checked: needs adapter work.** Both store a control's bindings as the same key on several lines, and a control with none as no line at all. Today `ReadIni` keeps only the last of repeated lines and `SetLine` replaces only the first, so both the read and the write in `IniEmulator.cs` need a "repeated lines" mode: read them as a list, and on write remove them all and add one per binding. Two inputs pressed together are one binding joined by ` & `. | PCSX2, DuckStation |
-| G4 | List in one quoted value | `"KEY_1,JOY1_BUTTON9"`: the quote goes round the whole value, not each input, and the device is part of the input's name (`JOY{index1}_BUTTON{n1}`). | Supermodel |
+| G4 | List in one quoted value | **Done** (`syntax.wrap`, `deviceAlways`, `mouseButtons`, `comment`; `{n}` in `padDevice`). `"KEY_1,JOY1_BUTTON9"`: the quote goes round the whole value, not each input, and the device is part of the input's name (`JOY{n}_BUTTON{n1}`, the controller's number among all controllers, not among those of its name). | Supermodel |
 | G5 | Several kinds in one value | `key(120) button(0) axis(1+)`: one value holds a slot per kind of device, each with its own template. | mupen64plus family |
 | G6 | Parameter-string values | `engine:sdl,guid:…,port:0,button:1`, with a second `…\default=false` line per control. Needs the controller's SDL GUID. | Switch and 3DS emulators |
 | G7 | One file per device | The mapping file is named after the controller, not the player. | Flycast |
-| G8 | Irregular player keys | Player 1's key has no number, or players use different key names, so `{port}` in a key isn't enough: allow a control's `key` to be a list, one per port. Confirm. | Supermodel, mGBA |
+| G8 | Irregular player keys | **Done for Supermodel** with `{portAfter1}` in a key: the port's number, but nothing for port 1 (`InputPunch`, `InputPunch2`). Supermodel needed no more than that: Start and Coin are numbered for both players (`{port}`). A list of keys, one per port, is still to do for an emulator whose players use different names or sections (mGBA: confirm). | Supermodel, mGBA |
 
 Numeric key codes (PPSSPP, mGBA, mupen64plus) need no adapter work: an emulator's `keys` table can
 hold numbers as easily as names.
@@ -88,11 +88,39 @@ hold numbers as easily as names.
   with those lines kept and nothing else changed. Not checked: Dolphin's own controller screen, and
   a Wii game played.
 
-### Phase 2: Supermodel (G4, G8)
+### Phase 2: Supermodel (G4, G8) — done
 
-- Sega Model 3. `Supermodel.ini` in `Config\` beside the exe, `[Global]` section.
-- Reuses the arcade panel, driving cabinet and light gun drawings, so it is the closest match to
-  what the app already does well.
+- Sega Model 3. `Supermodel.ini` in `Config\` beside the exe. The file isn't in Supermodel's
+  repository or its download: Supermodel writes it the first time it runs. The section is written
+  `[ Global ]`, with spaces, which the adapter now takes as `[Global]`.
+- Three controller types on the existing drawings: the fighting games' stick and four buttons
+  (players 1 and 2), the driving games' wheel, pedals, gears and view buttons (one player), and The
+  Lost World's guns (players 1 and 2).
+- What the real file showed that the plan had not: a comment can follow a value on its line
+  (`InputSteeringLeft = "KEY_LEFT"      ; digital, turn wheel left`), so comments are left off what
+  is read and kept on a write; mouse buttons have names, not numbers (`MOUSE_LEFT_BUTTON`); a
+  control with nothing is `"NONE"`; and Start and Coin are numbered for both players while every
+  other control has no number for player 1.
+- Left out, and the next things to add here:
+  - Whole-axis controls (`InputSteering = "JOY1_XAXIS"`, `InputGunX = "MOUSE_XAXIS,JOY1_XAXIS"`).
+    The one-value style has no way to write a whole axis yet, only a direction of one. A real wheel
+    or the mouse as the gun's aim therefore stays as Supermodel has it.
+  - Spikeout's and Virtua Striker's buttons, which are keys of their own (`InputShift`,
+    `InputShortPass`) on the same panel buttons as the fighting games'. They need either a type each
+    or a way for one control to write several keys for one port only.
+  - The analog joystick, twin sticks, analog guns, ski, fishing and Magical Truck controls.
+  - A game's own section (`[ scud ]`): only `[ Global ]` holds input mappings, by Supermodel's README.
+- Numbering: `JOY1` is the first controller in the order Supermodel's input system lists them
+  (DirectInput by default; `-input-system=xinput`, `rawinput` or `sdl` change it), and PadAtlas
+  writes its own number for the controller and the browser's number for a button. For an Xbox
+  controller these differ, as they do for RetroArch.
+- Checked against Supermodel 0.4-20261218-git-1e71a77 on Windows: PadAtlas reads every control of
+  the three types from the file Supermodel wrote; a write of four controls changed those four
+  lines only, comments kept; `supermodel -print-inputs` then showed the new values. That option
+  prints a mapping as it is written whether or not Supermodel knows the names in it, so the key,
+  mouse and controller names are confirmed from its source (`Src/Inputs/InputSystem.cpp`), not by
+  that run. Not checked: a game played, and Supermodel on Linux (the folders in the config file
+  are from `Src/OSD/Unix/FileSystemPath.cpp`).
 
 ### Phase 3: PCSX2 and DuckStation (G1, G2, G3)
 

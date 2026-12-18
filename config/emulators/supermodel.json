@@ -1,0 +1,161 @@
+{
+  "$schema": "../schema/emulator.schema.json",
+  // Supermodel (Sega Model 3) keeps every control in the [ Global ] section of Config\Supermodel.ini,
+  // beside the program. All a control's inputs are in one pair of quotes with commas between them, the
+  // device is part of each input's name, and a comment can follow on the line:
+  //   InputStart1 = "KEY_1,JOY1_BUTTON9"
+  //   InputSteeringLeft = "KEY_LEFT"      ; digital, turn wheel left
+  //   InputTwinJoyLeft1 = "NONE"
+  // Player 1's controls have no number and player 2's end in 2 (InputPunch, InputPunch2), except Start
+  // and Coin, which are numbered for both (InputStart1, InputStart2).
+  // The names here are from the settings file that Supermodel 0.4 (20261218) writes on Windows, its
+  // README and the key names in its source (Src/Inputs/InputSystem.cpp).
+  "id": "supermodel",
+  "name": "Supermodel",
+  "adapter": "ini",
+  "exe": ["supermodel.exe", "Supermodel.exe"],
+  "process": "supermodel",
+  "configFolders": ["{dir}\\Config"],
+
+  // Looked at by "Find emulators". Supermodel has no installer, only a zip to unpack, so these are guesses at where
+  // it is put (Steam and the package managers are looked at for every emulator)
+  "find": [
+    "{systemdrive}\\Supermodel",
+    "{programfiles}\\Supermodel"
+  ],
+
+  // Not checked on a Linux machine: the folders are from Supermodel's source (Src/OSD/Unix/FileSystemPath.cpp)
+  "linux": {
+    "exe": ["supermodel"],
+    "configFolders": ["{dir}/Config", "{home}/.supermodel/Config", "{home}/.config/supermodel/Config"]
+  },
+
+  "syntax": {
+    "or": ",",
+    "wrap": "\"{value}\"",
+    "none": "NONE",
+    "comment": ";",
+    "deviceAlways": true,
+    "onOtherDevice": "{device}_{input}",
+    // Controllers are numbered from 1 in the order Windows lists them, as PadAtlas numbers them too
+    "padDevice": "JOY{n}",
+    "keyboardDevice": "KEY",
+    "mouseDevice": "MOUSE",
+    "padButton": "BUTTON{n1}",
+    // JOY1_UP is Supermodel's short way of writing JOY1_YAXIS_NEG, and what its own settings file uses
+    "padStick": { "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN" },
+    "padHat": { "up": "POV1_UP", "down": "POV1_DOWN", "left": "POV1_LEFT", "right": "POV1_RIGHT" },
+    "mouseButtons": ["LEFT_BUTTON", "RIGHT_BUTTON", "MIDDLE_BUTTON"],
+    "mouseButton": "BUTTON{n1}",
+    "mouseOther": "^([XYZ]AXIS|AXIS[1-3]|WHEEL_|(LEFT|RIGHT|UP|DOWN)$)"
+  },
+
+  "types": [
+    {
+      "id": "arcade",
+      "name": "Arcade stick and buttons",
+      "drawing": "arcade-panel.svg",
+      "file": "Supermodel.ini",
+      "section": "Global",
+      "ports": 2,
+      "defaults": {
+        "InputJoyUp{portAfter1}": "dpad:up", "InputJoyDown{portAfter1}": "dpad:down",
+        "InputJoyLeft{portAfter1}": "dpad:left", "InputJoyRight{portAfter1}": "dpad:right",
+        "InputPunch{portAfter1}": "south", "InputKick{portAfter1}": "east",
+        "InputGuard{portAfter1}": "west", "InputEscape{portAfter1}": "north",
+        "InputStart{port}": "start", "InputCoin{port}": "back"
+      },
+      "note": "These are the fighting games' controls (Virtua Fighter 3, Fighting Vipers 2). Spikeout and Virtua Striker have buttons of their own in Supermodel, which are still set in Supermodel.ini.",
+      "controls": [
+        { "key": "InputJoyUp{portAfter1}",    "name": "Stick up",    "target": "STICK" },
+        { "key": "InputJoyDown{portAfter1}",  "name": "Stick down",  "target": "STICK" },
+        { "key": "InputJoyLeft{portAfter1}",  "name": "Stick left",  "target": "STICK" },
+        { "key": "InputJoyRight{portAfter1}", "name": "Stick right", "target": "STICK" },
+        { "key": "InputPunch{portAfter1}",    "name": "Punch",       "target": "BUTTON1" },
+        { "key": "InputKick{portAfter1}",     "name": "Kick",        "target": "BUTTON2" },
+        { "key": "InputGuard{portAfter1}",    "name": "Guard",       "target": "BUTTON3" },
+        { "key": "InputEscape{portAfter1}",   "name": "Escape",      "target": "BUTTON4" },
+        { "key": "InputStart{port}",          "name": "Start",       "target": "START" },
+        { "key": "InputCoin{port}",           "name": "Coin",        "target": "COIN" }
+      ]
+    },
+    {
+      "id": "wheel",
+      "name": "Steering wheel and pedals",
+      "drawing": "driving-cabinet.svg",
+      "file": "Supermodel.ini",
+      "section": "Global",
+      "ports": 1,
+      "defaults": {
+        "InputSteeringLeft": "dpad:left", "InputSteeringRight": "dpad:right",
+        "InputAccelerator": "r2", "InputBrake": "l2",
+        "InputGearShiftUp": "r1", "InputGearShiftDown": "l1",
+        "InputViewChange": "north", "InputHandBrake": "east",
+        "InputStart1": "start", "InputCoin1": "back"
+      },
+      "note": "Steering and the pedals are set here as on or off. For a real wheel, or a stick that steers by how far it is pushed, set InputSteering, InputAccelerator and InputBrake to an axis in Supermodel.ini. The four-speed shifter's neutral (InputGearShiftN) is set there too.",
+      "controls": [
+        { "key": "InputSteeringLeft",  "name": "Steer left",   "target": "WHEEL" },
+        { "key": "InputSteeringRight", "name": "Steer right",  "target": "WHEEL" },
+        { "key": "InputAccelerator",   "name": "Accelerator",  "target": "PEDAL" },
+        { "key": "InputBrake",         "name": "Brake",        "target": "PEDAL2" },
+        { "key": "InputGearShiftUp",   "name": "Shift up",     "target": "BUTTON1" },
+        { "key": "InputGearShiftDown", "name": "Shift down",   "target": "BUTTON2" },
+        { "key": "InputViewChange",    "name": "View change",  "target": "BUTTON3" },
+        { "key": "InputHandBrake",     "name": "Hand brake",   "target": "BUTTON4" },
+        { "key": "InputVR1",           "name": "VR1 (view 1)", "target": "BUTTON5" },
+        { "key": "InputVR2",           "name": "VR2 (view 2)", "target": "BUTTON6" },
+        { "key": "InputVR3",           "name": "VR3 (view 3)", "target": "BUTTON7" },
+        { "key": "InputVR4",           "name": "VR4 (view 4)", "target": "BUTTON8" },
+        { "key": "InputGearShift1",    "name": "Gear 1",       "target": "BUTTON9" },
+        { "key": "InputGearShift2",    "name": "Gear 2",       "target": "BUTTON10" },
+        { "key": "InputGearShift3",    "name": "Gear 3",       "target": "BUTTON11" },
+        { "key": "InputGearShift4",    "name": "Gear 4",       "target": "BUTTON12" },
+        { "key": "InputStart1",        "name": "Start",        "target": "START" },
+        { "key": "InputCoin1",         "name": "Coin",         "target": "COIN" }
+      ]
+    },
+    {
+      "id": "gun",
+      "name": "Light gun",
+      "mouse": true,
+      "drawing": "light-gun.svg",
+      "file": "Supermodel.ini",
+      "section": "Global",
+      "ports": 2,
+      // The gun is the mouse; a controller linked to a player starts the game and puts the coin in
+      "defaults": { "InputStart{port}": "start", "InputCoin{port}": "back" },
+      "note": "These are The Lost World's guns. Where the gun points (InputGunX and InputGunY, the mouse as Supermodel comes) is set in Supermodel.ini, as are the analog guns of Ocean Hunter and LA Machineguns.",
+      "controls": [
+        { "key": "InputTrigger{portAfter1}",   "name": "Trigger",          "target": "BUTTON1" },
+        { "key": "InputOffscreen{portAfter1}", "name": "Point off-screen", "target": "BUTTON2" },
+        { "key": "InputGunUp{portAfter1}",     "name": "Aim up",           "target": "GUN" },
+        { "key": "InputGunDown{portAfter1}",   "name": "Aim down",         "target": "GUN" },
+        { "key": "InputGunLeft{portAfter1}",   "name": "Aim left",         "target": "GUN" },
+        { "key": "InputGunRight{portAfter1}",  "name": "Aim right",        "target": "GUN" },
+        { "key": "InputStart{port}",           "name": "Start",            "target": "START" },
+        { "key": "InputCoin{port}",            "name": "Coin",             "target": "COIN" }
+      ]
+    }
+  ],
+
+  "keys": {
+    "KeyA": "A", "KeyB": "B", "KeyC": "C", "KeyD": "D", "KeyE": "E", "KeyF": "F", "KeyG": "G", "KeyH": "H", "KeyI": "I",
+    "KeyJ": "J", "KeyK": "K", "KeyL": "L", "KeyM": "M", "KeyN": "N", "KeyO": "O", "KeyP": "P", "KeyQ": "Q", "KeyR": "R",
+    "KeyS": "S", "KeyT": "T", "KeyU": "U", "KeyV": "V", "KeyW": "W", "KeyX": "X", "KeyY": "Y", "KeyZ": "Z",
+    "Digit0": "0", "Digit1": "1", "Digit2": "2", "Digit3": "3", "Digit4": "4",
+    "Digit5": "5", "Digit6": "6", "Digit7": "7", "Digit8": "8", "Digit9": "9",
+    "Numpad0": "KEYPAD0", "Numpad1": "KEYPAD1", "Numpad2": "KEYPAD2", "Numpad3": "KEYPAD3", "Numpad4": "KEYPAD4",
+    "Numpad5": "KEYPAD5", "Numpad6": "KEYPAD6", "Numpad7": "KEYPAD7", "Numpad8": "KEYPAD8", "Numpad9": "KEYPAD9",
+    "NumpadEnter": "KEYPADENTER",
+    "F1": "F1", "F2": "F2", "F3": "F3", "F4": "F4", "F5": "F5", "F6": "F6",
+    "F7": "F7", "F8": "F8", "F9": "F9", "F10": "F10", "F11": "F11", "F12": "F12",
+    "ArrowUp": "UP", "ArrowDown": "DOWN", "ArrowLeft": "LEFT", "ArrowRight": "RIGHT",
+    "Enter": "RETURN", "Space": "SPACE", "Tab": "TAB", "Backspace": "BACKSPACE",
+    "ControlLeft": "LEFTCTRL", "ControlRight": "RIGHTCTRL", "ShiftLeft": "LEFTSHIFT", "ShiftRight": "RIGHTSHIFT",
+    "AltLeft": "LEFTALT", "AltRight": "RIGHTALT",
+    "Minus": "MINUS", "Equal": "EQUALS", "Comma": "COMMA", "Period": "PERIOD", "Slash": "SLASH", "Semicolon": "SEMICOLON",
+    "BracketLeft": "LEFTBRACKET", "BracketRight": "RIGHTBRACKET", "Quote": "QUOTE", "Backquote": "BACKQUOTE",
+    "Insert": "INSERT", "Delete": "DEL", "Home": "HOME", "End": "END", "PageUp": "PGUP", "PageDown": "PGDN"
+  }
+}

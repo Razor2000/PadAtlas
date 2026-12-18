@@ -1027,6 +1027,72 @@ public class CoreTests
     }
 
     // ---- Helpers -----------------------------------------------------------------------------------
+    // As Supermodel writes it: spaces inside the section's brackets, one pair of quotes round all a
+    // control's inputs, a comment after some values, and player 1's keys with no number
+    const string SupermodelIni = """
+        ; Supermodel Configuration File
+        [ Global ]
+        New3DEngine = true
+        InputStart1 = "KEY_1,JOY1_BUTTON9"
+        InputStart2 = "KEY_2,JOY2_BUTTON9"
+        InputCoin1 = "KEY_3,JOY1_BUTTON10"
+        InputJoyUp = "KEY_UP,JOY1_UP"
+        InputJoyUp2 = "JOY2_UP"
+        InputPunch = "KEY_A,JOY1_BUTTON1"
+        InputPunch2 = "JOY2_BUTTON1"
+        InputSteeringLeft = "KEY_LEFT"      ; digital, turn wheel left
+        InputSteering = "JOY1_XAXIS"        ; analog, full steering range
+        InputGearShiftUp = "KEY_SEMICOLON"  ; a ; inside the quotes is not a comment
+        InputGunLeft2 = "NONE"
+        [ scud ]
+        InputStart1 = "KEY_9"
+        """;
+
+    [Test, DisplayName("Supermodel: one quoted list for a control, a comment kept after it, and player 2's keys ending in 2")]
+    public void SupermodelIsReadAndWritten()
+    {
+        using var tmp = new Temp();
+        var def = Config.Load(Shipped).Emulator("supermodel");
+        var file = Path.Combine(tmp.Path, "Config", "Supermodel.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, Lines(SupermodelIni));
+        var original = File.ReadAllLines(file);
+
+        Check.Equal("InputPunch", IniEmulator.KeyAt("InputPunch{portAfter1}", 1));
+        Check.Equal("InputPunch2", IniEmulator.KeyAt("InputPunch{portAfter1}", 2));
+        Check.Equal("InputStart2", IniEmulator.KeyAt("InputStart{port}", 2));
+
+        var p1 = IniEmulator.Read(def, "arcade", tmp.Path, 1);
+        Check.Equal(file, p1.File);
+        Check.Equal("\"KEY_A,JOY1_BUTTON1\"", p1.Map["InputPunch"]);
+        Check.Equal("\"KEY_1,JOY1_BUTTON9\"", p1.Map["InputStart1"], "the [ Global ] section's, not a game's");
+        Check.True(!p1.Map.ContainsKey("InputPunch2") && !p1.Map.ContainsKey("InputStart2"), "player 2's lines are not player 1's");
+        var p2 = IniEmulator.Read(def, "arcade", tmp.Path, 2);
+        Check.Equal("\"JOY2_BUTTON1\"", p2.Map["InputPunch2"]);
+        Check.Equal("\"JOY2_UP\"", p2.Map["InputJoyUp2"]);
+        Check.Equal("\"KEY_2,JOY2_BUTTON9\"", p2.Map["InputStart2"]);
+
+        var wheel = IniEmulator.Read(def, "wheel", tmp.Path, 1);
+        Check.Equal("\"KEY_LEFT\"", wheel.Map["InputSteeringLeft"], "the comment after the value is left off");
+        Check.Equal("\"KEY_SEMICOLON\"", wheel.Map["InputGearShiftUp"]);
+        Check.True(!wheel.Map.ContainsKey("InputSteering"), "the full steering axis isn't a control here");
+        Check.Equal("\"NONE\"", IniEmulator.Read(def, "gun", tmp.Path, 2).Map["InputGunLeft2"]);
+
+        IniEmulator.Write(def, "wheel", tmp.Path, 1, "InputSteeringLeft", "\"KEY_LEFT,JOY1_LEFT\"");
+        IniEmulator.Write(def, "arcade", tmp.Path, 2, "InputPunch2", "\"NONE\"");
+        IniEmulator.Write(def, "arcade", tmp.Path, 2, "InputKick2", "\"JOY2_BUTTON2\"");          // a key that isn't there yet
+        var now = File.ReadAllLines(file).ToList();
+        Check.Equal("InputSteeringLeft = \"KEY_LEFT,JOY1_LEFT\"      ; digital, turn wheel left", now[10], "the comment stays where it was");
+        Check.Equal("InputPunch2 = \"NONE\"", now[9]);
+        Check.Equal("InputKick2 = \"JOY2_BUTTON2\"", now[14], "a new line goes at the end of [ Global ], which is not added again");
+        Check.Equal("[ scud ]", now[15]);
+        Check.Equal("InputStart1 = \"KEY_9\"", now[16], "a game's own section is left alone");
+        now.RemoveAt(14); now[10] = original[10]; now[9] = original[9];
+        Check.True(now.SequenceEqual(original), "nothing else in the file changed");
+        Check.Throws<AppException>(() => IniEmulator.Write(def, "arcade", tmp.Path, 3, "InputPunch3", "\"KEY_A\""), "there are two players");
+        Check.Throws<AppException>(() => IniEmulator.Write(def, "arcade", tmp.Path, 1, "New3DEngine", "false"), "a setting that is not a control");
+    }
+
     static string Lines(string text) => string.Join(Environment.NewLine, text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)) + Environment.NewLine;
     static string ReplaceFirst(string text, string old, string with)
     {

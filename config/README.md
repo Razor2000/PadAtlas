@@ -141,7 +141,7 @@ complete example.
 | `or` | `" \| "` | Goes between two inputs that both drive a control. |
 | `quote` | `` "`{input}`" `` | Wrapped round every input. Use `"{input}"` for none. |
 | `onOtherDevice` | `"{device}:{input}"` | An input on a device other than the port's own. |
-| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1). |
+| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1), `{n}` is its number among all controllers, from 1. |
 | `keyboardDevice` | `"DInput/0/Keyboard Mouse"` | The keyboard's device name. |
 | `mouseDevice` | `"DInput/0/Keyboard Mouse"` | The mouse's device name. |
 | `padButton` | `"Button {n0}"` | A controller button. `{n0}` counts from 0, `{n1}` from 1. |
@@ -149,6 +149,12 @@ complete example.
 | `padStick` | `{ "left": "Axis X-", ... }` | The stick's four directions. |
 | `mouseButton` | `"Click {n0}"` | A mouse button, in the order left, right, middle, 4, 5. |
 | `mouseOther` | `"^(Cursor\|Axis) "` | Optional pattern for other mouse inputs, so they are shown as the mouse's. |
+| `mouseButtons` | none | The mouse buttons by name, left, right, middle, 4, 5, where they are not numbered: Supermodel's `["LEFT_BUTTON", "RIGHT_BUTTON", "MIDDLE_BUTTON"]`. |
+| `padHat` | none | The d-pad's four directions, where the emulator sees it as a hat: `{ "up": "POV1_UP", ... }`. |
+| `none` | none | What is written for a control with nothing set: Supermodel's `"NONE"`. |
+| `wrap` | none | What goes round a control's whole value, with `{value}` for it. Supermodel puts one pair of quotes round all a control's inputs, `"KEY_1,JOY1_BUTTON9"`, so its `wrap` is `"\"{value}\""` and its `quote` is left out. |
+| `comment` | none | What starts a comment after a value on its line, such as `";"`. The comment is left off what is read and kept when the value changes. |
+| `deviceAlways` | none | `true` for an emulator whose ports have no device of their own, so that every input names its device, written with `onOtherDevice`: Supermodel's `JOY1_BUTTON1` is `"onOtherDevice": "{device}_{input}"` with `"padDevice": "JOY{n}"`. |
 
 Emulators built on SDL's game controller support write a button by what it is, not by its number:
 `FaceSouth`, `LeftShoulder`, `DPadUp`. For those give `padNames`, the emulator's name for each role
@@ -211,7 +217,7 @@ In this style a player's controller is the one with the player's number, and the
 | `id`, `name` | Short lower-case id; the name shown in the app. |
 | `drawing` | A file in `drawings/`. |
 | `file` | The settings file, in the emulator's settings folder. |
-| `section` | The section for a port, without its brackets. `{port}` is the port number from 1. Leave it out for a file with no sections, and put `{port}` in each control's `key` instead. |
+| `section` | The section for a port, without its brackets. `{port}` is the port number from 1. Leave it out for a file with no sections, and put `{port}` in each control's `key` instead. A section that every port shares has no `{port}`; then each `key` has it, or `{portAfter1}`, which is the number too but nothing for port 1 (Supermodel's `InputPunch` and `InputPunch2` are `InputPunch{portAfter1}`). |
 | `ports` | How many controller ports (players) there are. |
 | `deviceKey` | Optional. The key that names the port's own device, if the emulator has one. |
 | `padIndex` | Optional. The key that says which controller a port uses, by its number from 0, with `{port}`, such as RetroArch's `input_player{port}_joypad_index`. Linking a controller to a player sets it, and leaves its buttons to the emulator's own profile for it. |
