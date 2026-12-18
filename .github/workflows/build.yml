@@ -86,7 +86,7 @@ jobs:
           $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\PadAtlas.lnk"
           $p = Start-Process .\PadAtlas-setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$env:RUNNER_TEMP\install.log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 40; throw "The installer ended with $($p.ExitCode)" }
-          foreach ($f in "PadAtlas.exe", "PadAtlas.dll", "PadAtlas.Core.dll", "wwwroot\index.html", "config\keys.json", "plugins\mame\padatlas\init.lua", "unins000.exe") {
+          foreach ($f in "PadAtlas.exe", "PadAtlas.dll", "PadAtlas.Core.dll", "wwwroot\index.html", "config\keys.json", "plugins\mame\padatlas\init.lua", "THIRD-PARTY-NOTICES.md", "unins000.exe") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "Not installed: $f" }
           }
           if (-not (Test-Path $shortcut)) { throw "No Start menu entry at $shortcut" }
