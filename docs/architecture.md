@@ -47,9 +47,10 @@ These are the ones a change is most likely to break without meaning to.
 1. **The hosts are thin.** Behaviour goes in the core, so the app, the web host and the command
    line all get it and it can be tested without a window. A host only adds what is its own: a
    folder picker in the app, the key check in the web host.
-2. **The core runs anywhere .NET does.** It has no UI. The few Windows-only calls (in `Finder` and
-   `HostInput`) are guarded and have an answer for other systems. A difference between systems that
-   is only data, such as where an emulator keeps its files, goes in the config file.
+2. **The core runs anywhere .NET does.** It has no UI. The few Windows-only calls (in `Finder`,
+   `HostInput` and `VirtualPad`) are guarded and have an answer for other systems. A difference
+   between systems that is only data, such as where an emulator keeps its files, goes in the
+   config file.
 3. **Config before code.** A controller, or an emulator that keeps its controls in an ini file, is
    added with a file and no code. Only an emulator that stores its controls some other way gets an
    adapter in `Core/Emulators`, as MAME has. No game is ever special-cased.

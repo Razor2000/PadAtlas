@@ -31,7 +31,8 @@ the mouse or Esc; and none of it has been tried with a real screen reader. The r
 From step 6, done: a daily log file with crash handling in both hosts, About and "Copy
 diagnostics" on the Emulators page, `settings.json` versioned, saved in one step and never silently
 replaced, and restore from backup with a limit of 50 copies a file. The log is a small class in
-Core, not `Microsoft.Extensions.Logging`, so Core still has no dependencies. Not done: a link to the
+Core, not `Microsoft.Extensions.Logging`, so Core had no dependencies then (it has one since 18
+December 2026, see below). Not done: a link to the
 repository on the About card (there is no repository yet), and a way to change `BackupsKept` or the
 log level from the page, which waits for the settings page.
 
@@ -48,6 +49,10 @@ After 0.1.0: an Inno Setup installer (`packaging/installer`), built on every pus
 (installed, checked, removed). Code signing is to go through SignPath Foundation; the application
 is the maintainer's to make. The winget manifest moves to the installer from the next version and
 is submitted after signing. 0.2.0 is released with the installer, and its manifest is written.
+
+After 0.2.0 (18 December 2026): Core has its first dependency, `Nefarius.ViGEm.Client`. It talks to
+the ViGEmBus driver so a Steam Controller can be shown to Windows as an Xbox controller
+(`VirtualPad.cs`), and is only called on Windows. The page still has none.
 
 Where things stand (December 2026): about 3,600 lines; no commits yet and no remote; one CI
 workflow that checks config, runs the tests, builds on Windows and publishes a release on a tag;
@@ -94,8 +99,8 @@ simple.**" and "…not covered by them.## Layout").
 - Comments say why, in plain words, as they do now. Keep that voice; it is a strength of the codebase.
 - User-facing text: plain English, British spelling (the repo already uses "Licence"), no jargon,
   and every error says what to do next.
-- No new dependency without a reason given in the PR. The page has none and the core has none; that
-  is worth protecting.
+- No new dependency without a reason given in the PR. The page has none and the core has one
+  (`Nefarius.ViGEm.Client`, for the virtual Xbox controller); that is worth protecting.
 
 **C#**
 - Formatting and naming come from `.editorconfig` and are checked by `dotnet format --verify-no-changes`.
