@@ -30,6 +30,9 @@ public partial class Settings
     /// <summary>Every copy the user has pointed the app at, by emulator id, so they can switch between versions.</summary>
     public Dictionary<string, List<string>> Installs { get; set; } = new();
 
+    /// <summary>Whether a Steam Controller is taken over and shown to Windows as an Xbox controller (VirtualPad.cs). The user's choice.</summary>
+    public bool SteamAsXbox { get; set; }
+
     /// <summary>What a browser must send to use the web host. Made the first time the web host runs.</summary>
     public string? WebKey { get; set; }
 

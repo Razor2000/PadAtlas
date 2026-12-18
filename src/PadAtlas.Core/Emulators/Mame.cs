@@ -45,6 +45,7 @@ public static partial class Mame
 
     [GeneratedRegex("^[a-z0-9_]{1,24}$")] private static partial Regex GameRx();
     [GeneratedRegex("^[A-Z0-9_ ]{0,400}$")] private static partial Regex SeqRx();
+    [GeneratedRegex(@"^[A-Z]+CODE_\d+_UNKNOWN\w*$")] private static partial Regex UnknownRx();
     [GeneratedRegex(@"^[:A-Za-z0-9_.\-]{1,80}$")] private static partial Regex TagRx();
     [GeneratedRegex("^[A-Z0-9_]{1,40}$")] private static partial Regex TokenRx();
 
@@ -274,6 +275,9 @@ public static partial class Mame
         var now = await ReadAsync(dir, "");
         var lost = writes.Where(w => now.Fields.FirstOrDefault(f => f.Token == w.Token) is not { } f || Normalise(f.Seq[w.SeqType]) != Normalise(w.Seq))
                          .Select(w => w.Token).ToList();
+        // What was asked for and what MAME answered, for whoever reads the log
+        foreach (var w in writes.Where(w => lost.Contains(w.Token)))
+            Log.Info($"MAME didn't keep {w.Token}: asked for \"{w.Seq}\", it has \"{now.Fields.FirstOrDefault(f => f.Token == w.Token)?.Seq[w.SeqType]}\".");
         if (lost.Count > 0)
             throw new AppException($"MAME didn't keep {string.Join(", ", lost)}, which usually means a device isn't connected. The previous settings are in the backup folder.");
         return (backup, now);
@@ -301,7 +305,10 @@ public static partial class Mame
 
     static string Normalise(string seq)
     {
-        var s = string.Join(' ', seq.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        // An input of a device that isn't connected reads as "unknown", and MAME drops it when it is
+        // written back: asking for it again isn't a change MAME failed to keep
+        var codes = seq.Split(" OR ").Select(c => string.Join(' ', c.Split(' ', StringSplitOptions.RemoveEmptyEntries))).Where(c => c.Length > 0 && !UnknownRx().IsMatch(c));
+        var s = string.Join(" OR ", codes);
         return s == "NONE" ? "" : s;
     }
 
@@ -367,7 +374,7 @@ public static partial class Mame
         {
             Directory.CreateDirectory(target);
             foreach (var name in new[] { "plugin.json", "init.lua" }) File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
-            var layouts = controllers.Select(c => new { name = c.Name, match = c.Match, buttons = c.Buttons, layout = c.Layout });
+            var layouts = controllers.Select(c => new { name = c.Name, match = c.Match, buttons = c.Buttons, layout = c.Layout, labels = c.Labels });
             File.WriteAllText(Path.Combine(target, "layouts.json"),
                 System.Text.Json.JsonSerializer.Serialize(layouts, Indented));
         }

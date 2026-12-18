@@ -5,11 +5,15 @@ using Microsoft.Win32.SafeHandles;
 
 namespace PadAtlas.Core;
 
+/// <summary>The analog parts of a Steam Controller that HostPad has no place for (SteamController.Analog).</summary>
+public readonly record struct SteamAnalog(double LeftTrigger, double RightTrigger, double RightX, double RightY);
+
 /// <summary>
 /// Valve's Steam Controller, read from its own USB interface. Without Steam running it tells Windows
 /// it is a keyboard and a mouse, so neither the joystick API nor a browser sees a controller; its
 /// state still arrives as reports on a vendor-defined HID interface, which is what this reads.
-/// Read only: nothing is sent to the controller, so it keeps working as a keyboard and mouse too.
+/// Nothing is sent to the controller, so it keeps working as a keyboard and mouse too, except while
+/// it is shown to Windows as an Xbox controller (VirtualPad.cs), when it is told to stop being those.
 /// </summary>
 public static class SteamController
 {
@@ -65,6 +69,36 @@ public static class SteamController
         return (buttons, [x, y], hat);
     }
 
+    /// <summary>
+    /// What an input report says beyond Parse: how far each trigger is pulled, 0 to 1, and where the
+    /// right pad is touched, -1 to 1 with up positive (0, 0 while it isn't). Null for any other report.
+    /// </summary>
+    public static SteamAnalog? Analog(ReadOnlySpan<byte> r)
+    {
+        if (r.Length < 24 || r[0] != 0x01 || r[2] != 0x01) return null;
+        var touched = (r[10] & (1 << 4)) != 0;
+        static double Pad(ReadOnlySpan<byte> two) => Math.Clamp(BitConverter.ToInt16(two) / 32767.0, -1, 1);
+        return new SteamAnalog(r[11] / 255.0, r[12] / 255.0, touched ? Pad(r[20..22]) : 0, touched ? Pad(r[22..24]) : 0);
+    }
+
+    /// <summary>
+    /// The two commands that stop a controller typing and moving the mouse by itself (quiet), or the two
+    /// that put that back, each as the 64 bytes of a feature report. They are the ones Linux's hid-steam
+    /// driver sends: forget the keys the buttons send and turn the right pad's mouse off (setting 8 to 7);
+    /// or the default keys again and the default settings.
+    /// </summary>
+    public static byte[][] QuietCommands(bool quiet)
+    {
+        static byte[] Command(params byte[] bytes) { var b = new byte[64]; bytes.CopyTo(b, 0); return b; }
+        return quiet ? [Command(0x81), Command(0x87, 3, 0x08, 0x07, 0x00)] : [Command(0x85), Command(0x8E)];
+    }
+
+    /// <summary>Stops the controller on this interface typing and moving the mouse by itself, or lets it again. Best effort.</summary>
+    public static void Quiet(string path, bool quiet)
+    {
+        if (OperatingSystem.IsWindows()) Windows.Quiet(path, quiet);
+    }
+
     public static List<HostPad> Read() => OperatingSystem.IsWindows() ? Windows.Read() : [];
 
     [SupportedOSPlatform("windows")]
@@ -94,6 +128,7 @@ public static class SteamController
         [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid guid);
         [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle device, out nint data);
         [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(nint data);
+        [DllImport("hid.dll")] static extern bool HidD_SetFeature(SafeFileHandle device, byte[] report, uint length);
         [DllImport("hid.dll")] static extern int HidP_GetCaps(nint data, byte[] caps);
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern nint SetupDiGetClassDevsW(ref Guid guid, nint enumerator, nint parent, uint flags);
         [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(nint set, nint info, ref Guid guid, uint index, ref DeviceInterfaceData data);
@@ -101,7 +136,19 @@ public static class SteamController
         [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(nint set);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint creation, uint flags, nint template);
 
-        const uint Present = 0x2, InterfaceDevices = 0x10, GenericRead = 0x80000000, ShareAll = 3, OpenExisting = 3;
+        const uint Present = 0x2, InterfaceDevices = 0x10, GenericRead = 0x80000000, GenericWrite = 0x40000000, ShareAll = 3, OpenExisting = 3;
+
+        public static void Quiet(string path, bool quiet)
+        {
+            using var handle = CreateFileW(path, GenericRead | GenericWrite, ShareAll, 0, OpenExisting, 0, 0);
+            if (handle.IsInvalid) return;
+            foreach (var command in QuietCommands(quiet))
+            {
+                byte[] report = [0, .. command];      // the report number first
+                // The wireless receiver sometimes refuses one while it is busy with the controller
+                for (var tries = 0; tries < 3 && !HidD_SetFeature(handle, report, (uint)report.Length); tries++) Thread.Sleep(5);
+            }
+        }
 
         /// <summary>The paths of the Steam Controller interfaces plugged in now.</summary>
         static List<string> Paths()
@@ -181,17 +228,22 @@ public static class SteamController
                 {
                     stream.ReadExactly(report);
                     var r = report.AsSpan(1);      // the first byte is the report number
-                    if (Parse(r) is { } state) (pad.Buttons, pad.Axes, pad.Hat) = state;
+                    if (Parse(r) is { } state)
+                    {
+                        (pad.Buttons, pad.Axes, pad.Hat) = state;
+                        // Shown to Windows as an Xbox controller where that is possible (VirtualPad.cs)
+                        VirtualPad.Feed(pad.Path, state.Buttons, state.Axes, state.Hat, Analog(r) ?? default);
+                    }
                     // With Steam running, nothing pressed means no state reports, only a status now and then
                     switch (Present(r))
                     {
                         case true: pad.Heard = Environment.TickCount64; break;
-                        case false: pad.Heard = 0; (pad.Buttons, pad.Hat) = ([], [0, 0]); break;
+                        case false: pad.Heard = 0; (pad.Buttons, pad.Hat) = ([], [0, 0]); VirtualPad.Drop(pad.Path); break;
                     }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or EndOfStreamException or OperationCanceledException) { }
-            finally { pad.Gone = true; handle.Dispose(); }       // unplugged
+            finally { pad.Gone = true; handle.Dispose(); VirtualPad.Drop(pad.Path); }       // unplugged
         }
 
         public static List<HostPad> Read()
@@ -199,7 +251,8 @@ public static class SteamController
             Scan();
             // A receiver with no controller switched on sends nothing; a controller sends a report at least once a second
             var now = Environment.TickCount64;
-            return [.. Pads.Values.Where(p => !p.Gone && p.Heard > 0 && now - p.Heard < 5000).OrderBy(p => p.Path, StringComparer.Ordinal)
+            // One showing as an Xbox controller is left out: the browser and the emulators see that one
+            return [.. Pads.Values.Where(p => !p.Gone && p.Heard > 0 && now - p.Heard < 5000 && !VirtualPad.Live(p.Path)).OrderBy(p => p.Path, StringComparer.Ordinal)
                 .Select((p, i) => new HostPad(i + 1, Name, p.Buttons, p.Axes, p.Hat, Direct: true, Vendor: "28de", Product: ProductOf(p.Path)))];
         }
     }

@@ -27,6 +27,7 @@ about mapping. All five steps of "Order to build it" are built; what is still op
 
 **A**: `index.html` gets a second top-level block, `<div id="manage" hidden>`, beside `#wrap`. A
 header button, **Emulators…**, swaps which of the two is shown; **Back to mapping** swaps back.
+(Since then the button has moved into the header's **Menu**, and the page has a **← Back** button.)
 Keep which view is open in the page's `state`, not in the address: the web host already uses the
 address's `#…` part for its key and reloads when it changes.
 

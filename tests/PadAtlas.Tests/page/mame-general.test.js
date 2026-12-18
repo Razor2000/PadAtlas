@@ -1,5 +1,5 @@
-// MAME's general controls (answered by mame-mock.js): changing one control, the walk-through,
-// the shared-input warning, analog controls and the mouse switch.
+// MAME's general controls (answered by mame-mock.js), on a device's own page: changing one control,
+// the walk-through, the shared-input warning, analog controls and the mouse switch.
 // MAME's general controls wait for Update: the change made last, and how many have been made
 const queued = () => Object.values(Object.values(state.pending)[0] || {});
 const last = () => queued().sort((a, b) => a.at - b.at).at(-1) || {}, writes = () => Math.max(0, ...queued().map(q => q.at));
@@ -10,11 +10,13 @@ T.equal('fourteen controls: stick, eight buttons, start and coin', 14, rows.leng
 T.equal('nothing is flagged as shared to begin with', 0, T.warnings().length);
 T.check('the pretend controller is MAME\'s first joystick', !!T.q('#panels .btn[data-a="joy1:b0"]'), 'no button drawn for joy1');
 
-await T.player(3); await T.tickAll();
-T.check('ticking the controller for player 3 fills player 3\'s controls from its buttons, and takes it off player 1\'s',
-        queued().some(q => q.token === 'P3_BUTTON1' && /JOYCODE_1_BUTTON1/.test(q.seq)) && queued().some(q => q.token === 'P1_BUTTON1' && !/JOYCODE_1/.test(q.seq)) && sent() === 0,
-        JSON.stringify(queued().slice(0, 4)));
-T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);       // the rest is about changing one control at a time
+T.check('the page is the controller\'s own, for player 1: both are named in the header and neither can be changed here',
+        /Player 1/.test(T.q('#who').textContent) && /Picade/.test(T.q('#who').textContent) && T.qa('#panels .panel').length === 1 && !T.q('#players') && !T.q('#deviceList'), T.q('#who').textContent);
+
+// The keyboard's own page, for player 3
+await T.show('kb', 3);
+T.check('opening the keyboard for player 3 shows the keyboard alone, and player 3\'s controls', /^Keyboard → MAME.*player 3$/.test(T.q('#mapTitle').textContent)
+        && T.qa('#panels .panel').length === 1 && !T.q('#panels .btn') && /Player 3/.test(T.q('#who').textContent) && sent() === 0 && queued().length === 0, T.q('#mapTitle').textContent);
 T.equal('player 3 uses the keyboard', 'Key Right Ctrl', T.cell('Button 1', 0));
 
 // one control: click it in the right-hand picture, press a key
@@ -30,24 +32,24 @@ T.check('and the bar says so', /MAME: 1 change waiting\. Player 3: Button 1\./.t
 T.equal('the list shows the new key', 'Key Y', T.cell('Button 1', 0));
 T.check('the bar closes', !T.bar().open && !document.body.classList.contains('picking'), 'still open');
 
-// one control: click its row, click a button in the picture of the controller
+// one control: on the controller's page, click its row, click a button in the picture of the controller
 // two controller buttons that none of this view's controls use, for any player, in what MAME reported
 const taken = JSON.stringify(data.fields.filter(f => new RegExp(typeDef().show).test(generic(f.token))).map(f => f.seq.standard));
 const [free, free2] = [...Array(16).keys()].reverse().filter(i => !new RegExp(`JOYCODE_1_BUTTON${i + 1}(?!\\d)`).test(taken));
 T.check('the fixture leaves two controller buttons unused', free2 !== undefined, taken);
-await T.open('Button 2');
+await T.show('joy1', 3); await T.open('Button 2');
 T.click(T.q(`#panels .btn[data-a="joy1:b${free}"]`)); await T.idle();
 T.equal('a clicked controller button is added, and the key is kept', `KEYCODE_RSHIFT OR JOYCODE_1_BUTTON${free + 1}`, last().seq);
 T.equal('and it is kept with the controller, for Button 2\'s role (north), so the next fill uses it', `b${free}`, (state.roles['1234:5678'] || {}).north);
-T.equal('the list shows both', `Key Right Shift, Button ${free + 1}`, T.cell('Button 2', 0));
+T.check('the list shows its button, and the key under other inputs', T.cell('Button 2', 0) === `Button ${free + 1}` && /Key Right Shift/.test(T.cell('Button 2', 3)), `${T.cell('Button 2', 0)} / ${T.cell('Button 2', 3)}`);
 
 // pressing a real button does the same
 await T.open('Button 4');
 const n = writes(); await T.press(free2); await T.until(() => writes() > n, 3000); await T.idle();
 T.check('a pressed controller button is saved', last().token === 'P3_BUTTON4' && last().seq === `JOYCODE_1_BUTTON${free2 + 1}`, JSON.stringify(last()));
 
-// removing one device's input
-await T.open('Button 2');
+// removing one device's input, on that device's page
+await T.show('kb', 3); await T.open('Button 2');
 T.click(T.q('#modalRemoves [data-remove="kb"]')); await T.idle();
 T.equal('Remove takes out only that device', `JOYCODE_1_BUTTON${free + 1}`, last().seq);
 
@@ -62,9 +64,9 @@ T.check('another player\'s key is warned about by name', /Key Left Ctrl already 
 T.click(T.q('#pickAnyway')); await T.idle();
 T.check('"Use it for both" saves it', writes() === before + 1 && /KEYCODE_LCONTROL/.test(last().seq), JSON.stringify(last()));
 T.check('the shared input is marked in the list', T.warnings().some(w => /Key Left Ctrl is also player 1's Button 1/.test(w)), T.warnings().join(' | '));
-await T.player(1);
+await T.show('kb', 1);
 T.check('and in the other player\'s list', T.warnings().some(w => /Key Left Ctrl is also player 3's Button 3/.test(w)), T.warnings().join(' | '));
-await T.player(3);
+await T.show('joy1', 3);
 
 // a control with several parts: each in turn
 T.click(T.q('#target #t-STICK')); await T.wait(80);
@@ -80,8 +82,8 @@ T.check('and clears the warning', T.bar().warn === '', T.bar().warn);
 for (let i = 0; i < 3; i++) { T.click(T.q('#pickSkip')); await T.wait(40); }
 T.check('skipping them all finishes with nothing saved', !T.bar().open && writes() === before && /Finished: 0 of 4 controls set\./.test(T.toast()), T.toast());
 
-// every control for the player
-T.click(T.q('#setAll')); await T.wait(80);
+// every control for the player, from the keyboard's page
+await T.show('kb', 3); T.click(T.q('#setAll')); await T.wait(80);
 T.equal('"Set all controls" starts at the first', 'Player 3, 1 of 14: Up', T.bar().title);
 T.key('KeyU'); await T.idle(); await T.wait(60);
 T.check('a choice is saved and it moves to the next', last().token === 'P3_JOYSTICK_UP' && last().seq === 'KEYCODE_U' && T.bar().title === 'Player 3, 2 of 14: Down', T.bar().title + ' ' + JSON.stringify(last()));
@@ -93,7 +95,7 @@ T.check('Esc stops', !T.bar().open && !document.body.classList.contains('picking
 T.equal('what was set stays set', 'Key U', T.cell('Up', 0));
 
 // the wheel: analog controls take the stick or the mouse, not a key
-await T.select('#typeSel', 'wheel'); await T.ready(); await T.player(1); await T.tickAll();
+await T.select('#typeSel', 'wheel'); await T.ready(); await T.show('kb', 1);
 T.check('the wheel view shows pedals and steering', /steering wheel and pedals, player 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => /analog axis$/.test(r.name)), T.q('#mapTitle').textContent);
 // Left Ctrl is Button 1 and the pedal's "press", and the arrow keys steer the paddle and the dial: MAME's own sharing.
 // The only mark is the one made above, between two buttons.
@@ -101,12 +103,13 @@ T.check('inputs MAME shares between kinds of control are not flagged', T.warning
 const axis = rows.find(r => /^Paddle.*analog axis$/.test(r.name)).name;
 await T.open(axis); before = writes();
 T.key('KeyU'); await T.idle();
-T.check('a key is refused for an analog axis', writes() === before && /analog axis needs the stick or mouse movement/.test(T.toast()), T.toast());
-await T.open(axis);
+T.check('a key is refused for an analog axis', writes() === before && /analog axis needs the stick, a trigger or mouse movement/.test(T.toast()), T.toast());
+await T.show('joy1', 1); await T.open(axis);
 T.stick('up'); await T.idle();
 T.check('a click on the top of the stick gives its up/down axis, the mouse kept', writes() > before && last().token === 'P1_PADDLE' && last().seq === 'MOUSECODE_1_XAXIS OR JOYCODE_1_YAXIS', JSON.stringify(last()));
 
 // the mouse switch
+await T.show('mouse', 1);
 await T.select('#panels [data-mousemode]', 'gun'); await T.idle();
 const call = CALLS[CALLS.length - 1];
 T.check('the mouse switch asks MAME to turn the light gun on', call.path === 'mame/mouse' && call.mode === 'gun' && call.game === '', JSON.stringify(call));
@@ -124,6 +127,14 @@ const batch = CALLS.slice(calls).filter(c => /^mame\/write/.test(c.path));
 T.check('Update writes them all in one MAME run', batch.length === 1 && batch[0].path === 'mame/writegeneral' && batch[0].writes.length === waitingNow
         && batch[0].writes.some(w => w.token === 'P3_BUTTON1' && w.seq === 'KEYCODE_Y'), JSON.stringify(batch).slice(0, 300));
 T.check('then nothing waits and the bar says MAME is up to date', queued().length === 0 && /MAME is up to date\./.test(T.q('#changes').textContent), T.q('#changes').textContent);
+
+// A controller that isn't connected is no change made outside: MAME can't say what its inputs were
+// (it reads them as unknown), so what PadAtlas wrote for one MAME doesn't list is left out
+const kept = Object.keys(state.written)[0], wroteB1 = state.written[kept]['P3_BUTTON1 standard'];
+state.written[kept]['P3_BUTTON1 standard'] = wroteB1 + ' OR JOYCODE_5_BUTTON1';
+await T.select('#typeSel', 'arcade'); await T.ready(); await T.wait(60);
+T.check('an input of a controller that is not connected is not called a change made outside', /MAME is up to date\./.test(T.q('#changes').textContent), T.q('#changes').textContent);
+state.written[kept]['P3_BUTTON1 standard'] = wroteB1;
 
 // A change made in MAME itself is noticed: here, what PadAtlas wrote no longer matches what MAME has
 const folder = Object.keys(state.written)[0];

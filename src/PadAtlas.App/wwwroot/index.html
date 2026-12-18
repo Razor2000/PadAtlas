@@ -11,22 +11,39 @@
 <body>
 <header>
   <h1>PadAtlas</h1>
-  <span id="status"><span class="dot" id="dot"></span><span id="statusText" role="status">Press any button on your controller to connect it</span></span>
+  <!-- The emulator chosen here is the one both screens show and change -->
+  <span id="emuBox" class="mainonly">
+    <select id="targetSel" title="Emulator" aria-label="Emulator">
+      <option value="mame">MAME</option>
+      <option value="dolphin">Dolphin</option>
+    </select>
+    <select id="versionSel" title="Installed version" aria-label="Installed version"></select>
+    <select id="typeSel" title="Controller type" aria-label="Controller type"></select>
+    <span id="gameBox">
+      <input id="gameInput" list="gameList" aria-label="MAME game, by its short name" placeholder="game, e.g. sf2ce" spellcheck="false" autocomplete="off">
+      <datalist id="gameList"></datalist>
+      <button class="small" id="gameLoad">Load</button>
+    </span>
+  </span>
+  <!-- On a device's own page: the player it is being set up for, which is not changed there -->
+  <span id="who" class="mainonly"></span>
   <span class="spacer"></span>
-  <label class="toggle mainonly"><input type="checkbox" id="hideUnconfirmed"> Hide buttons not pressed yet</label>
-  <label class="toggle mainonly"><input type="checkbox" id="showLines" checked> Show lines</label>
-  <button class="small mainonly" id="resetFound">Start detection again</button>
-  <button class="small mainonly" id="resetLayout">Reset layout</button>
-  <label id="themeBox">Theme
-    <select id="themeSel"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-  </label>
-  <button class="small" id="manageToggle" title="Where each emulator is installed">Emulators…</button>
+  <div id="menuBox">
+    <button class="small" id="menuToggle" aria-haspopup="true" aria-expanded="false" aria-controls="menu"></button>
+    <div id="menu" hidden>
+      <label id="themeBox">Theme
+        <select id="themeSel"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      </label>
+      <button class="small" id="manageToggle"></button>
+      <button class="small" id="aboutOpen"></button>
+    </div>
+  </div>
 </header>
 <div id="changes" role="region" aria-label="Changes waiting for Update" aria-live="polite" hidden></div>
 
 <!-- The Emulators page: which emulators are set up and where. Shown instead of the mapping page below. -->
 <div id="manage" hidden>
-  <div class="colhead"><h2>Emulators</h2><span class="sub">Where each one is installed on this computer</span></div>
+  <div class="colhead"><button class="small" id="manageBack"></button><h2>Emulators</h2><span class="sub">Where each one is installed on this computer</span></div>
   <div class="card">
     <div id="emulators"></div>
   </div>
@@ -65,7 +82,9 @@
 </div>
 
 <div id="home">
-  <div class="colhead" id="homeEmu"><h2 id="homeEmuHead"></h2><span id="homeEmuSlot"></span><span class="sub" id="homeEmuHint"></span></div>
+  <div id="homeMsg"></div>
+  <!-- A Steam Controller that can be, or is, shown to Windows as an Xbox controller (js/xbox.js) -->
+  <div id="xboxBar" role="status" hidden></div>
   <div id="homeCols"><svg id="homeLines" aria-hidden="true"></svg>
     <section>
       <div class="colhead"><h2 id="homeDevHead"></h2><span class="sub" id="homeDevHint"></span></div>
@@ -78,29 +97,15 @@
   </div>
 </div>
 
+<!-- One device's own page: its picture on the left, what it drives for its player on the right -->
 <div id="wrap">
   <div id="cols">
     <section id="left">
-      <div class="colhead"><button class="small" id="toPlayers"></button><h2>My devices</h2><span class="sub" id="detailHint"></span></div>
-      <div id="deviceList" role="group"></div>
+      <div class="colhead"><button class="small" id="toPlayers"></button><span class="sub" id="detailHint"></span></div>
       <div id="panels"></div>
     </section>
     <section id="right">
-      <div class="colhead">
-        <h2>Acts as</h2>
-        <select id="targetSel" title="Emulator" aria-label="Emulator">
-          <option value="mame">MAME</option>
-          <option value="dolphin">Dolphin</option>
-        </select>
-        <select id="versionSel" title="Installed version" aria-label="Installed version"></select>
-        <select id="typeSel" title="Controller type" aria-label="Controller type"></select>
-        <span id="gameBox">
-          <input id="gameInput" list="gameList" aria-label="MAME game, by its short name" placeholder="game, e.g. sf2ce" spellcheck="false" autocomplete="off">
-          <datalist id="gameList"></datalist>
-          <button class="small" id="gameLoad">Load</button>
-        </span>
-        <span id="playerBox"><span id="playerLabel">Player</span><span id="players" role="group" aria-labelledby="playerLabel"></span></span>
-      </div>
+      <div class="colhead"><h2>Acts as</h2></div>
       <div id="target" role="group" aria-label="Picture of the controller the emulator sees. Every control in it is also in the list of mappings below."></div>
     </section>
   </div>
@@ -110,7 +115,7 @@
     <div class="card">
       <div class="maphead"><h3 id="mapTitle">Mappings</h3>
         <button class="small" id="setAll" title="Goes through every control for this player in turn and asks you to press or click the input for each">Set all controls…</button></div>
-      <p class="maphint">To change one control, click it in the picture above or in this list, then press the input you want or click it on the left.</p>
+      <p class="maphint" id="mapHint"></p>
       <table aria-labelledby="mapTitle"><thead><tr><th scope="col">From</th><th><span class="sr">drives</span></th><th scope="col">Becomes</th><th scope="col">Other inputs</th><th><span class="sr">Change</span></th></tr></thead><tbody id="mapRows"></tbody></table>
     </div>
     <div>
@@ -141,6 +146,13 @@
     </div>
   </div>
 </div>
+<!-- Learning the keys a controller sends (js/learn.js) -->
+<dialog id="learn" aria-labelledby="learnTitle" aria-describedby="learnText">
+  <h3 id="learnTitle"></h3>
+  <p id="learnText"></p>
+  <ul id="learnList"></ul>
+  <div class="buttons"><span id="learnCount" role="status"></span><button class="small primary" id="learnDone"></button></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <div id="announce" class="sr" aria-live="polite"></div>
 

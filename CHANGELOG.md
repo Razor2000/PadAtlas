@@ -8,6 +8,40 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- A Steam Controller can be taken over and shown to Windows as an
+  Xbox 360 controller while PadAtlas is open, so emulators get it as a controller with an analog
+  stick and triggers, and there are no keys to learn. PadAtlas tells the controller to stop typing
+  and moving the mouse meanwhile, and lets it again when it closes or Steam starts. It is a choice,
+  offered in a bar on the players screen when a Steam Controller is found and kept in the settings:
+  with Steam running the bar asks for Steam to be closed and it switches once Steam has gone, and
+  the same bar gives the controller back. It needs the ViGEmBus driver; without it the bar says so,
+  and its button opens the driver's download page in your browser.
+- An Xbox controller's buttons are written to MAME under MAME's own names for them (Start and Back
+  are START and SELECT, the stick clicks buttons 7 and 8, the triggers sliders 1 and 2), so Update
+  no longer fails on them. A button MAME doesn't list for a controller is left alone and named in
+  the message. MAME is read again when a Steam Controller becomes an Xbox controller or is given
+  back, as it numbers and names the controllers.
+- Changes left waiting for Update are made again when a fresh read of MAME shows they name inputs it
+  doesn't list for that controller, so an update MAME refused isn't sent again unchanged. An input
+  of a device that isn't connected, which MAME drops when it is written back, no longer makes
+  Update fail.
+- The in-game overlay, shown when a game starts, now stays until Left and Button 1, or Buttons 1
+  and 2, are held for two seconds, where it used to go after ten. A game with neither still goes
+  by the clock. It also draws the controller that drives the game, where it always drew the first
+  one MAME lists, and knows an Xbox controller's buttons, so they light up when pressed. Where a
+  game takes the stick itself (a wheel or a paddle on it), the stick's box shows how far it is
+  pushed: one, two or three bars. Add the
+  overlay again from the Emulators page to get this.
+- An Xbox controller has a layout of its own (`config/controllers/xbox-controller.json`), used on
+  its page and by the in-game overlay; a Steam Controller taken over as one gets it too.
+- On MAME's arcade type a game controller is filled in its own order (Button 1 is A, then B, X, Y,
+  the shoulders and the triggers), as MAME itself has them. An arcade stick, a controller whose
+  file says `"form": "stick"`, keeps the fight-stick rows (the type's `stickDefaults`).
+- Linking a controller to a player on MAME's steering wheel type fills the steering and the pedals
+  too: the stick's left and right steer, the right trigger is the accelerator and the left the
+  brake, with the four face buttons, Start and Coin. A type's "defaults" can now give an analog
+  control the stick or a trigger ("axis:x", "axis:y", "axis:rt", "axis:lt"). The axis is written under
+  the name MAME already uses for that control, with the controller's number.
 - The MAME overlay lights up each button while it is held and shows which way the stick is pushed.
   A button also lights up when the mouse or a key mapped to the same game input is pressed, and the
   top line names that input and everything mapped to it.
@@ -16,9 +50,9 @@ What changed in each version, for people who use PadAtlas. The format follows
 - Valve's Steam Controller is found on Windows even when Steam isn't running, with its own layout
   and button names. PadAtlas reads it itself. Emulators see it as a controller only when Steam
   starts them; otherwise, while Steam runs, they get the keys its desktop layout sends.
-- A controller can be given a name of your own: the ✎ beside it in "My devices". The name it
-  reports is shown under yours.
-- A controller's row in "My devices" lights up while anything on it is pressed, so you can tell
+- A controller can be given a name of your own: the ✎ beside its name on its own page. The name it
+  reports is shown beside yours on the players screen.
+- A controller's row on the players screen lights up while anything on it is pressed, so you can tell
   which row is which controller.
 - PadAtlas opens on a players screen: every controller on the left, one column of players on the
   right (one for each player the chosen emulator has: the players MAME lists controls for, or the
@@ -30,11 +64,13 @@ What changed in each version, for people who use PadAtlas. The format follows
   controller for each player: linking one takes any other controller off that player. The
   keyboard and the mouse are listed apart, as they often drive several players; their lines are
   thinner and grey.
-  "Swap players 1 and 2" swaps their controllers. Clicking a controller or a player opens the
-  buttons and the lines for that player, and "← Players" goes back. "Playing in" at the top chooses
-  the emulator and controller type, the same lists as the detailed view's: linking fills that
-  emulator's controls and Update writes them. Switching to another emulator while changes wait
-  asks first, since they would be lost. A controller moved back to a player it left, or players
+  "Swap players 1 and 2" swaps their controllers. Linking a controller also takes its buttons off
+  every other player's controls, so pressing it drives its own player alone. Clicking a controller
+  opens its own page: that one device, and what it drives for the player it is linked to, with
+  "← Players" to go back. The player isn't changed there, and a device with no player has no page
+  yet. The emulator and controller type are chosen beside the name at the top of both screens:
+  linking fills that emulator's controls and Update writes them. Switching to another emulator while
+  changes wait asks first, since they would be lost. A controller moved back to a player it left, or players
   swapped twice, puts back exactly what was there, so nothing is left waiting.
 - Changes to MAME's general controls wait for you to click **Update MAME**, in a bar under the
   header, instead of each starting MAME as it is made. The bar says what is waiting, by player;
@@ -61,12 +97,32 @@ What changed in each version, for people who use PadAtlas. The format follows
   is kept with the controller and used the next time it fills a player. A Steam Controller fills
   them with the keys its buttons send, leaving out a button whose key isn't learnt yet or that sends
   a key MAME keeps for itself, such as Esc.
+- Linking a controller that sends keys, with buttons whose keys aren't known yet, first opens a box
+  that asks for them: it lists the buttons the emulator's controls use and shows the key each sends
+  as you press it. "Learn its keys…" under the controller's picture opens it again.
 
 ### Changed
 
-- "My devices" is a plain scrolling list. Each player has its own devices: ticking one there adds it
-  to the player on show, and a controller another player had moves over. What was ticked before
-  is player 1's.
+- The players screen is quieter. The keyboard is no longer a device shared between players: each
+  player's card has a **Keys** entry that opens that player's own keys. The mouse is listed only
+  where it is used (the light gun type, or a game that has it with MAME's mouse switched on), as
+  MAME puts its buttons on player 1 for every game. A Steam Controller and the Xbox controller it
+  is shown as appear once, and inputs of a controller that isn't connected no longer count as
+  settings changed outside PadAtlas.
+- The top of the window is the name, the emulator and a **Menu**. The theme, the Emulators page and
+  About are in the menu. "Press any button to connect", "Hide buttons not pressed yet" and "Show
+  lines" are gone: every button a controller has is drawn and can be mapped, and the lines are
+  always drawn. "Reset layout" and "Start detection again" are under a controller's picture on its
+  own page, and act on that controller alone.
+- The list of ticked devices and the player buttons are gone from the mapping page. It is one
+  device's page for one player, opened from the players screen; what other devices drive the same
+  control is listed under "Other inputs".
+- While an emulator's controls are being read (at the start, or after choosing another emulator or
+  controller type), what is on show is greyed and can't be clicked, as it is about to be replaced.
+- Who plays with what is kept for each emulator and controller type (and each MAME game), instead
+  of as one list for all of them. A mouse that aims the light gun is no longer shown under that
+  player on the arcade stick, where it drives nothing. What was linked before stays with the
+  emulator and type that were on show; the others are read from their own controls.
 - A controller is known by its USB vendor and product IDs, not by its place in Windows' list, so
   where you put its buttons, the buttons found by pressing and whether it is picked stay with it
   when controllers are plugged in in a different order. What was saved before is moved across
@@ -74,6 +130,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Fixed
 
+- Taking a controller that sends keys off a player no longer takes that player's own keys with it
+  (a Steam Controller sends the arrow keys, which are also player 1's keys).
+- An arcade stick linked on the wheel type gets two buttons that press the pedals, as it has no
+  triggers; a controller linked on the light gun type gets Start and Coin.
+- A controller whose layout was moved by hand is filled when it is linked. The file PadAtlas saves
+  for the moved layout doesn't say what the buttons are for, and linking then filled nothing.
 - A Steam Controller with nothing pressed no longer drops out of "My devices" after a few seconds
   while Steam is running.
 - A Steam Controller no longer takes the place of another controller that MAME lists but that

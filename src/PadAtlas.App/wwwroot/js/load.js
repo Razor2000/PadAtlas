@@ -1,5 +1,7 @@
 // ---- Loading ---------------------------------------------------------------------------------
 import { api } from './api.js';
+import { rebuild } from './automap.js';
+import { capture, closeCapture } from './capture.js';
 import { cfg, emuDef, general, setConfig } from './config.js';
 import { refreshDevices, useDirect, useHost, watchDirect, watchHost } from './devices.js';
 import { has, mameGame } from './mame.js';
@@ -7,11 +9,22 @@ import { renderDevices } from './panels.js';
 import { setGeneral, setPad } from './pending.js';
 import { emu, message, render } from './render.js';
 import { data, state } from './state.js';
+import { t } from './text.js';
 import { $, esc, short, toast } from './util.js';
 
 export let loads = 0;
+// While an emulator's controls are being read, what is on show is about to be replaced: it is greyed
+// and can't be clicked or reached with the keyboard, so nothing is changed on the strength of it.
+// The header stays in use, to choose another emulator meanwhile.
+const STALE = ['changes', 'homeCols', 'left', 'below'];
+function setLoading(on) {
+  document.body.classList.toggle('loading', on);
+  for (const id of STALE) { $(id).inert = on; $(id).setAttribute('aria-busy', String(on)); }
+}
 export async function loadTarget() {
   const mine = ++loads;       // a later load makes this one's answer stale
+  if (capture) closeCapture();
+  setLoading(true);
   data.fields = null; data.pad = null; render();
   try {
     // Nothing set up yet (a first run, or the last copy was removed): one thing to do, and a button for it
@@ -24,7 +37,8 @@ export async function loadTarget() {
       const r = await api('mame/read', { game: mameGame() });
       if (mine !== loads) return;
       if (!r.fields.length) return message(general() ? 'MAME reported no controls.' : `"${state.game}" has no player controls.`);
-      setGeneral(r.fields); data.mameDevices = r.devices || null;      // with the changes waiting for Update on top
+      data.mameDevices = r.devices || null;
+      setGeneral(r.fields);      // with the changes waiting for Update on top
     } else {
       const def = emuDef(state.target);
       if (!def.adapter) return message('No emulators are set up. Check the config folder (see the Emulators page).', true, true);
@@ -33,8 +47,13 @@ export async function loadTarget() {
       if (mine !== loads) return;
       setPad(pad);       // with the changes waiting for Update on top
     }
-    refreshDevices(); renderDevices(); render();
+    refreshDevices();
+    // Changes waiting since before this read may name inputs MAME doesn't have (automap.js)
+    if (state.target === 'mame' && rebuild()) toast(t('changes.rebuilt'));
+    renderDevices(); render();
   } catch (e) { if (mine === loads) message(e.message, true); }
+  // Drawn again once it is over: which screen shows is only settled then (players.js)
+  finally { if (mine === loads) { setLoading(false); renderDevices(); render(); } }
 }
 export async function init() {
   let failure = null;

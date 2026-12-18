@@ -17,9 +17,10 @@ remapping, key bindings or binds) between a gamepad, joypad, arcade stick, keybo
 the controls of MAME, Dolphin and RetroArch. The name is "pad", the short word for a game
 controller in much of the world, and "atlas", a book of maps.
 
-Your devices are on the left: game controllers, the keyboard and the mouse, ticked from a list. The
+PadAtlas opens on your controllers and the players they play as. Click one to open its own page: the
+device is on the left (a game controller, the keyboard or the mouse). The
 controller the emulator thinks it has (an arcade panel, a steering wheel and pedals, a light gun, a
-GameCube pad) is on the right, for player 1 to 4. Lines join each of your buttons and keys to the
+GameCube pad) is on the right, for the player it plays as. Lines join each of your buttons and keys to the
 control it drives, and both ends light up when you press it. The mappings are read live from each
 emulator's own settings. Click a control to change it, then press the input you want or click it in
 the picture of your device; "Set all controls…" asks for each of a player's controls in turn.
@@ -41,15 +42,16 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 
 - **Starts from the players.** The first screen lists your controllers, each with the player it
   plays as, and the players with their controllers. Pick a player on a controller's row or drag it
-  onto a player, and swap players 1 and 2 in one click. A controller or a player opens its buttons.
+  onto a player, and swap players 1 and 2 in one click. Its buttons are set up for that player and
+  taken off the others. Click a controller to open its own page and change its buttons.
 - **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
   and you can drag them to where they sit on your real controller.
 - **Shows the real mapping.** For MAME it asks MAME itself for a game's controls, so it sees the
   built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini`.
 - **Uses several devices at once.** A player can have a controller, the keyboard and the mouse, for
-  example mouse and keyboard for a light-gun game. Each of its devices gets its own panel.
-- **Changes one mapping.** Click a control in the right-hand picture or in the list. A bar docks at
-  the bottom and the control pulses. Then either use the input (press a button, move the stick,
+  example mouse and keyboard for a light-gun game. Each of its devices has its own page.
+- **Changes one mapping.** On a device's page, click a control in the right-hand picture or in the list. A bar docks at
+  the bottom and the control pulses. Then either use the input on that device (press a button, move the stick,
   press a key, click a mouse button) or click it in the left-hand picture of your device. It
   replaces what that one device does for the control and leaves the others alone. For MAME you can
   apply it to one game or to all games. A control with several parts, such as the stick, asks for
@@ -81,6 +83,16 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   Controller as the keys Steam's desktop layout sends. PadAtlas learns which key each button sends
   as you press it, draws the lines from the button, maps a control when you press the button,
   and fills a player's controls with the keys its buttons send when it is linked to that player.
+- **Or takes a Steam Controller over and shows it to emulators as an Xbox controller.** With the
+  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) installed, a bar on the players
+  screen offers it when a Steam Controller is found; without the driver, the bar's button opens
+  that page. If Steam is running it asks for Steam to be
+  closed, and switches once it has gone. Then
+  PadAtlas reads the controller itself and feeds an Xbox 360 controller that Windows, and so every
+  emulator, sees: analog stick and triggers, the right pad as the right stick, the left pad as the
+  d-pad, and no keys to learn. The same bar gives it back. It lasts while PadAtlas is open, the
+  two grips at the back have no Xbox button, and the driver is no longer being updated by its
+  author (1.22.0 is the last release).
 - **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
   at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
 - **Draws the right controller.** No game is special-cased. MAME labels every input with a generic
@@ -92,7 +104,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   folder before every change, and the Emulators page lists those copies with a **Restore** button.
   The newest 50 of each file are kept.
 - **Keeps set-up out of the way.** Where each emulator is installed is on a page of its own,
-  behind the **Emulators…** button, so the main screen is only about mapping. There you add a
+  under **Menu**, **Emulators…**, so the main screen is only about mapping. There you add a
   copy, choose which copy is in use, or remove one (PadAtlas forgets the folder; nothing is
   deleted). The main screen's list offers only the emulators that are set up.
 - **Finds your emulators.** On that page, **Find emulators** looks at the ones running now, the
@@ -148,14 +160,16 @@ finding emulators) are skipped on other systems, and a config file can give othe
 ## Inside MAME: the controls overlay
 
 PadAtlas can add a small plugin to MAME that draws your controller over the game, each button
-labelled with what it does in the game that is running. Click **Emulators…** at the top of the
+labelled with what it does in the game that is running. Click **Menu**, then **Emulators…**, at the top of the
 window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** takes it out again.
 
-- It shows for 10 seconds when a game starts. To change that, press Tab in a game and open
-  Plugin Options, PadAtlas controls: when a game starts, always or off, how many seconds, and
+- It shows when a game starts and stays until someone holds Left and Button 1, or Buttons 1 and 2,
+  for two seconds; its top line says so. A game with neither closes it after 10 seconds. To change
+  when it shows, press Tab in a game and open
+  Plugin Options, PadAtlas controls: when a game starts, always or off, those seconds, and
   "Show now".
 - The labels are asked of MAME as the game runs, so they are the mappings in use, including a
-  game's own. It shows the first controller.
+  game's own. It shows the controller that drives the most of the game, player 1's controls first.
 - The stick's box is named after what it moves in the game ("Stick", "Lightgun", "Paddle") and
   has the same line a player, saying what they move it with: "Mouse", "Arrow keys", "R F D G keys".
   Anything else the stick does, such as a pedal on up, is listed under it. A "Mouse" line lights

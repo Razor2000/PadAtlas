@@ -1,9 +1,11 @@
 // One MAME game (answered by mame-mock.js). The page is opened with #game=sf2ce.
 const last = () => CALLS[CALLS.length - 1];
-await T.ready(); await T.tickAll();
+await T.ready(); await T.show('kb', 1);
 T.check('a game named in the address opens', /sf2ce, player 1$/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
 T.check('controls have the game\'s own names', T.row('Jab Punch') >= 0 && T.row('Roundhouse Kick') >= 0, rows.map(r => r.name).join(', '));
-T.check('only the players the game has are offered', !T.q('#players [data-player="2"]').disabled && T.q('#players [data-player="3"]').disabled, 'player buttons wrong');
+T.click(T.q('#toPlayers')); await T.wait(100);
+T.equal('the players screen has a card for each player the game has, and no more', 2, T.qa('#homePlayers .pcard').length);
+await T.show('kb', 1);
 
 await T.open('Jab Punch');
 T.check('a game\'s change can be for this game or all games', T.q('#scopeRow').style.display !== 'none' && T.q('#scopeSel').value === 'game', 'scope choice missing');
@@ -21,7 +23,7 @@ T.key('KeyU'); await T.wait(120);
 T.check('the shared-input warning works in a game', /Key U already drives Jab Punch\./.test(T.bar().warn), T.bar().warn);
 T.key('Escape'); await T.wait(60);
 
-await T.player(2);
+await T.show('kb', 2);
 T.check('player 2 has its own controls', /sf2ce, player 2$/.test(T.q('#mapTitle').textContent) && T.row('Jab Punch') >= 0, T.q('#mapTitle').textContent);
 
 T.q('#gameInput').value = 'nosuchgame'; T.click(T.q('#gameLoad'));

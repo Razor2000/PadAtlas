@@ -3,9 +3,9 @@
 await T.ready();
 const offered = () => T.qa('#targetSel option').map(o => o.value).join(' ');
 T.equal('only the emulators that are set up are offered, then the Emulators page', 'dolphin retroarch __manage', offered());
-T.check('and the first of them is shown, not MAME, which has no folder', state.target === 'dolphin' && /^My devices → Dolphin/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
+T.check('and the first of them is shown, not MAME, which has no folder', state.target === 'dolphin' && /^Test Pad → Dolphin/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
 
-// Where emulators are installed is a page of its own, opened from the header or the end of that list
+// Where emulators are installed is a page of its own, opened from the menu or the end of that list
 T.check('the mapping page has no list of emulators', T.q('#manage').hidden && !T.q('#wrap #emulators'), 'the list is showing');
 await T.select('#targetSel', '__manage');
 T.check('"Manage emulators…" opens the Emulators page', !T.q('#manage').hidden && getComputedStyle(T.q('#wrap')).display === 'none' && T.qa('#emulators .emu').length >= 3, T.qa('#emulators .emu').length + ' emulators listed');
@@ -19,7 +19,7 @@ T.click(copies('dolphin')[0]); await T.until(() => !copies('dolphin').length);
 T.check('a removed emulator leaves the list and the next one is shown', offered() === 'retroarch __manage' && state.target === 'retroarch', offered() + ' / ' + state.target);
 T.click(copies('retroarch')[0]); await T.until(() => !copies('retroarch').length);
 T.click(T.q('#manageToggle')); await T.wait(60);
-T.check('the header button goes back to mapping', T.q('#manage').hidden && getComputedStyle(T.q('#wrap')).display !== 'none', 'still on the Emulators page');
+T.check('the menu\'s button goes back to mapping', T.q('#manage').hidden && getComputedStyle(T.q('#wrap')).display !== 'none', 'still on the Emulators page');
 await T.until(() => T.q('#target .msg [data-manage]'));
 T.check('with nothing set up the page says so', /No emulator is set up yet/.test(T.q('#target .msg').textContent) && offered() === ' __manage', T.q('#target .msg').textContent + ' / ' + offered());
 T.click(T.q('#target .msg [data-manage]')); await T.wait(60);
@@ -44,7 +44,7 @@ T.check('a chosen folder sets an emulator up too, and the search list follows', 
 T.key('Escape'); await T.wait(60);
 T.check('Esc goes back to mapping', T.q('#manage').hidden, 'still on the Emulators page');
 
-await T.select('#targetSel', 'dolphin'); await T.ready(); await T.tickAll();
+await T.select('#targetSel', 'dolphin'); await T.ready(); await T.show('kb', 1);
 // Each change waits for Update; here each is written straight after, so each keeps a backup
 const update = async () => { T.click(T.q('#changes [data-changes="update"]')); await T.until(() => /Dolphin is up to date/.test(T.q('#changes').textContent) && !busy, 5000); };
 T.check('Dolphin shows port 1 of a GameCube controller', /Dolphin.*GameCube controller, port 1$/.test(T.q('#mapTitle').textContent), T.q('#mapTitle').textContent);
@@ -56,10 +56,12 @@ T.check('the first device mapped becomes the port\'s own', /This port's own devi
 await update();
 T.equal('Update writes it, and the bar says Dolphin is up to date', 'Dolphin is up to date.', T.q('#changes').textContent.trim());
 
+await T.show('joy1', 1);
 await T.open('B'); T.click(T.q('#panels .btn[data-a="joy1:b2"]')); await T.idle();
 T.equal('a clicked controller button is saved and read back', 'Button 3', T.cell('B', 0));
 await update();
 
+await T.show('kb', 1);
 await T.open('X'); T.key('KeyX'); await T.wait(120);
 T.check('the same key for a second control is warned about', /Key X already drives A\./.test(T.bar().warn) && T.cell('X', 0) === 'nothing', T.bar().warn);
 T.click(T.q('#pickAnyway')); await T.idle();
@@ -70,6 +72,7 @@ await T.open('A'); T.click(T.q('#modalRemoves [data-remove="kb"]')); await T.idl
 T.check('Remove empties the control and the marks go', T.cell('A', 0) === 'nothing' && T.warnings().length === 0, T.cell('A', 0) + ' ' + T.warnings().join(' | '));
 await update();
 
+await T.show('joy1', 1);
 T.click(T.q('#setAll')); await T.wait(80);
 T.equal('"Set all controls" names the port', 'Port 1, 1 of ' + rows.length + ': Main stick up', T.bar().title);
 T.stick('up'); await T.idle(); await T.wait(60);
@@ -78,17 +81,16 @@ T.click(T.q('#modalCancel')); await T.wait(60);
 T.check('Stop closes the bar', !T.bar().open, 'still open');
 await update();
 
-await T.player(2); await T.until(() => /port 2$/.test(T.q('#mapTitle').textContent), 5000);
-T.check('port 2 is read on its own and says nothing is plugged in', rows.every(r => !r.alts.length) && /Port 2 has no controller plugged in yet/.test(T.q('#about').textContent), T.q('#about').textContent);
-await T.tickAll(); await T.wait(250);
-T.check('ticking the controller for port 2 fills port 2 from its buttons (A is the bottom one) and takes it off port 1, waiting for Update',
-        T.cell('A', 0) === 'Button 1' && /fills Player 2/.test(T.toast()) && /Player 1: [^.]*\bB\b/.test(T.q('#changes').textContent) && /Player 2: [^.]*Device/.test(T.q('#changes').textContent),
-        `${T.cell('A', 0)} | ${T.toast()} | ${T.q('#changes').textContent}`);
+// Linking is done on the players screen: picking port 2 for the controller
+await T.link('1234:5678', 2); await T.show('joy1', 2); await T.until(() => /port 2$/.test(T.q('#mapTitle').textContent), 5000);
+T.check('port 2 is read on its own and says nothing is plugged in', /Port 2 has no controller plugged in yet/.test(T.q('#about').textContent), T.q('#about').textContent);
+T.check('picking port 2 for the controller fills port 2 from its buttons (A is the bottom one) and takes it off port 1, waiting for Update',
+        T.cell('A', 0) === 'Button 1' && /Player 1: [^.]*\bB\b/.test(T.q('#changes').textContent) && /Player 2: [^.]*Device/.test(T.q('#changes').textContent),
+        `${T.cell('A', 0)} | ${T.q('#changes').textContent}`);
 T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);
-await T.player(1); await T.until(() => /port 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => r.alts.length), 5000);
-await T.tickAll(); await T.wait(250);
-T.click(T.q('#changes [data-changes="discard"]')); await T.wait(60);
-await T.player(1); await T.until(() => /port 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => r.alts.length), 5000);
+T.click(T.q('#toPlayers')); await T.wait(200);
+T.check('Discard puts the controller back on port 1, where its buttons still are', state.players[1].includes('1234:5678') && !(state.players[2] || []).includes('1234:5678'), JSON.stringify(state.players));
+await T.show('joy1', 1); await T.until(() => /port 1$/.test(T.q('#mapTitle').textContent) && rows.some(r => r.alts.length), 5000);
 T.equal('port 1 still has what was saved', 'Button 3', T.cell('B', 0));
 
 T.click(T.q('#panels [data-savelayout]'));
@@ -109,7 +111,7 @@ T.equal('an emulator with no folder yet stays out of the main list', 'dolphin re
 T.click(T.q('#cfgReload')); await T.until(() => /Config files reloaded/.test(T.toast()));
 T.check('"Reload config files" reads them again and keeps what was added', listed() && !T.q('#cfgProblems').textContent, T.q('#cfgProblems').textContent);
 T.click(T.q('#manageToggle')); await T.wait(60);
-T.check('and the mapping page is as it was', /^My devices → Dolphin.*port 1$/.test(T.q('#mapTitle').textContent) && T.cell('B', 0) === 'Button 3', T.q('#mapTitle').textContent);
+T.check('and the mapping page is as it was', /→ Dolphin.*port 1$/.test(T.q('#mapTitle').textContent) && T.cell('B', 0) === 'Button 3', T.q('#mapTitle').textContent);
 
 // Backups and About are on the Emulators page. Every change above kept a copy of GCPadNew.ini, and
 // the oldest of them is the file as it was after the first change: A on Key X and nothing else.
@@ -127,11 +129,13 @@ T.equal('a restore keeps a copy of the file as it was just before', copies0 + 1,
 T.check('About says the version, the licence and where the log is', /^PadAtlas \d+\.\d+\.\d+.*web host.*MIT licence.*Log files: .*logs$/.test(T.q('#aboutText').textContent), T.q('#aboutText').textContent);
 T.click(T.q('#diagCopy')); await T.until(() => !T.q('#diagText').hidden, 5000);
 T.check('"Copy diagnostics" shows what a bug report needs', /^PadAtlas \d[\s\S]*Dolphin: version[\s\S]*Recent log:[\s\S]*restored /.test(T.q('#diagText').value), T.q('#diagText').value);
-T.click(T.q('#manageToggle')); await T.ready(); await T.tickAll();
+T.click(T.q('#manageToggle')); await T.ready();
+await T.show('kb', 1);
 T.check('and the mapping page shows the restored file: A on Key X, B on nothing', T.cell('A', 0) === 'Key X' && T.cell('B', 0) === 'nothing', T.cell('A', 0) + ' / ' + T.cell('B', 0));
 
 // The newest copy is the file as it was just before that restore, so restoring it undoes the restore
 T.click(T.q('#manageToggle')); await T.until(() => T.qa('#backupList .bk').length === copies0 + 1);
 T.click(T.q('#backupList [data-restore]')); await T.until(() => T.qa('#backupList .bk').length === copies0 + 2, 5000);
-T.click(T.q('#manageToggle')); await T.ready(); await T.tickAll();
+T.click(T.q('#manageToggle')); await T.ready();
+await T.show('joy1', 1);
 T.equal('restoring the newest copy undoes a restore', 'Button 3', T.cell('B', 0));

@@ -30,6 +30,8 @@ public class ControllerDef
     /// these and an emulator type's "defaults".
     /// </summary>
     public Dictionary<string, JsonElement> Roles { get; set; } = new();
+    /// <summary>"stick" for an arcade stick and its buttons, whose buttons are laid out in rows; a game controller otherwise. An emulator type can fill the two differently ("stickDefaults").</summary>
+    public string? Form { get; set; }
 }
 
 public class VersionDef
@@ -102,6 +104,10 @@ public class TypeDef
     /// ("BUTTON1", "START"). "JOYSTICK" stands for its four directions.
     /// </summary>
     public Dictionary<string, string> Defaults { get; set; } = new();
+    /// <summary>The same, for a controller whose "form" is "stick", where that differs: a fight stick's rows of punches and kicks.</summary>
+    public Dictionary<string, string> StickDefaults { get; set; } = new();
+    /// <summary>Whether the type is played with the mouse (a light gun aimed by it), so the players screen lists the mouse.</summary>
+    public bool Mouse { get; set; }
     // "ini" adapter: where the settings are and the controls in them
     public string? File { get; set; }
     public string? Section { get; set; }
@@ -351,6 +357,7 @@ public class Config
         }
         foreach (var key in c.Labels.Keys.Where(k => !(int.TryParse(k, out var n) && n >= 1 && n <= c.Buttons)))
             problems.Add($"\"labels\" has \"{key}\", which isn't a button number from 1 to {c.Buttons}.");
+        if (c.Form is not (null or "stick")) problems.Add("\"form\" can only be \"stick\".");
         foreach (var (role, at) in c.Roles)
         {
             if (!Roles.Contains(role)) problems.Add($"\"roles\" has \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
@@ -430,16 +437,20 @@ public class Config
             }
 
             // "defaults": which role drives each control. MAME's are by input name (BUTTON1, JOYSTICK
-            // for the stick's four directions); another emulator's by control key, a direction as "dpad:up".
-            foreach (var (input, role) in t.Defaults)
+            // for the stick's four directions; an analog input, a wheel or a pedal, takes the stick or a
+            // trigger as "axis:x", "axis:rt"); another emulator's by control key, a direction as "dpad:up".
+            // "stickDefaults": the same, for an arcade stick (a controller whose "form" is "stick")
+            foreach (var (input, role) in t.Defaults.Concat(t.StickDefaults))
             {
                 if (e.Adapter == "mame")
                 {
-                    if (!Regex.IsMatch(input, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
-                    else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
+                    // "PEDAL+": the button that presses an analog input, where a controller has no trigger for it
+                    var name = input.EndsWith('+') ? input[..^1] : input;
+                    if (!Regex.IsMatch(name, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
+                    else if (name != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(name, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
                 }
                 else if (!t.Controls.Any(c => c.Key == input)) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't one of this type's controls.");
-                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Match.Empty;
+                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Regex.Match(role, "^axis:(x|y|rt|lt)$");
                 if (!Roles.Contains(role) && !dir.Success) problems.Add($"{where}: \"defaults\" \"{input}\" is \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
             }
         }

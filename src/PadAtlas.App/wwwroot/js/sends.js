@@ -22,6 +22,8 @@ const WAIT = 300;      // ms: how long to wait for a key that comes after the pr
 const keys = [], ctls = [];
 export const keyWent = code => keys.push({ code, t: performance.now() });
 export const ctlWent = (d, ctl) => ctls.push({ d, ctl, t: performance.now() });
+// Whether a control on a controller went down in the last ms: a key arriving then is likely sent by it
+export const ctlRecently = ms => ctls.some(c => performance.now() - c.t < ms);
 
 // The name of a control on its controller: its label in the controller file, or its number
 export function ctlName(d, ctl) {

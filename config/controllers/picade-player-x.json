@@ -3,6 +3,7 @@
   "name": "Picade Player X",
   "match": ["Picade Player X"],
   "buttons": 12,
+  "form": "stick",
   "layout": {
     "stick": [20, 56],
     "1": [48, 44], "2": [63, 38], "3": [78, 38],

@@ -27,6 +27,7 @@
         "items": { "type": "number", "minimum": 0, "maximum": 100 }
       }
     },
+    "form": { "const": "stick", "description": "\"stick\" for an arcade stick and its buttons. An emulator type can fill one differently from a game controller (its stickDefaults)." },
     "roles": {
       "type": "object",
       "description": "What each button is for, by role: a button number from 1, or \"stick\" for dpad. Linking the controller to a player fills that player's controls from these.",

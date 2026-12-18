@@ -6,5 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="TUnit" Version="1.92.1" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <!-- Talks to the ViGEmBus driver, which shows a Steam Controller to emulators as an Xbox controller (VirtualPad.cs) -->
+    <PackageVersion Include="Nefarius.ViGEm.Client" Version="1.21.256" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { cfg, emuDef, keyLabel } from './config.js';
 import { data, save, state } from './state.js';
+import { xboxSeen } from './xbox.js';
 import { $, fill } from './util.js';
 
 // A device has two ids. "id" is for this session: joy1, joy2… as MAME numbers the controllers, which is
@@ -22,10 +23,13 @@ export function idsOf(p) {
 }
 export const device = id => devices.find(d => d.id === id);
 export const keyOf = id => (device(id) || { key: id }).key;
-// Whether the player on show plays with it. "joy1" is kept for the first controller until a real one is seen.
-export const isSel = id => state.selected.has(keyOf(id)) || (/^joy\d+$/.test(id) && state.selected.has(id));
+// Whether it is the device whose own page is on show (state.device): the one drawn there, and the only
+// one an input is taken from
+export const isSel = id => state.view === 'detail' && !!state.device && keyOf(id) === state.device;
 export const mine = d => data.devices[d.key] || {};      // what the user has said about it
 export const padDevices = () => devices.filter(d => d.kind === 'pad');
+// Every player's list of devices, for every emulator and controller type (state.js)
+const allLinks = () => Object.values(state.links).flatMap(players => Object.values(players));
 
 // A browser only sees the controllers of the device it is on. When the page is open on another device
 // than the one PadAtlas is running on, the controllers plugged in there are asked for instead.
@@ -50,7 +54,12 @@ export const useDirect = () => !!data.hostInput && new URLSearchParams(location.
 export let directPads = [];
 export async function watchDirect() {
   for (;;) {
-    try { directPads = (await api('input/direct')).pads.map(asPad); } catch { directPads = []; }
+    try {
+      const r = await api('input/direct');
+      directPads = r.pads.map(asPad);
+      // Whether a Steam Controller is, or could be, shown to Windows as an Xbox controller instead
+      xboxSeen(r.xbox, directPads);
+    } catch { directPads = []; }
     await new Promise(r => setTimeout(r, directPads.length ? 50 : 1000));
   }
 }
@@ -118,7 +127,8 @@ function moveKey(from, to) {
   for (const [k, v] of Object.entries(state.positions)) if (keyed(k)) { if (!(moved(k) in state.positions)) state.positions[moved(k)] = v; delete state.positions[k]; }
   for (const k of [...state.confirmed]) if (keyed(k)) { state.confirmed.add(moved(k)); state.confirmed.delete(k); }
   for (const k of Object.keys(state.counts)) if (keyed(k)) { if (!(moved(k) in state.counts)) state.counts[moved(k)] = state.counts[k]; delete state.counts[k]; }
-  for (const list of Object.values(state.players)) list.forEach((k, i) => { if (keyed(k)) list[i] = moved(k); });
+  for (const list of allLinks()) list.forEach((k, i) => { if (keyed(k)) list[i] = moved(k); });
+  if (keyed(state.device)) state.device = moved(state.device);
   // and the user's name for it, kept in the settings
   for (const [k, v] of Object.entries(data.devices)) if (keyed(k) && !(moved(k) in data.devices)) {
     data.devices[moved(k)] = v; delete data.devices[k];
@@ -135,14 +145,14 @@ function moveLegacy(list) {
     for (const [k, v] of Object.entries(state.positions)) if (at(k) && !(to(k) in state.positions)) state.positions[to(k)] = v;
     for (const k of [...state.confirmed]) if (at(k)) state.confirmed.add(to(k));
     if (from in state.counts && !(d.key in state.counts)) state.counts[d.key] = state.counts[from];
-    for (const list of Object.values(state.players)) if (list.includes(from) && !list.includes(d.key)) list.push(d.key);
+    for (const list of allLinks()) if (list.includes(from) && !list.includes(d.key)) list.push(d.key);
   }
   if (!list.some(d => d.real)) return;
   const joy = k => /^joy\d+(:|$)/.test(k);
   for (const k of Object.keys(state.positions)) if (joy(k)) delete state.positions[k];
   for (const k of [...state.confirmed]) if (joy(k)) state.confirmed.delete(k);
   for (const k of Object.keys(state.counts)) if (joy(k)) delete state.counts[k];
-  for (const [p, list] of Object.entries(state.players)) state.players[p] = list.filter(k => !joy(k));
+  for (const players of Object.values(state.links)) for (const [p, list] of Object.entries(players)) players[p] = list.filter(k => !joy(k));
   state.legacy = false;
   save();
 }
@@ -171,14 +181,24 @@ export function ctrlDef(d) {
   const chosen = d.key && mine(d).controller && cfg.controllers.find(c => c.name === mine(d).controller);
   return chosen || autoDef(d);
 }
-export function autoDef(d) {
+export function autoDef(d, only = () => true) {
   const name = d.name.toLowerCase();
   let best = null, fit = -1;
-  for (const c of cfg.controllers) for (const m of c.match) {
+  for (const c of cfg.controllers.filter(only)) for (const m of c.match) {
     const f = m === '*' ? 0 : name.includes(m.toLowerCase()) ? m.length : -1;
     if (f > fit) { best = c; fit = f; }
   }
   return best || { name: d.name, buttons: 12, layout: {}, labels: {} };
+}
+// The file that says what a controller's buttons are for ("roles") and whether it is an arcade stick.
+// A file PadAtlas saved for a layout moved by hand has only the layout: then the best fit among the
+// files that do say, so a Picade whose layout was changed is still filled as a Picade. Linking it
+// filled nothing before this.
+export function roleDef(d) {
+  const c = ctrlDef(d), says = x => x.roles && Object.keys(x.roles).length > 0;
+  if (says(c)) return c;
+  const other = autoDef(d, says);
+  return says(other) ? other : c;
 }
 export const padCount = d => state.counts[d.key] || ctrlDef(d).buttons;
 

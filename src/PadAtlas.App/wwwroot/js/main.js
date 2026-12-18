@@ -1,5 +1,7 @@
-// PadAtlas page: the user's devices on the left, the controller an emulator sees on the right,
-// read live from the emulator's own settings, with lines joining each control to what it drives.
+// PadAtlas page. It opens on the players screen: which controller each player plays with (players.js).
+// Clicking a device there opens that device's own page: its picture on the left, the controller the
+// emulator sees on the right, read live from the emulator's own settings, with lines joining each of
+// its controls to what it drives for that player.
 //
 // A device is a game controller ("joy1", "joy2", numbered as MAME numbers them), the keyboard ("kb")
 // or the mouse ("mouse"). A source is "<device>:<control>", where the control is:
@@ -13,63 +15,66 @@ import './names.js';
 import './theme.js';
 import { api } from './api.js';
 import { canFill, clear, fill } from './automap.js';
-import { busy, capture, updateMame } from './capture.js';
+import { busy, capture, closeCapture, updateMame } from './capture.js';
 import { isMame, setConfig } from './config.js';
-import { device, devices, isSel, keyOf, padCount, refreshDevices, saveDevice } from './devices.js';
+import { device, devices, padCount, refreshDevices, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
+import { learnKeys, needsKeys } from './learn.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
-import { defaultPos, panels, renderDevices, startRename } from './panels.js';
+import { defaultPos, renderDevices, startRename } from './panels.js';
 import { discard, emuName, keepTheirs, putBack, renderChanges, toggleReview, waiting } from './pending.js';
-import { link, playersOf, shared, swap, unlink } from './players.js';
+import { link, playerCount, playersOf, shared, swap, unlink } from './players.js';
 import { MANAGE, render } from './render.js';
 import { data, save, state } from './state.js';
 import { t } from './text.js';
+import { sendsKeys } from './sends.js';
 import { $, toast } from './util.js';
 
 // ---- Events ----------------------------------------------------------------------------------
-$('deviceList').addEventListener('click', e => {
-  const named = e.target.closest('[data-rename]');
-  if (named) { const d = device(named.dataset.rename); if (d && !capture) startRename(d); return; }
-  const row = e.target.closest('[data-dev]'); if (!row) return;
-  const id = row.dataset.dev;
-  const key = keyOf(id);
-  // Ticking a device adds it to the player on show; a controller another player had moves over
-  const again = () => { const el = $('deviceList').querySelector(`[data-dev="${CSS.escape(id)}"]`); if (el) el.focus(); };     // the rows are drawn anew
-  if (isSel(id)) { unlink(key, state.player); say(follow(key, [state.player], 0), '', again); }
-  else {
-    const from = link(key, state.player), moved = from.map(p => t('players.moved', { name: device(id).label, from: t('sends.player', { n: p }), to: t('sends.player', { n: state.player }) }));
-    say(follow(key, from, state.player), moved.join(' '), again);
-  }
-  renderDevices(); render(); again();
-});
-
-// A controller's controls go with it (automap.js): off the players it left, filled in on the one it
-// joined, as changes waiting for Update. Says what happened, or null for a keyboard or mouse.
+// A controller's controls go with it (automap.js): filled in on the player it joined and taken off
+// every other player's controls, so pressing it drives that player alone. All as changes waiting
+// for Update. Says what happened, or null for a keyboard or mouse.
 // Another emulator than MAME may read a port first, so this waits.
-async function follow(key, from, to) {
+async function follow(key, from, to, ask = true) {
   const d = devices.find(x => x.key === key);
   // The keyboard and the mouse are never filled, but taking them off a player takes their inputs off
   if (!d || (d.kind !== 'pad' && to)) return null;
   const who = n => t('sends.player', { n });
   if (!canFill()) return { n: 0, text: to ? t('players.notFilled', { name: d.label }) : '' };
+  // A controller that sends keys can only be filled with the keys PadAtlas has seen it send: the ones
+  // still unknown are asked for first (learn.js). Not on a swap, which moves what is already set up.
+  if (to && ask && needsKeys(d)) await learnKeys(d);
   let n = 0;
-  for (const p of from) n += await clear(d, p);
+  // A controller that sends keys shares them with the keyboard: the arrow keys it sends are also the
+  // player's own keys. Taken off a player and put on no other, its keys stay as that player's keys.
+  // Clearing them took a player's arrow keys away with the controller. Moved to another player they
+  // do come off, or pressing it would drive both.
+  if (to || !sendsKeys(d)) for (const p of from) n += await clear(d, p);
   if (!to) return { n, text: n ? t('players.cleared', { name: d.label, who: who(from[0]), n }) : '' };
-  // One controller for each player: any other on that player comes off it
-  const bumped = [];
-  for (const o of devices.filter(x => x.kind === 'pad' && x.key !== key && playersOf(x.key).includes(to))) {
-    n += await clear(o, to); unlink(o.key, to); bumped.push(t('players.bumped', { name: o.label, who: who(to) }));
+  // Its inputs on a player it wasn't linked to (the emulator's own defaults, or a key it sends that
+  // another player's control also has) come off too
+  const freed = [];
+  for (let p = 1; p <= playerCount(); p++) {
+    if (p === to || from.includes(p)) continue;
+    try { const c = await clear(d, p); if (c) { n += c; freed.push(who(p)); } } catch { /* a port that can't be read keeps what it has */ }
   }
-  const r0 = await fillTo(d, to, n);
-  return bumped.length ? { n: r0.n, text: `${bumped.join(' ')} ${r0.text}` } : r0;
+  // One controller for each player: any other on that player comes off it
+  const said = [];
+  for (const o of devices.filter(x => x.kind === 'pad' && x.key !== key && playersOf(x.key).includes(to))) {
+    if (!sendsKeys(o)) n += await clear(o, to);
+    unlink(o.key, to); said.push(t('players.bumped', { name: o.label, who: who(to) }));
+  }
+  const r = await fillTo(d, to, n);
+  if (freed.length) said.push(t('players.freed', { name: d.label, list: freed.join(', ') }));
+  return { n: r.n, text: [r.text, ...said].join(' ') };
 }
 async function fillTo(d, to, n) {
-  const who = p => t('sends.player', { n: p });
+  const who = t('sends.player', { n: to });
   const r = await fill(d, to);
-  if (r.port) return { n: n + 1, text: t('players.port', { name: d.label, who: who(to), emu: emuName() }) };
+  if (r.port) return { n: n + 1, text: t('players.port', { name: d.label, who, emu: emuName() }) };
   n += r.set;
-  const text = r.set ? t('players.filled', { name: d.label, who: who(to), n: r.set }) : t('players.filledNone', { name: d.label, who: who(to) });
+  const text = r.set ? t('players.filled', { name: d.label, who, n: r.set }) : t('players.filledNone', { name: d.label, who });
   return { n, text: r.left.length ? `${text} ${t('players.left', { list: r.left.join(', ') })}` : text };
 }
 // Says what following did once it has, and draws the page again (again: puts the focus back)
@@ -82,16 +87,17 @@ async function say(p, before = '', again = null) {
   if (again) again();
 }
 
-// ---- The players screen ----------------------------------------------------------------------
+// ---- The two screens --------------------------------------------------------------------------
 export function setView(view) {
   state.view = view; save();
-  document.body.classList.toggle('home', view === 'players');
+  if (capture) closeCapture();
   renderDevices(); render();
 }
-// Opens the detailed view on a player: other emulators than MAME read their controls a port at a time
-function openPlayer(n) {
+// Opens a device's own page for player n: its picture, and what it drives for that player. Other
+// emulators than MAME read their controls a port at a time.
+export function openDevice(d, n) {
   const port = n !== state.player;
-  state.player = n; setView('detail');
+  state.player = n; state.device = d.key; setView('detail');
   if (port && !isMame()) loadTarget();
   window.scrollTo(0, 0);
 }
@@ -99,10 +105,10 @@ $('home').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.unlink) {
     unlink(b.dataset.unlink, +b.dataset.n); say(follow(b.dataset.unlink, [+b.dataset.n], 0)); renderDevices(); render();
-  } else if (b.dataset.openplayer) openPlayer(+b.dataset.openplayer);
-  else if (b.dataset.opendev) {
-    const d = device(b.dataset.opendev);
-    openPlayer(d ? playersOf(d.key)[0] || state.player : state.player);
+  } else if (b.dataset.opendev) {
+    // A device's page is for the player it plays as, so one with no player has none yet
+    const d = device(b.dataset.opendev), n = +b.dataset.n;
+    if (d && n) openDevice(d, n); else if (d) toast(t('players.linkFirst', { name: d.label }), true);
   } else if (b.id === 'swapPlayers') {
     const one = [...(state.players[1] || [])], two = [...(state.players[2] || [])];
     swap(1, 2);
@@ -110,8 +116,8 @@ $('home').addEventListener('click', e => {
     // One at a time: another emulator reads each port before changing it
     say((async () => {
       let n = 0;
-      for (const k of one) { const r = await follow(k, [1], 2); n += r ? r.n : 0; }
-      for (const k of two) { const r = await follow(k, [2], 1); n += r ? r.n : 0; }
+      for (const k of one) { const r = await follow(k, [1], 2, false); n += r ? r.n : 0; }
+      for (const k of two) { const r = await follow(k, [2], 1, false); n += r ? r.n : 0; }
       return { n, text: n ? t('players.swapped', { n }) : '' };
     })());
   }
@@ -183,10 +189,17 @@ $('changes').addEventListener('click', e => {
   refreshDevices(); renderDevices(); render();
   const again = $('changes').querySelector(`[data-changes="${what}"]`); if (again) again.focus();
 });
-$('players').addEventListener('click', e => {
-  const b = e.target.closest('[data-player]'); if (!b || b.disabled) return;
-  state.player = +b.dataset.player; save(); renderDevices();       // each player has its own devices
-  if (isMame()) render(); else loadTarget();      // MAME's players all arrive together; other emulators are read a port at a time
+// Under a controller's picture: its buttons back where its controller file puts them, and its buttons
+// marked as not pressed yet. Beside its name: a name of your own for it.
+$('panels').addEventListener('click', e => {
+  const b = e.target.closest('[data-resetlayout], [data-resetfound], [data-rename], [data-learn]'); if (!b || capture) return;
+  const d = device(b.dataset.resetlayout || b.dataset.resetfound || b.dataset.rename || b.dataset.learn); if (!d) return;
+  if (b.dataset.learn) return void learnKeys(d).then(() => { render(); b.focus(); });
+  if (b.dataset.rename) return startRename(d);
+  const its = k => k.startsWith(d.key + ':');
+  if (b.dataset.resetlayout) for (const k of Object.keys(state.positions)) { if (its(k)) delete state.positions[k]; }
+  else for (const k of [...state.confirmed]) if (its(k)) state.confirmed.delete(k);
+  save(); render();
 });
 // "Looks like": the controller file chosen by hand for a controller, or "" to go by its name
 $('panels').addEventListener('change', async e => {
@@ -235,12 +248,8 @@ export const loadGame = () => { state.game = $('gameInput').value.trim().toLower
 $('gameLoad').onclick = loadGame;
 $('gameInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadGame(); });
 $('gameInput').addEventListener('change', loadGame);
-$('hideUnconfirmed').onchange = e => { state.hideUnconfirmed = e.target.checked; save(); render(); };
-$('showLines').onchange = e => { state.showLines = e.target.checked; save(); };
-$('resetFound').onclick = () => { state.confirmed.clear(); save(); render(); };
-$('resetLayout').onclick = () => { state.positions = {}; save(); render(); };
 
-window.padatlas = { init, state, data };
-document.body.classList.toggle('home', state.view === 'players');
+window.padatlas = { init, state, data, openDevice };
+document.body.classList.toggle('home', state.view === 'players');       // settled once the devices are known (render.js)
 init();
 requestAnimationFrame(loop);

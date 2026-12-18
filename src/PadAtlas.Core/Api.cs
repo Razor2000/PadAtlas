@@ -20,6 +20,7 @@ public class Api
     public Api()
     {
         Backups.Keep = Math.Clamp(_settings.BackupsKept, 5, 1000);
+        VirtualPad.Enabled = _settings.SteamAsXbox;
         LoadConfig();
     }
 
@@ -52,6 +53,7 @@ public class Api
     sealed record Request
     {
         public string? Id { get; init; }
+        public bool On { get; init; }
         public string? Path { get; init; }
         public string? Game { get; init; }
         public string? Tag { get; init; }
@@ -83,7 +85,7 @@ public class Api
     [
         "/api/setpath", "/api/browse", "/api/install/remove", "/api/install/add", "/api/config/import", "/api/mame/write",
         "/api/mame/mouse", "/api/mame/plugin", "/api/mame/writegeneral", "/api/ini/write", "/api/ini/writemany", "/api/controller/save", "/api/backups/restore",
-        "/api/device/save",
+        "/api/device/save", "/api/input/xbox",
     ];
 
     public async Task<(int Status, string Body)> HandleAsync(string path, string body)
@@ -120,6 +122,7 @@ public class Api
                 "/api/diagnostics" => new { text = Diagnostics() },
                 "/api/input" => Input(),
                 "/api/input/direct" => InputDirect(),
+                "/api/input/xbox" => SetXbox(req.On),
                 _ => throw new AppException("Unknown request."),
             };
             if (Changes.Contains(route)) Log.Info($"{route} {req.Id ?? req.Game ?? req.Name}: done");
@@ -157,7 +160,8 @@ public class Api
     public static object Input() => new { pads = HostInput.Read() };
 
     /// <summary>Only the controllers PadAtlas reads itself (a Steam Controller), which the browser beside it can't see.</summary>
-    public static object InputDirect() => new { pads = HostInput.ReadDirect() };
+    /// xbox: whether a Steam Controller is showing as an Xbox controller instead, or why not (VirtualPad.Status).
+    public static object InputDirect() => new { pads = HostInput.ReadDirect(), xbox = VirtualPad.Status };
 
     /// <summary>Everything in the config folder, for the page: it draws both sides from this.</summary>
     object ConfigForPage() => new
@@ -420,6 +424,15 @@ public class Api
         var changes = r.Changes ?? [];
         IniEmulator.WriteMany(def, r.Type, dir, changes);
         return [.. changes.Select(c => c.Port).Distinct().Order().Select(p => IniEmulator.Read(def, r.Type, dir, p))];
+    }
+
+    /// <summary>The user's choice to show a Steam Controller to Windows as an Xbox controller (VirtualPad.cs), kept in the settings.</summary>
+    object SetXbox(bool on)
+    {
+        _settings.SteamAsXbox = on;
+        _settings.Save();
+        VirtualPad.Enabled = on;
+        return new { xbox = VirtualPad.Status };
     }
 
     /// <summary>Keeps the user's name for a device and the controller file chosen for it, and returns them all.</summary>

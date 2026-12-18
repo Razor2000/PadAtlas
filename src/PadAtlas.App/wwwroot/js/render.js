@@ -4,10 +4,12 @@ import { choose } from './capture.js';
 import { scopeRows, usesOf } from './clash.js';
 import { cfg, drawingOf, emuDef, general, isMame, keyLabel, typeDef, typeLabel, typesOf } from './config.js';
 import { ctlLabel, device, devices, isSel, mameOf, mouseMode, padCount, padDevices } from './devices.js';
+import { renderMenu } from './emulators.js';
 import { iniRows } from './ini.js';
 import { has, mamePlayers, mameRows, mameType, playerFields } from './mame.js';
 import { looksOptions, mouseButtons, panels, syncPanels } from './panels.js';
-import { renderChanges } from './pending.js';
+import { emuName, renderChanges } from './pending.js';
+import { playerWord, renderHome, settleView, shown } from './players.js';
 import { senderOf, sendsKeys, sendsOf } from './sends.js';
 import { data, saved, state } from './state.js';
 import { t } from './text.js';
@@ -20,7 +22,7 @@ export function showDrawing(file) {
   const svg = drawingOf(file);
   if (!svg) return message(`The drawing "${file}" is missing from the config folder, or isn't a valid SVG file.`, true);
   const box = $('target');
-  box.innerHTML = svg;
+  box.innerHTML = svg; $('homeMsg').innerHTML = '';
   const used = new Set(rows.map(r => r.dst.slice(2)));
   const any = (el, attr) => el.getAttribute(attr).split(/\s+/).some(t => used.has(t));
   for (const el of box.querySelectorAll('[data-c]')) {
@@ -38,8 +40,9 @@ export function showDrawing(file) {
 
 // ---- Rendering -------------------------------------------------------------------------------
 export const emu = id => data.emulators.find(e => e.id === id) || { found: false, path: '' };
-// "manage" adds a button that opens the Emulators page, for a message that page can put right
-export const message = (text, err, manage) => { $('target').innerHTML = `<div class="msg${err ? ' err' : ''}">${esc(text)}${manage ? `<button class="small" data-manage="${manage === 'find' ? 'find' : ''}">${manage === 'find' ? 'Find my emulators' : 'Emulators…'}</button>` : ''}</div>`; };
+// "manage" adds a button that opens the Emulators page, for a message that page can put right.
+// Said in place of the drawing, and on the players screen too, which has no drawing.
+export const message = (text, err, manage) => { $('target').innerHTML = $('homeMsg').innerHTML = `<div class="msg${err ? ' err' : ''}">${esc(text)}${manage ? `<button class="small" data-manage="${manage === 'find' ? 'find' : ''}">${manage === 'find' ? 'Find my emulators' : 'Emulators…'}</button>` : ''}</div>`; };
 export const MANAGE = '__manage';      // the emulator list's last entry, which opens the Emulators page
 export const srcsOf = el => (el.dataset.a || '').split(' ').filter(Boolean);
 
@@ -65,12 +68,9 @@ export function render() {
   $('gameBox').style.display = state.target === 'mame' && state.type === 'game' ? '' : 'none';
   $('gameList').innerHTML = data.mameGames.map(g => `<option value="${esc(g)}">`).join('');
   if (document.activeElement !== $('gameInput')) $('gameInput').value = state.game;
-  $('hideUnconfirmed').checked = state.hideUnconfirmed;
-  $('showLines').checked = state.showLines;
 
-  // A config file with a problem is only listed on the Emulators page, so its button says there is one
-  $('manageToggle').classList.toggle('warn', cfg.problems.length > 0);
-  $('manageToggle').title = cfg.problems.length ? 'A config file was left out because of a problem' : 'Where each emulator is installed';
+  // A config file with a problem is only listed on the Emulators page, so the menu that opens it says there is one
+  renderMenu();
 
   // The Emulators page: each emulator, then a line for every copy of it the user has pointed the app at
   $('emulators').innerHTML = data.emulators.map(e => {
@@ -94,9 +94,16 @@ export function render() {
   const players = state.target === 'mame' && !general() ? mamePlayers() : [1, 2, 3, 4].slice(0, ports);
   if (state.target !== 'mame' && !players.includes(state.player)) state.player = 1;
   if (state.target === 'mame' && data.fields && !players.includes(state.player)) state.player = players[0] || 1;
-  $('playerLabel').textContent = state.target === 'mame' ? 'Player' : 'Port';
-  $('players').innerHTML = [1, 2, 3, 4].map(n =>
-    `<button data-player="${n}" class="${n === state.player ? 'sel' : ''}" aria-pressed="${n === state.player}"${players.includes(n) || (state.target === 'mame' && !data.fields) ? '' : ' disabled'}>${n}</button>`).join('');
+  // A device's own page is for one device and the player it is linked to: both are named beside the
+  // emulator in the header, and neither is changed there
+  if (settleView()) renderHome();
+  const dev = shown(), who = playerWord(state.player);
+  $('who').hidden = !dev;
+  $('who').innerHTML = dev ? `<b>${esc(who)}</b><span>${esc(dev.label)}</span>` : '';
+  $('toPlayers').textContent = t('players.back');
+  $('detailHint').textContent = dev ? t('detail.hint', { name: dev.label, who, emu: emuName() }) : '';
+  $('mapHint').textContent = !dev ? '' : dev.kind === 'pad' ? t('detail.changePad', { name: dev.label }) : dev.kind === 'keyboard' ? t('detail.changeKey') : t('detail.changeMouse');
+  const from = dev ? `${dev.label} → ` : '';
 
   // Right-hand drawing
   rows = [];
@@ -105,8 +112,8 @@ export function render() {
     rows = mameRows(fields);
     showDrawing(mameType(fields).drawing);
     const name = `MAME${here.version ? ' ' + here.version : ''}`;
-    $('mapTitle').textContent = general() ? `My devices → ${name}: ${typeLabel().toLowerCase()}, player ${state.player}`
-                                          : `My devices → ${name}: ${state.game}, player ${state.player}`;
+    $('mapTitle').textContent = general() ? `${from}${name}: ${typeLabel().toLowerCase()}, player ${state.player}`
+                                          : `${from}${name}: ${state.game}, player ${state.player}`;
     const mouseOff = isSel('mouse') && mouseMode() === 'off' ? ' The mouse is switched off in MAME, so mouse mappings will not respond until you turn it on in the Mouse panel.' : '';
     $('about').textContent = (general()
       ? 'These are MAME\'s general controls, read live from MAME. Every game uses them unless it has settings of its own, and buttons, Start and Coin are shared by all three types. Changes are made by MAME itself and saved in cfg\\default.cfg, with the previous file copied to cfg\\padatlas_backup. To see or change a game that has its own settings, choose "One game…".'
@@ -115,7 +122,7 @@ export function render() {
     const def = emuDef(state.target), type = typeDef();
     rows = iniRows(data.pad, type, def.syntax);
     showDrawing(type.drawing);
-    $('mapTitle').textContent = `My devices → ${def.name}${here.version ? ' ' + here.version : ''}: ${type.name}, port ${data.pad.port}`;
+    $('mapTitle').textContent = `${from}${def.name}${here.version ? ' ' + here.version : ''}: ${type.name}, port ${data.pad.port}`;
     $('about').textContent = `Read from ${data.pad.file}. `
       + (!type.deviceKey ? '' : data.pad.device ? `This port's own device is "${data.pad.device}".` : 'This port has no device yet; the first one you map becomes it.')
       + ' The previous file is copied to padatlas_backup beside it before any change.'
@@ -125,13 +132,18 @@ export function render() {
     $('mapTitle').textContent = 'Mappings';
   }
 
-  // What each row shows: lines for ticked devices, text for everything else
-  // A key that a ticked controller sends is that controller's button too: the line starts there
+  // What each row shows: lines for the device on show, text for everything else
+  // A key that the controller on show sends is that controller's button too: the line starts there
   const senders = padDevices().filter(d => isSel(d.id) && sendsKeys(d));
   const via = a => a.dev === 'kb' && a.ctl ? senders.flatMap(d => { const c = senderOf(d, a.ctl); return c ? [`${d.id}:${c}`] : []; }) : [];
+  // On the mouse's page, a control the mouse has nothing for shows the player's key for it: a light
+  // gun is played with the mouse and a couple of keys (Start, Coin), and "nothing" there read as if
+  // the player had no way to start the game
+  const withKeys = isSel('mouse') && !isSel('kb');
   for (const r of rows) {
     r.srcs = [...new Set([...r.alts.filter(a => a.dev && a.ctl && isSel(a.dev)).map(a => `${a.dev}:${a.ctl}`), ...r.alts.flatMap(via)])];
-    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev)) && !via(a).length).map(a => a.text))];
+    r.keys = withKeys && !r.srcs.length ? [...new Set(r.alts.filter(a => a.dev === 'kb' && a.ctl).map(a => a.text))] : [];
+    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev)) && !via(a).length).map(a => a.text))].filter(x => !r.keys.includes(x));
   }
   const scope = scopeRows();
   for (const r of rows) r.dups = [...new Set(r.alts.filter(a => a.dev && a.ctl).flatMap(a =>
@@ -143,14 +155,17 @@ export function render() {
   const firstFor = src => rows.find(r => r.srcs.includes(src));
   for (const d of devices) {
     const p = panels[d.id]; if (!p) continue;
-    p.root.querySelector('.phead b').textContent = d.label;
+    const name = p.root.querySelector('.phead b');
+    if (name) name.textContent = d.label;       // not there while it is being renamed
     const sub = p.root.querySelector('.phead .sub');
     if (d.kind === 'pad') {
+      p.root.querySelector('[data-rename]').setAttribute('aria-label', t('devices.renameNamed', { name: d.label }));
       const looks = p.root.querySelector('[data-looks]'), options = looksOptions(d);
       if (looks.dataset.options !== options) { looks.innerHTML = options; looks.dataset.options = options; }     // not while it is open
       const count = padCount(d);
       const got = [...Array(count).keys()].filter(i => state.confirmed.has(`${d.key}:b${i}`)).length;
       const sends = sendsKeys(d) ? sendsOf(d) : {}, learnt = Object.keys(sends).length;
+      p.root.querySelector('[data-learn]').hidden = !sendsKeys(d);       // only a controller that sends keys has keys to learn
       sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.key + ':stick') ? ' + stick' : ''} confirmed by pressing`
         + (sendsKeys(d) ? ` · ${esc(learnt ? t('sends.count', { n: learnt }) : t('sends.none'))}` : '');
       for (const [id, el] of Object.entries(p.ctls)) {
@@ -158,14 +173,14 @@ export function render() {
         const row = firstFor(`${d.id}:b${id}`), ok = state.confirmed.has(`${d.key}:b${id}`), key = sends['b' + id];
         el.querySelector('.tag').textContent = (key ? `${keyLabel(key)} · ` : '') + (row ? short(row.name) : `Button ${+id + 1}`);
         el.classList.toggle('confirmed', ok);
-        el.classList.toggle('hidden', (state.hideUnconfirmed && !ok) || +id >= count);
+        el.classList.toggle('hidden', +id >= count);
       }
     } else if (d.kind === 'keyboard') {
       const keys = [...new Set(rows.flatMap(r => r.alts.filter(a => a.dev === 'kb' && a.ctl).map(a => a.ctl)))];
       sub.textContent = keys.length ? 'Keys this player uses. Press one to see what it drives.' : '';
       p.keys.innerHTML = keys.length
         ? keys.map(k => `<span class="keywrap"><span class="key" data-a="kb:${esc(k)}">${esc(keyLabel(k))}</span><span class="tag">${esc(short(firstFor('kb:' + k).name))}</span></span>`).join('')
-        : '<span class="empty">No keys are mapped for this player. Click a control on the right, then press a key.</span>';
+        : `<span class="empty">${esc(t('detail.noKeys'))}</span>`;
     } else {
       const count = mouseButtons(), mode = mouseMode();
       // MAME ignores the mouse until it is switched on: for every game, or for the one game being shown
@@ -188,6 +203,6 @@ export function render() {
   document.querySelectorAll('#panels [data-a]').forEach(el => el.classList.toggle('mapped', srcsOf(el).some(s => firstFor(s))));
 
   $('mapRows').innerHTML = rows.map((r, k) =>
-    `<tr data-k="${k}"><td>${r.srcs.length ? r.srcs.map(s => esc(ctlLabel(...s.split(':')))).join(', ') : '<span class="none">nothing</span>'}</td><td class="arrow">→</td>
+    `<tr data-k="${k}"><td>${r.srcs.length ? r.srcs.map(s => esc(ctlLabel(...s.split(':')))).join(', ') : r.keys.length ? esc(r.keys.join(', ')) : '<span class="none">nothing</span>'}</td><td class="arrow">→</td>
      <td>${esc(r.name)}${r.dups.length ? `<div class="warn">⚠ ${esc(r.dups.join('; '))}</div>` : ''}</td><td class="k">${esc(r.other.join(', '))}</td><td class="e"><button class="small" data-edit="${k}" aria-label="Change ${esc(r.name)}">Change…</button></td></tr>`).join('');
 }

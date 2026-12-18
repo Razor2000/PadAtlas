@@ -20,9 +20,16 @@
         "SPIN": "^(PADDLE|DIAL|POSITIONAL)",
         "BALL": "^(TRACKBALL|MOUSE)_[XY]$"
       },
-      // A controller linked to a player: the fight-stick layout, punches on the top row (west north r1),
-      // kicks on the bottom (south east r2)
+      // A game controller linked to a player: its buttons in their usual order, A B X Y, the shoulders
+      // and the triggers, as MAME itself has them
       "defaults": {
+        "JOYSTICK": "dpad", "BUTTON1": "south", "BUTTON2": "east", "BUTTON3": "west", "BUTTON4": "north",
+        "BUTTON5": "l1", "BUTTON6": "r1", "BUTTON7": "l2", "BUTTON8": "r2",
+        "START": "start", "COIN": "back"
+      },
+      // An arcade stick: the fight-stick layout, punches on the top row (west north r1),
+      // kicks on the bottom (south east r2)
+      "stickDefaults": {
         "JOYSTICK": "dpad", "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1",
         "BUTTON4": "south", "BUTTON5": "east", "BUTTON6": "r2", "BUTTON7": "l1", "BUTTON8": "l2",
         "START": "start", "COIN": "back"
@@ -34,6 +41,20 @@
       "drawing": "driving-cabinet.svg",
       "show": "^(PADDLE|DIAL|PEDAL|PEDAL2|BUTTON[1-4]|START|COIN)$",
       "usedWhen": "^PEDAL",
+      // A controller linked to a player: the stick steers, the right trigger is the accelerator and the
+      // left one the brake; gears and the like on the four face buttons
+      "defaults": {
+        "PADDLE": "axis:x", "DIAL": "axis:x", "PEDAL": "axis:rt", "PEDAL2": "axis:lt",
+        "BUTTON1": "south", "BUTTON2": "east", "BUTTON3": "west", "BUTTON4": "north",
+        "START": "start", "COIN": "back"
+      },
+      // An arcade stick has no triggers: the stick still steers (all the way, as it is on or off), and
+      // two of its buttons press the pedals; the gears go on the top row
+      "stickDefaults": {
+        "PADDLE": "axis:x", "DIAL": "axis:x", "PEDAL+": "south", "PEDAL2+": "east",
+        "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1", "BUTTON4": "r2",
+        "START": "start", "COIN": "back"
+      },
       "targets": {
         "WHEEL": "^(PADDLE|DIAL|POSITIONAL)"
       }
@@ -41,9 +62,12 @@
     {
       "id": "gun",
       "name": "Light gun",
+      "mouse": true,
       "drawing": "light-gun.svg",
       "show": "^(LIGHTGUN_[XY]|BUTTON[12]|START|COIN)$",
       "usedWhen": "^LIGHTGUN_",
+      // The gun is the mouse; a controller linked to a player starts the game and puts the coin in
+      "defaults": { "START": "start", "COIN": "back" },
       "targets": {
         "GUN": "^LIGHTGUN_[XY]$"
       }
