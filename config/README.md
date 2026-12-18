@@ -141,7 +141,7 @@ complete example.
 | `or` | `" \| "` | Goes between two inputs that both drive a control. |
 | `quote` | `` "`{input}`" `` | Wrapped round every input. Use `"{input}"` for none. |
 | `onOtherDevice` | `"{device}:{input}"` | An input on a device other than the port's own. |
-| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1), `{n}` is its number among all controllers, from 1. |
+| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1), `{n}` is its number among all controllers, from 1, and `{n0}` the same from 0 (SDL's `SDL-0`). |
 | `keyboardDevice` | `"DInput/0/Keyboard Mouse"` | The keyboard's device name. |
 | `mouseDevice` | `"DInput/0/Keyboard Mouse"` | The mouse's device name. |
 | `padButton` | `"Button {n0}"` | A controller button. `{n0}` counts from 0, `{n1}` from 1. |
@@ -155,6 +155,7 @@ complete example.
 | `wrap` | none | What goes round a control's whole value, with `{value}` for it. Supermodel puts one pair of quotes round all a control's inputs, `"KEY_1,JOY1_BUTTON9"`, so its `wrap` is `"\"{value}\""` and its `quote` is left out. |
 | `comment` | none | What starts a comment after a value on its line, such as `";"`. The comment is left off what is read and kept when the value changes. |
 | `deviceAlways` | none | `true` for an emulator whose ports have no device of their own, so that every input names its device, written with `onOtherDevice`: Supermodel's `JOY1_BUTTON1` is `"onOtherDevice": "{device}_{input}"` with `"padDevice": "JOY{n}"`. |
+| `repeat` | none | `true` for an emulator that gives a control a line for each of its inputs, the same key repeated, and no line when it has none (PCSX2, DuckStation: `Cross = Keyboard/K` then `Cross = SDL-0/FaceSouth`). PadAtlas reads the lines as one value joined with `or` and writes them back as lines, so `or` must be something no input contains. |
 
 Emulators built on SDL's game controller support write a button by what it is, not by its number:
 `FaceSouth`, `LeftShoulder`, `DPadUp`. For those give `padNames`, the emulator's name for each role

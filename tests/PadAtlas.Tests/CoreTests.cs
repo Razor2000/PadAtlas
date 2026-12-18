@@ -1093,6 +1093,79 @@ public class CoreTests
         Check.Throws<AppException>(() => IniEmulator.Write(def, "arcade", tmp.Path, 1, "New3DEngine", "false"), "a setting that is not a control");
     }
 
+    // As PCSX2 writes it: a line for each input of a control, the same key repeated, blank lines
+    // between sections, and no line for a control with nothing
+    const string Pcsx2Ini = """
+        [UI]
+        SetupWizardIncomplete = false
+
+        [Pad1]
+        Type = DualShock2
+        Deadzone = 0
+        Up = Keyboard/Up
+        Cross = Keyboard/K
+        Cross = SDL-0/FaceSouth
+        Circle = Keyboard/L
+        L2 = Keyboard/1
+
+
+        [Pad2]
+        Type = None
+
+
+        [USB1]
+        Type = None
+        """;
+
+    [Test, DisplayName("PCSX2 and DuckStation: a control's inputs are lines with the same key, read as one value and written back as lines")]
+    public void RepeatedLinesAreReadAndWritten()
+    {
+        using var tmp = new Temp();
+        var def = Config.Load(Shipped).Emulator("pcsx2");
+        File.WriteAllText(Path.Combine(tmp.Path, "portable.ini"), "");
+        var file = Path.Combine(tmp.Path, "inis", "PCSX2.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, string.Join(Environment.NewLine, Pcsx2Ini.Split('\n').Select(l => l.Trim())) + Environment.NewLine);
+        var original = File.ReadAllLines(file);
+
+        var p1 = IniEmulator.Read(def, "dualshock2", tmp.Path, 1);
+        Check.Equal(file, p1.File);
+        Check.Equal("Keyboard/K | SDL-0/FaceSouth", p1.Map["Cross"], "both lines, in the file's order");
+        Check.Equal("Keyboard/Up", p1.Map["Up"]);
+        Check.True(!p1.Map.ContainsKey("Type") && !p1.Map.ContainsKey("Deadzone"), "only controls are read");
+        Check.True(p1.Plugged, "port 1 has a DualShock 2");
+        Check.True(!IniEmulator.Read(def, "dualshock2", tmp.Path, 2).Plugged, "port 2's Type is None");
+
+        IniEmulator.WriteMany(def, "dualshock2", tmp.Path,
+        [
+            new(1, "Cross", "SDL-0/FaceSouth | Keyboard/Space | Pointer-0/LeftButton"),       // three lines where there were two
+            new(1, "Circle", ""),                                                             // nothing: no line
+            new(1, "Start", "Keyboard/Return"),                                               // a control with no line yet
+            new(2, "Up", "SDL-1/DPadUp | Keyboard/Numpad8"),
+        ]);
+        var now = File.ReadAllLines(file).ToList();
+        string[] want =
+        [
+            "[UI]", "SetupWizardIncomplete = false", "",
+            "[Pad1]", "Type = DualShock2", "Deadzone = 0", "Up = Keyboard/Up",
+            "Cross = SDL-0/FaceSouth", "Cross = Keyboard/Space", "Cross = Pointer-0/LeftButton",
+            "L2 = Keyboard/1", "Start = Keyboard/Return", "", "",
+            "[Pad2]", "Type = None", "Up = SDL-1/DPadUp", "Up = Keyboard/Numpad8", "", "",
+            "[USB1]", "Type = None",
+        ];
+        Check.True(now.SequenceEqual(want), "the file is:\n          " + string.Join("\n          ", now));
+        Check.Equal("SDL-1/DPadUp | Keyboard/Numpad8", IniEmulator.Read(def, "dualshock2", tmp.Path, 2).Map["Up"]);
+
+        // DuckStation's file is the same form, in its own folder, with its own names
+        var ds = Config.Load(Shipped).Emulator("duckstation");
+        File.WriteAllText(Path.Combine(tmp.Path, "portable.txt"), "");
+        File.WriteAllText(Path.Combine(tmp.Path, "settings.ini"), Lines("[Pad1]\nCross = Keyboard/K\nCross = SDL-0/A\nUp = Keyboard/UpArrow"));
+        var d1 = IniEmulator.Read(ds, "analog", tmp.Path, 1);
+        Check.Equal(Path.Combine(tmp.Path, "settings.ini"), d1.File);
+        Check.Equal("Keyboard/K | SDL-0/A", d1.Map["Cross"]);
+        Check.True(d1.Plugged && !IniEmulator.Read(ds, "analog", tmp.Path, 2).Plugged, "with no Type line, port 1 has a controller and port 2 none");
+    }
+
     static string Lines(string text) => string.Join(Environment.NewLine, text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)) + Environment.NewLine;
     static string ReplaceFirst(string text, string old, string with)
     {

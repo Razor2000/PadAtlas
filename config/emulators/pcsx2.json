@@ -1,0 +1,125 @@
+{
+  "$schema": "../schema/emulator.schema.json",
+  // PCSX2 (PlayStation 2) keeps a pad in a section of inis\PCSX2.ini, [Pad1] and [Pad2]. Every input names
+  // its device, and a control with two inputs has two lines with the same key:
+  //   Cross = Keyboard/K
+  //   Cross = SDL-0/FaceSouth
+  // A control with nothing has no line. The file and its keyboard lines are as PCSX2 2.8.2 writes them
+  // on Windows; the controller, mouse and key names are from its source (pcsx2/Input, pcsx2-qt/QtKeyCodes.cpp).
+  "id": "pcsx2",
+  "name": "PCSX2",
+  "adapter": "ini",
+  "exe": ["pcsx2-qt.exe"],
+  "process": "pcsx2-qt",
+
+  "portable": { "marker": "portable.ini", "folder": "{dir}\\inis" },
+  "configFolders": ["{documents}\\PCSX2\\inis"],
+
+  // Looked at by "Find emulators": the installer's usual folder
+  "find": [
+    "{programfiles}\\PCSX2"
+  ],
+
+  // Not checked on a Linux machine
+  "linux": {
+    "exe": ["pcsx2-qt"],
+    "portable": { "marker": "portable.ini", "folder": "{dir}/inis" },
+    "configFolders": ["{home}/.config/PCSX2/inis"]
+  },
+
+  "syntax": {
+    // One line for each input of a control; " | " is only what PadAtlas puts between them itself
+    "repeat": true,
+    "or": " | ",
+    "deviceAlways": true,
+    "onOtherDevice": "{device}/{input}",
+    // SDL numbers controllers from 0 in the order it finds them
+    "padDevice": "SDL-{n0}",
+    "keyboardDevice": "Keyboard",
+    "mouseDevice": "Pointer-0",
+    "mouseButtons": ["LeftButton", "RightButton", "MiddleButton"],
+    "mouseButton": "Button{n0}",
+    "mouseOther": "^(Wheel|[XY][+-]?$)",
+    // Buttons by what they are, as SDL names them, and a trigger pulled as an axis
+    "padNames": {
+      "south": "FaceSouth", "east": "FaceEast", "west": "FaceWest", "north": "FaceNorth",
+      "l1": "LeftShoulder", "r1": "RightShoulder", "l2": "+LeftTrigger", "r2": "+RightTrigger",
+      "back": "Back", "start": "Start", "guide": "Guide", "l3": "LeftStick", "r3": "RightStick",
+      "dpad:up": "DPadUp", "dpad:down": "DPadDown", "dpad:left": "DPadLeft", "dpad:right": "DPadRight"
+    },
+    "padStick": { "left": "-LeftX", "right": "+LeftX", "up": "-LeftY", "down": "+LeftY" }
+  },
+
+  "types": [
+    {
+      "id": "dualshock2",
+      "name": "DualShock 2",
+      "drawing": "playstation-controller.svg",
+      "file": "PCSX2.ini",
+      "section": "Pad{port}",
+      "ports": 2,
+      "defaults": {
+        "Up": "dpad:up", "Down": "dpad:down", "Left": "dpad:left", "Right": "dpad:right",
+        "Cross": "south", "Circle": "east", "Square": "west", "Triangle": "north",
+        "L1": "l1", "R1": "r1", "L2": "l2", "R2": "r2", "L3": "l3", "R3": "r3",
+        "Select": "back", "Start": "start"
+      },
+      "plugged": {
+        "file": "PCSX2.ini",
+        "section": "Pad{port}",
+        "key": "Type",
+        "unplugged": "None",
+        "default": ["DualShock2", "None"],
+        "hint": "In PCSX2, open Settings, Controllers and set Controller Port {port} to DualShock 2."
+      },
+      "note": "The pressure-sensitive button modifier, the multitap's extra ports and the other controller types (Guitar, Jogcon, Negcon, Pop'n) are set in PCSX2. Only the left stick of your controller can be chosen for a stick here.",
+      "controls": [
+        { "key": "Up",       "name": "D-pad up",          "target": "dpad" },
+        { "key": "Down",     "name": "D-pad down",        "target": "dpad" },
+        { "key": "Left",     "name": "D-pad left",        "target": "dpad" },
+        { "key": "Right",    "name": "D-pad right",       "target": "dpad" },
+        { "key": "Triangle", "name": "Triangle",          "target": "triangle" },
+        { "key": "Circle",   "name": "Circle",            "target": "circle" },
+        { "key": "Cross",    "name": "Cross",             "target": "cross" },
+        { "key": "Square",   "name": "Square",            "target": "square" },
+        { "key": "L1",       "name": "L1",                "target": "l1" },
+        { "key": "R1",       "name": "R1",                "target": "r1" },
+        { "key": "L2",       "name": "L2",                "target": "l2" },
+        { "key": "R2",       "name": "R2",                "target": "r2" },
+        { "key": "Select",   "name": "Select",            "target": "select" },
+        { "key": "Start",    "name": "Start",             "target": "start" },
+        { "key": "Analog",   "name": "Analog",            "target": "analog" },
+        { "key": "LUp",      "name": "Left stick up",     "target": "lstick" },
+        { "key": "LDown",    "name": "Left stick down",   "target": "lstick" },
+        { "key": "LLeft",    "name": "Left stick left",   "target": "lstick" },
+        { "key": "LRight",   "name": "Left stick right",  "target": "lstick" },
+        { "key": "L3",       "name": "L3 (stick click)",  "target": "lstick" },
+        { "key": "RUp",      "name": "Right stick up",    "target": "rstick" },
+        { "key": "RDown",    "name": "Right stick down",  "target": "rstick" },
+        { "key": "RLeft",    "name": "Right stick left",  "target": "rstick" },
+        { "key": "RRight",   "name": "Right stick right", "target": "rstick" },
+        { "key": "R3",       "name": "R3 (stick click)",  "target": "rstick" }
+      ]
+    }
+  ],
+
+  "keys": {
+    "KeyA": "A", "KeyB": "B", "KeyC": "C", "KeyD": "D", "KeyE": "E", "KeyF": "F", "KeyG": "G", "KeyH": "H", "KeyI": "I",
+    "KeyJ": "J", "KeyK": "K", "KeyL": "L", "KeyM": "M", "KeyN": "N", "KeyO": "O", "KeyP": "P", "KeyQ": "Q", "KeyR": "R",
+    "KeyS": "S", "KeyT": "T", "KeyU": "U", "KeyV": "V", "KeyW": "W", "KeyX": "X", "KeyY": "Y", "KeyZ": "Z",
+    "Digit0": "0", "Digit1": "1", "Digit2": "2", "Digit3": "3", "Digit4": "4",
+    "Digit5": "5", "Digit6": "6", "Digit7": "7", "Digit8": "8", "Digit9": "9",
+    "Numpad0": "Numpad0", "Numpad1": "Numpad1", "Numpad2": "Numpad2", "Numpad3": "Numpad3", "Numpad4": "Numpad4",
+    "Numpad5": "Numpad5", "Numpad6": "Numpad6", "Numpad7": "Numpad7", "Numpad8": "Numpad8", "Numpad9": "Numpad9",
+    "NumpadEnter": "NumpadEnter",
+    "F1": "F1", "F2": "F2", "F3": "F3", "F4": "F4", "F5": "F5", "F6": "F6",
+    "F7": "F7", "F8": "F8", "F9": "F9", "F10": "F10", "F11": "F11", "F12": "F12",
+    "ArrowUp": "Up", "ArrowDown": "Down", "ArrowLeft": "Left", "ArrowRight": "Right",
+    "Enter": "Return", "Space": "Space", "Tab": "Tab", "Backspace": "Backspace",
+    // Qt, which PCSX2 reads the keyboard through, has one name for the left and the right of these
+    "ControlLeft": "Control", "ShiftLeft": "Shift", "AltLeft": "Alt",
+    "Minus": "Minus", "Equal": "Equal", "Comma": "Comma", "Period": "Period", "Slash": "Slash", "Semicolon": "Semicolon",
+    "BracketLeft": "BracketLeft", "BracketRight": "BracketRight", "Quote": "Apostrophe", "Backquote": "QuoteLeft",
+    "Insert": "Insert", "Delete": "Delete", "Home": "Home", "End": "End", "PageUp": "PageUp", "PageDown": "PageDown"
+  }
+}

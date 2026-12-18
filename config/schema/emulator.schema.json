@@ -113,6 +113,7 @@
         "none": { "type": "string", "description": "What is written for a control with nothing set." },
         "wrap": { "type": "string", "default": "{value}", "description": "What goes round a control's whole value, with {value} for it, such as \"\\\"{value}\\\"\" for an emulator that puts one pair of quotes round the lot." },
         "comment": { "type": "string", "description": "What starts a comment after a value on its line, such as \";\". The comment is left off what is read and kept when the value changes." },
+        "repeat": { "type": "boolean", "default": false, "description": "Whether a control has one line for each of its inputs, the same key repeated, and no line at all when it has none. \"or\" is then only what PadAtlas itself puts between them, and must not be something an input can contain." },
         "deviceAlways": { "type": "boolean", "default": false, "description": "Whether every input names its device, written with onOtherDevice, for an emulator whose ports have no device of their own." },
         "mouseButtons": { "type": "array", "items": { "type": "string" }, "maxItems": 5, "description": "The mouse buttons by name, in the order left, right, middle, 4, 5, where they are not numbered. An empty name falls back to mouseButton." },
         "keyboardSuffix": { "type": "string", "description": "perDevice: what is added to a control's key for its keyboard line." },

@@ -79,6 +79,8 @@ public class SyntaxDef
     public string Comment { get; set; } = "";
     /// <summary>Whether every input names its device, with "onOtherDevice", there being no device of the port's own.</summary>
     public bool DeviceAlways { get; set; }
+    /// <summary>Whether a control has one line for each of its inputs, the same key repeated, and no line when it has none (PCSX2, DuckStation). PadAtlas passes them as one value joined with "or".</summary>
+    public bool Repeat { get; set; }
     /// <summary>The mouse buttons by name, in the order left, right, middle, 4, 5, where they aren't numbered ("mouseButton").</summary>
     public List<string> MouseButtons { get; set; } = [];
 }
