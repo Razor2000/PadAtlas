@@ -139,3 +139,22 @@ T.click(T.q('#backupList [data-restore]')); await T.until(() => T.qa('#backupLis
 T.click(T.q('#manageToggle')); await T.ready();
 await T.show('joy1', 1);
 T.equal('restoring the newest copy undoes a restore', 'Button 3', T.cell('B', 0));
+
+// An emulator can name a controller's buttons by what they are ("padNames") instead of numbering them.
+// No shipped emulator does yet, so Dolphin is given a few names for the length of these checks.
+const ini = await import('/js/ini.js'), syn = cfg.emulators.find(e => e.id === 'dolphin').syntax, joy = device('joy1');
+syn.padNames = { south: 'FaceSouth', north: 'FaceNorth', l1: 'LeftShoulder', 'dpad:up': 'DPadUp' };
+try {
+  T.check('a button is written by the name of what its controller\'s file says it is for', /FaceSouth`$/.test(ini.iniCode(joy, 'b0').code) && ini.padCtl(syn, joy, 'FaceSouth') === 'b0', ini.iniCode(joy, 'b0').code);
+  T.check('one the file gives no role is written by number, where the emulator takes numbers too', ini.padName(syn, joy, 'b12') === null && /Button 12`$/.test(ini.iniCode(joy, 'b12').code), ini.iniCode(joy, 'b12').code);
+  T.equal('and a d-pad name read back is its stick', 'up', ini.padCtl(syn, joy, 'DPadUp'));
+  PAD.mapping = 'standard';       // the browser says it is numbered the standard way
+  T.check('a standard controller\'s buttons are written by name', /FaceNorth`$/.test(ini.iniCode(joy, 'b3').code) && ini.padName(syn, joy, 'b4') === 'LeftShoulder' && ini.padName(syn, joy, 'b12') === 'DPadUp', ini.iniCode(joy, 'b3').code);
+  T.check('and read back as the same buttons', ini.padCtl(syn, joy, 'FaceSouth') === 'b0' && ini.padCtl(syn, joy, 'DPadUp') === 'b12' && ini.padCtl(syn, joy, 'Nonsense') === null, ini.padCtl(syn, joy, 'DPadUp'));
+  T.check('a button with no name falls back to its number', /Button 9`$/.test(ini.iniCode(joy, 'b9').code), ini.iniCode(joy, 'b9').code);
+  const numbered = syn.padButton; syn.padButton = '';
+  let why = '';
+  try { ini.iniCode(joy, 'b9'); } catch (e) { why = e.message; }
+  syn.padButton = numbered;
+  T.check('or is refused with the reason, where the emulator has only names', /names a controller's buttons by what they are/.test(why), why);
+} finally { delete syn.padNames; PAD.mapping = ''; }

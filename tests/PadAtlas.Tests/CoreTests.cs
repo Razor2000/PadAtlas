@@ -105,6 +105,30 @@ public class CoreTests
         Check.True(Config.Load(Shipped).Problems.Count == 0, "the shipped files are fine");
     }
 
+    [Test, DisplayName("an emulator's names for a controller's buttons are checked")]
+    public void PadNamesAreChecked()
+    {
+        using var tmp = new Temp();
+        Copy(Shipped, tmp.Path);
+        var file = Path.Combine(tmp.Path, "emulators", "dolphin.json");
+        var text = File.ReadAllText(file);
+        File.WriteAllText(file, ReplaceFirst(text, "\"padButton\": \"Button {n0}\",",
+            "\"padButton\": \"Button {n0}\", \"padNames\": { \"south\": \"FaceSouth\", \"l2\": \"+LeftTrigger\", \"dpad:up\": \"DPadUp\" },"));
+        var c = Config.Load(tmp.Path);
+        Check.Equal(0, c.Problems.Count, string.Join(" | ", c.Problems));
+        Check.Equal("DPadUp", c.Emulator("dolphin").Syntax!.PadNames["dpad:up"]);
+
+        File.WriteAllText(file, ReplaceFirst(text, "\"padButton\": \"Button {n0}\",",
+            "\"padButton\": \"Button {n0}\", \"padNames\": { \"bottom\": \"A\", \"dpad\": \"DPad\", \"south\": \"X\", \"west\": \"X\", \"start\": \"\" },"));
+        c = Config.Load(tmp.Path);
+        var all = string.Join(" | ", c.Problems);
+        Check.True(c.Problems.Any(p => p.Contains("\"padNames\" has \"bottom\"")), "a role that isn't one: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("\"padNames\" has \"dpad\"")), "the d-pad needs a direction: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("gives the name \"X\" to both south and west")), "one name for two buttons: " + all);
+        Check.True(c.Problems.Any(p => p.Contains("\"start\" needs the emulator's name")), "an empty name: " + all);
+        Check.True(!c.Emulators.Any(e => e.Id == "dolphin"), "so the emulator is left out");
+    }
+
     [Test, DisplayName("a file in a later folder replaces the one of the same name, and a bad one falls back")]
     public void LaterFolderReplacesAndFallsBack()
     {
@@ -367,6 +391,25 @@ public class CoreTests
         Check.Equal(original.Length + 1, now.Length);
         Check.Equal("input_player1_b_btn = \"3\"", now[^1]);
         Check.True(now.Contains("some_other_setting = \"keep me\""), "other settings are untouched");
+    }
+
+    [Test, DisplayName("a write keeps the line ending the settings file has")]
+    public void WriteKeepsTheLineEnding()
+    {
+        var def = Config.Load(Shipped).Emulator("retroarch");
+        def.ConfigFolders = ["{dir}"];
+        // RetroArch ends its lines the Unix way on Windows too; other emulators there the Windows way
+        foreach (var ending in new[] { "\n", "\r\n" })
+        {
+            using var tmp = new Temp();
+            var file = Path.Combine(tmp.Path, "retroarch.cfg");
+            var text = string.Concat(new[] { "input_player1_a = \"x\"", "input_player1_b = \"z\"", "some_other_setting = \"keep me\"" }.Select(l => l + ending));
+            File.WriteAllText(file, text);
+            IniEmulator.Write(def, "retropad", tmp.Path, 1, "input_player1_b", "\"k\"");
+            Check.Equal(text.Replace("\"z\"", "\"k\""), File.ReadAllText(file), "one write");
+            IniEmulator.WriteMany(def, "retropad", tmp.Path, [new(1, "input_player1_b", "\"z\"")]);
+            Check.Equal(text, File.ReadAllText(file), "what waited for Update");
+        }
     }
 
     [Test, DisplayName("perDevice: what waited for Update is written in one go with one backup, or not at all")]

@@ -1,10 +1,36 @@
 // ---- "ini" emulators: the syntax in the emulator's config file says how an input is written ----
 // For example Dolphin writes a control as `Name` on the port's own device, or `Device:Name` on any other
 import { emuDef, keyCode, typeDef } from './config.js';
-import { ctlLabel, device, iniDevice, padDevices } from './devices.js';
+import { ctlLabel, device, iniDevice, padDevices, roleDef } from './devices.js';
 import { has } from './mame.js';
 import { MOUSE_BUTTONS, data, state } from './state.js';
 import { $, fill, nums, unfill } from './util.js';
+
+// Some emulators name a controller's buttons by what they are, as SDL does ("FaceSouth", "DPadUp"),
+// where others number them. Their config files give the name for each role ("padNames"), and which of
+// a controller's buttons plays a role comes from the browser, where it says the controller is numbered
+// the standard way, or else from the controller's own file ("roles").
+const STANDARD = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'back', 'start', 'l3', 'r3', 'dpad:up', 'dpad:down', 'dpad:left', 'dpad:right', 'guide'];
+export function roleCtls(d) {
+  const out = {};
+  if (d.pad && d.pad.mapping === 'standard') STANDARD.forEach((role, i) => { out[role] = 'b' + i; });
+  else for (const [role, at] of Object.entries(roleDef(d).roles || {})) if (typeof at === 'number') out[role] = 'b' + (at - 1);
+  return out;
+}
+// The emulator's name for one of a controller's controls, or null where it has none. A direction has
+// one when it comes from the d-pad (a hat); the stick's are "padStick".
+export function padName(syn, d, ctl) {
+  const names = syn.padNames || {};
+  if (!/^b\d+$/.test(ctl)) return (d.hat && names['dpad:' + ctl]) || null;
+  const at = roleCtls(d), role = Object.keys(names).find(r => at[r] === ctl);
+  return role ? names[role] : null;
+}
+// And back: the control a name stands for on that controller. A d-pad it has no buttons for is its stick.
+export function padCtl(syn, d, name) {
+  const names = syn.padNames || {}, role = Object.keys(names).find(r => names[r] === name);
+  if (!role) return null;
+  return roleCtls(d)[role] || (role.startsWith('dpad:') ? role.slice(5) : null);
+}
 
 export function iniAlt(raw, pad, syn) {
   const [pre, post] = syn.quote.split('{input}');
@@ -24,7 +50,8 @@ export function iniAlt(raw, pad, syn) {
     const d = padDevices().find(x => iniDevice(x) === devStr);
     if (d) {
       a.dev = d.id;
-      if ((n = unfill(syn.padButton, name)) !== null) a.ctl = 'b' + n;
+      if ((a.ctl = padCtl(syn, d, name))) { /* a named button */ }
+      else if ((n = unfill(syn.padButton, name)) !== null) a.ctl = 'b' + n;
       else a.ctl = Object.keys(syn.padStick || {}).find(k => syn.padStick[k] === name) || null;
     }
   }
@@ -97,7 +124,10 @@ export function iniCode(d, ctl) {
     if (!MOUSE_BUTTONS.includes(ctl) || !syn.mouseButton) throw new Error(`Mouse movement can't drive this control in ${def.name}.`);
     name = fill(syn.mouseButton, nums(MOUSE_BUTTONS.indexOf(ctl)));
   }
+  else if ((name = padName(syn, d, ctl))) { /* a named button */ }
   else if (/^b\d+$/.test(ctl) && syn.padButton) name = fill(syn.padButton, nums(+ctl.slice(1)));
+  else if (/^b\d+$/.test(ctl) && syn.padNames && Object.keys(syn.padNames).length)
+    throw new Error(`${def.name} names a controller's buttons by what they are, and PadAtlas doesn't know what this one is on ${d.label}. Say what its buttons are for in the controller's config file ("roles").`);
   else if (syn.padStick && syn.padStick[ctl]) name = syn.padStick[ctl];
   else throw new Error(`That can't drive this control in ${def.name}.`);
   const mine = iniDevice(d), own = data.pad.device || mine;

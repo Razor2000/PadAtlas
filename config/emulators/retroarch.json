@@ -4,7 +4,10 @@
   //   input_player1_a = "x"          the keyboard key
   //   input_player1_a_btn = "0"      the controller button (or a d-pad direction, "h0up")
   //   input_player1_a_axis = "+0"    the controller axis and its direction
-  // The names and values here were checked against RetroArch's own source and sample settings file.
+  // The names and values here were checked against RetroArch 1.22.2 on Windows: every key name in "keys",
+  // a button number, the d-pad and stick values and the controller number were written to its file, and
+  // RetroArch kept them all when it read and saved the file again (a name it doesn't know comes back as "nul").
+  // It also keeps a mouse button line for each control (input_player1_a_mbtn = "1"), which isn't used here yet.
   "id": "retroarch",
   "name": "RetroArch",
   "adapter": "ini",

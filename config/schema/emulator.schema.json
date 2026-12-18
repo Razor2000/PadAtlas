@@ -100,6 +100,12 @@
         "keyboardDevice": { "type": "string", "description": "The keyboard's device name." },
         "mouseDevice": { "type": "string", "description": "The mouse's device name." },
         "padButton": { "type": "string", "description": "How a controller button is written: {n0} is its number counting from 0, {n1} from 1." },
+        "padNames": {
+          "type": "object",
+          "propertyNames": { "pattern": "^(south|east|west|north|l1|r1|l2|r2|back|start|guide|l3|r3|dpad:(up|down|left|right))$" },
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "description": "For an emulator that names a controller's buttons by what they are, as SDL does: its name for each role, such as \"south\": \"FaceSouth\" and \"dpad:up\": \"DPadUp\". Used before padButton; a button with no role falls back to padButton where that is given."
+        },
         "padStick": { "type": "object", "additionalProperties": { "type": "string" }, "description": "How each direction of the stick is written: up, down, left, right." },
         "padHat": { "type": "object", "additionalProperties": { "type": "string" }, "description": "How each direction of the d-pad (hat) is written." },
         "mouseButton": { "type": "string", "description": "How a mouse button is written." },
