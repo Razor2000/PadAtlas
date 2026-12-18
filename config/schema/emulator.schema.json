@@ -171,7 +171,7 @@
       "description": "ini adapter: where the emulator records whether a port has a controller plugged in.",
       "properties": {
         "file": { "type": "string", "description": "The settings file that says so." },
-        "section": { "type": "string", "description": "Its section." },
+        "section": { "type": "string", "description": "Its section, with {port} for the port's number where each port has its own." },
         "key": { "type": "string", "description": "Its key: {port} is the port's number from 1, {port0} from 0." },
         "unplugged": { "type": "string", "default": "0", "description": "The value that means nothing is plugged in." },
         "default": { "type": "array", "items": { "type": "string" }, "description": "The value for each port, in order, when the file doesn't say." },

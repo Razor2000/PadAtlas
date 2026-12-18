@@ -2,7 +2,7 @@
 
 Which emulators PadAtlas could support, how much work each is, and the order to do them in.
 
-Supported today: MAME (own adapter), Dolphin GameCube pads and RetroArch (both `"adapter": "ini"`).
+Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, and RetroArch (both `"adapter": "ini"`).
 
 > The settings formats below are from memory of each emulator, not yet checked against a current
 > release. The first job for every entry is to look at a real settings file. Treat anything marked
@@ -67,11 +67,26 @@ hold numbers as easily as names.
 
 ### Phase 1: Dolphin Wii Remotes (config only)
 
-- `WiimoteNew.ini`, sections `Wiimote1` to `Wiimote4`, same value syntax as `GCPadNew.ini`.
-- A second entry in `types` of `config/emulators/dolphin.json`, and a Wii Remote + Nunchuk drawing.
-- `plugged` equivalent: the `Source` key in each section (confirm). Extensions (Nunchuk, Classic
-  Controller) are extra key groups in the same section: start with Remote + Nunchuk.
-- Motion (shake, tilt, pointer) is left out at first.
+**Done** on 18 December 2026, from the `WiimoteNew.ini` of Dolphin 2609b: the `wii` type in
+`config/emulators/dolphin.json` and `drawings/wii-remote-nunchuk.svg`.
+
+- `WiimoteNew.ini`, sections `Wiimote1` to `Wiimote4`, same value syntax as `GCPadNew.ini`. Dolphin
+  writes a plain name bare (`Q`, `RETURN`) and anything else in backticks (`` `Click 0` ``, `` `1` ``);
+  it reads both, and keeps what PadAtlas writes, which is always in backticks.
+- Plugged in: `Source` in the port's own section (0 none, 1 emulated, 2 real), left out of the file
+  for Dolphin's defaults (port 1 emulated, the rest none). This needed one small change to the
+  adapter: `plugged`'s `section` can have `{port}` in it. The default per port is from Dolphin's
+  source; the numbers 0, 1 and 2 are from memory and no file here had the line, so confirm them.
+- The Nunchuk's controls are in the same section, as `Nunchuk/Buttons/C`, `Nunchuk/Stick/Up`. They
+  only count when `Extension = Nunchuk`. PadAtlas doesn't read or set `Extension`; the type's note
+  tells the user to choose it in Dolphin. Showing it, and other extensions (Classic Controller),
+  would need a way to say "these controls belong to this value of that key".
+- Motion is left out: `IR/…` (pointing), `Shake/…`, `Tilt/…`, `Swing/…`, and the accelerometer and
+  gyroscope keys. Most Wii games need pointing or shaking, so this is the next thing to add here.
+- Checked: PadAtlas reads all 17 controls from the real file; a write changed only its own lines,
+  in port 1 and in port 2's empty section; Dolphin 2609b then loaded that file and saved it again
+  with those lines kept and nothing else changed. Not checked: Dolphin's own controller screen, and
+  a Wii game played.
 
 ### Phase 2: Supermodel (G4, G8)
 
@@ -166,5 +181,5 @@ YAML, JSON and TOML together; XML could use the same idea. Decide that before wr
 
 ## Drawings needed
 
-Wii Remote + Nunchuk, DualShock, N64 pad, PSP, GBA, Dreamcast pad, Switch Pro controller, 3DS, DS.
-The arcade panel, driving cabinet, light gun, GameCube and RetroPad drawings exist.
+DualShock, N64 pad, PSP, GBA, Dreamcast pad, Switch Pro controller, 3DS, DS.
+The arcade panel, driving cabinet, light gun, GameCube, Wii Remote + Nunchuk and RetroPad drawings exist.

@@ -8,6 +8,11 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- Dolphin's Wii Remote with a Nunchuk: its buttons and d-pad, and the Nunchuk's stick and buttons,
+  for Wii Remotes 1 to 4. Choose "Wii Remote + Nunchuk" as the controller type. Pointing, shaking
+  and tilting are still set in Dolphin itself, and the Nunchuk has to be chosen as the Wii Remote's
+  extension there.
+
 - An emulator's config file can name a controller's buttons by what they are (`padNames`:
   `"south": "FaceSouth"`), for emulators that write names where others write numbers. No emulator
   that ships with PadAtlas uses it yet; it is groundwork for PCSX2 and DuckStation.
