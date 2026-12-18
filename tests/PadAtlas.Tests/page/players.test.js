@@ -23,9 +23,9 @@ T.check('the header has the name, the emulator and a menu, and asks for nothing'
         T.q('header').innerHTML.slice(0, 300));
 T.check('the controller is on player 1, and its list says so', picked(PAD_KEY) === 'Player 1' && /Picade/.test(names(1).join()), names(1).join());
 T.equal('one player for each MAME lists controls for', 4, T.qa('#homePlayers .pcard').length);
-T.check('the keyboard and the mouse are listed apart, the keyboard on the players MAME has keys for', !!T.q('#homeDevices .hsub') && /Player 1, Player 2/.test(T.q(`#homeDevices [data-key="kb"] small`).textContent), T.q(`#homeDevices [data-key="kb"]`).textContent);
+T.check('the keyboard isn\'t in the list of devices: each player has their own keys', !T.q('#homeDevices [data-key="kb"]') && !!card(1).querySelector('li.keys'), T.q('#homeDevices').textContent.slice(0, 160));
 T.check('a solid line joins the controller to player 1, which it drives all of', !!T.q(`#homeLines path[data-key="${PAD_KEY}"]:not(.part):not(.kbm)`) && /all controls/.test(card(1).querySelector(`li[data-key="${PAD_KEY}"]`).textContent), T.q('#homeLines').innerHTML.slice(0, 300));
-T.check('the keyboard\'s lines are drawn too, one to each player it drives, thinner', T.qa('#homeLines path.kbm[data-key="kb"]').length === 4 && getComputedStyle(T.q('#homeLines path.kbm[data-key="kb"]')).opacity === '1', T.qa('#homeLines path.kbm').length);
+T.check('the keys have no lines', T.qa('#homeLines path[data-key="kb"]').length === 0, T.qa('#homeLines path').length);
 
 await pick(PAD_KEY, 2);
 T.check('picking Player 2 in its list moves it to player 2', state.players[2].includes(PAD_KEY) && !state.players[1].includes(PAD_KEY)
@@ -111,17 +111,15 @@ await pick(PAD_KEY, 0);
 T.click(T.q('#homeDevices [data-opendev="joy1"]')); await T.wait(100);
 T.check('a controller that isn\'t linked doesn\'t open: it says to pick a player first', home() && /Pick a player for Picade first/.test(T.toast()), T.toast());
 
-// The keyboard: on every player MAME has keys for, and taken off one by its ×
-const kbOn2 = () => /KEYCODE_/.test(seqOf('P2_BUTTON1'));
-T.check('the keyboard is under player 2, where MAME has keys for it', kbOn2() && names(2).some(x => /Keyboard/.test(x)), names(2).join());
-T.click(card(2).querySelector('[data-unlink="kb"]')); await T.wait(120);
-T.check('× takes it off player 2 only: its keys come off player 2\'s controls, waiting for Update', !kbOn2() && /KEYCODE_/.test(seqOf('P1_BUTTON1'))
-        && !names(2).some(x => /Keyboard/.test(x)) && names(1).some(x => /Keyboard/.test(x)) && /changes waiting/.test(T.q('#changes').textContent), names(2).join() + ' | ' + seqOf('P2_BUTTON1'));
+// The keyboard isn't a device to link: each player has their own keys, as an entry on their card
+// that is always there and can't be taken off
+T.check('every player\'s card has a Keys entry, with no × and how many controls have a key', [1, 2, 3, 4].every(n => card(n).querySelector('li.keys [data-opendev="kb"]'))
+        && !T.q('#homePlayers [data-unlink="kb"]') && /Keys\s*\d+ controls/.test(card(2).querySelector('li.keys').textContent), card(2).querySelector('li.keys').textContent);
 
-// Who plays with what is kept for each emulator and controller type. The mouse is put on player 2
-// for the arcade stick; the light gun has its own links, read from the light gun's controls.
-await pick('mouse', 2);
-T.check('the mouse added to player 2 for the arcade stick is under player 2', names(2).some(x => /Mouse/.test(x)), names(2).join());
+// Who plays with what is kept for each emulator and controller type. MAME has the mouse's buttons
+// on player 1's for every game, so the arcade stick doesn't list the mouse; the light gun does.
+T.check('the mouse isn\'t listed for the arcade stick, though MAME has its buttons on player 1', !T.q('#homeDevices [data-key="mouse"]') && !T.q('#homePlayers li[data-key="mouse"]')
+        && /MOUSECODE_/.test(seqOf('P1_BUTTON1')), seqOf('P1_BUTTON1'));
 const stale = () => document.body.classList.contains('loading') && T.q('#homeCols').inert && T.q('#changes').inert && getComputedStyle(T.q('#homeCols')).pointerEvents === 'none';
 T.q('#typeSel').value = 'gun'; T.q('#typeSel').dispatchEvent(new Event('change', { bubbles: true }));
 // While an emulator's controls are being read, what is on show is greyed and can't be used
@@ -130,20 +128,22 @@ T.check('choosing another controller type greys the players screen and stops its
 await T.until(() => !document.body.classList.contains('loading'), 5000);
 T.check('and it is in use again once they are read', !T.q('#homeCols').inert && !T.q('#changes').inert && getComputedStyle(T.q('#homeCols')).pointerEvents !== 'none' && !T.q('#homeMsg').textContent, document.body.className);
 const gunX = n => /(MOUSE|GUN)CODE_1_XAXIS/.test(padatlas.data.fields.find(f => f.token === `P${n}_LIGHTGUN_X`).seq.standard);
-T.check('the light gun shows the mouse where it aims the gun, and not under player 2 because the arcade stick had it there',
-        [1, 2, 3, 4].every(n => names(n).some(x => /Mouse/.test(x)) === gunX(n)) && !gunX(2), [1, 2, 3, 4].map(n => `${n}: ${names(n).join()} ${gunX(n)}`).join(' | '));
-T.check('the links are kept apart, by emulator and controller type', !!state.links['mame|gun'] && state.links['mame|arcade'][2].includes('mouse') && state.players === state.links['mame|gun'], Object.keys(state.links).join());
+T.check('the light gun lists the mouse, under the players whose gun it aims',
+        !!T.q('#homeDevices [data-key="mouse"]') && [1, 2, 3, 4].every(n => names(n).some(x => /Mouse/.test(x)) === gunX(n)) && gunX(1), [1, 2, 3, 4].map(n => `${n}: ${names(n).join()} ${gunX(n)}`).join(' | '));
+T.check('the links are kept apart, by emulator and controller type', !!state.links['mame|gun'] && !!state.links['mame|arcade'] && state.players === state.links['mame|gun'], Object.keys(state.links).join());
 await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
-T.check('and back on the arcade stick the mouse is under player 2 again', names(2).some(x => /Mouse/.test(x)), names(2).join());
+T.check('and back on the arcade stick the mouse is not listed again', !T.q('#homeDevices [data-key="mouse"]') && state.players === state.links['mame|arcade'], T.q('#homeDevices').textContent.slice(0, 120));
 
 // The wheel: linking a controller fills the steering and the pedals from its stick and triggers,
 // under the names MAME itself uses for them (player 1's, with this controller's number)
 await T.select('#typeSel', 'wheel'); await T.until(() => !document.body.classList.contains('loading'), 5000);
 const waiting = token => Object.values(Object.values(state.pending)[0] || {}).find(q => q.token === token && q.seqType === 'standard');
 const std = token => (waiting(token) || { seq: padatlas.data.fields.find(f => f.token === token).seq.standard }).seq;
+// what presses a pedal: the "press" row under its analog axis
+const press = token => (Object.values(Object.values(state.pending)[0] || {}).find(q => q.token === token && q.seqType === 'increment') || { seq: padatlas.data.fields.find(f => f.token === token).seq.increment || '' }).seq;
 T.check('on the wheel the controller is on player 1, whose steering and pedals it already drives', picked(PAD_KEY) === 'Player 1' && /JOYCODE_1_XAXIS/.test(std('P1_PADDLE')) && std('P1_PEDAL') === 'JOYCODE_1_ZAXIS_NEG', `${picked(PAD_KEY)} | ${std('P1_PADDLE')} | ${std('P1_PEDAL')}`);
 await pick(PAD_KEY, 2);
-T.check('linked to player 2, its stick steers for player 2 and its triggers are the pedals', /JOYCODE_1_XAXIS/.test(std('P2_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P2_DIAL')) && /JOYCODE_1_ZAXIS_NEG/.test(std('P2_PEDAL')) && /JOYCODE_1_ZAXIS_POS/.test(std('P2_PEDAL2')),
+T.check('linked to player 2, an arcade stick steers for player 2 and two of its buttons press the pedals, as it has no triggers', /JOYCODE_1_XAXIS/.test(std('P2_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P2_DIAL')) && /JOYCODE_1_BUTTON4/.test(press('P2_PEDAL')) && /JOYCODE_1_BUTTON5/.test(press('P2_PEDAL2')) && !/JOYCODE_1_/.test(std('P2_PEDAL')),
         ['P2_PADDLE', 'P2_DIAL', 'P2_PEDAL', 'P2_PEDAL2'].map(std).join(' | '));
 T.check('what else drove player 2\'s steering is kept', /MOUSECODE_2_UNKNOWN_RELATIVE/.test(std('P2_PADDLE')), std('P2_PADDLE'));
 T.check('and they no longer drive player 1', !/JOYCODE_1_/.test(std('P1_PADDLE')) && !/JOYCODE_1_/.test(std('P1_PEDAL')) && !/JOYCODE_1_/.test(std('P1_PEDAL2')) && /MOUSECODE_1_XAXIS/.test(std('P1_PADDLE')), ['P1_PADDLE', 'P1_PEDAL', 'P1_PEDAL2'].map(std).join(' | '));
@@ -183,14 +183,14 @@ const button = n => ({ edit: { kind: 'mame', field: { g: 'BUTTON' + n }, seqType
 const first = name => [1, 2, 4, 6].map(n => roleKey(button(n), { name })).join(' ');
 T.check('an arcade stick is filled in rows, a game controller in its own order: A B X Y, shoulders, triggers', first('Picade Player X USB') === 'west north south r2' && first('Xbox 360 Controller') === 'south east north r1', first('Picade Player X USB') + ' | ' + first('Xbox 360 Controller'));
 
-// On a wheel, a controller that drives a player's buttons but not the steering or the pedals: taken
-// off and linked again, it gets its buttons back and the steering and pedals filled, not left empty
+// On a wheel, a controller that drives a player's buttons but not the steering: taken off and linked
+// again, it gets back what it had (the buttons that press the pedals) and the steering is filled
 await T.select('#typeSel', 'wheel'); await T.until(() => !document.body.classList.contains('loading'), 5000);
 for (const tok of ['P1_PADDLE', 'P1_DIAL', 'P1_PEDAL', 'P1_PEDAL2']) padatlas.data.fields.find(f => f.token === tok).seq.standard = '';
 await pick(PAD_KEY, 0);
 await pick(PAD_KEY, 1);
-T.check('linked again on a wheel, it is given the steering and the pedals it had none of', /JOYCODE_1_XAXIS/.test(std('P1_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P1_DIAL')) && /JOYCODE_1_ZAXIS_NEG/.test(std('P1_PEDAL')) && /JOYCODE_1_ZAXIS_POS/.test(std('P1_PEDAL2')),
-  [std('P1_PADDLE'), std('P1_DIAL'), std('P1_PEDAL'), std('P1_PEDAL2')].join(' | '));
+T.check('linked again on a wheel, it is given the steering and the pedals it had none of', /JOYCODE_1_XAXIS/.test(std('P1_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P1_DIAL')) && /JOYCODE_1_BUTTON\d/.test(press('P1_PEDAL')) && /JOYCODE_1_BUTTON\d/.test(press('P1_PEDAL2')),
+  [std('P1_PADDLE'), std('P1_DIAL'), press('P1_PEDAL'), press('P1_PEDAL2')].join(' | '));
 await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
 
 // Choosing a pedal's analog axis by hand: an Xbox controller's trigger is analog and is taken as
@@ -203,3 +203,26 @@ const onPedal = ctl => { try { return mameCodes(pedal, { kind: 'pad', n: 1 }, ct
 T.check('a trigger pulled for a pedal\'s analog axis is taken, and a button is refused', onPedal('b7') === 'JOYCODE_1_SLIDER2_NEG' && onPedal('b6') === 'JOYCODE_1_SLIDER1_NEG' && /^refused: An analog axis needs/.test(onPedal('b0')), onPedal('b7') + ' | ' + onPedal('b0'));
 joyNow.items = listedNow;
 T.check('on any other controller a trigger is a button, so it is refused there', /^refused/.test(onPedal('b7')), onPedal('b7'));
+
+// A controller file saved for a layout moved by hand has only the layout. It fits the controller's
+// name best, and must not stop the controller being filled: what its buttons are for, and that it is
+// an arcade stick, come from the best fit among the files that say.
+const { controlFor } = await import('./js/automap.js');
+const picade = { name: 'Picade Player X USB', key: 'test:picade' };
+cfg.controllers.push({ name: 'Picade Player X USB', match: ['Picade Player X USB'], buttons: 12, layout: { stick: [20, 56] }, labels: {}, roles: {} });
+T.check('a layout-only file for a controller still leaves it its buttons\' roles, and its form', controlFor(picade, 'west') === 'b0' && controlFor(picade, 'start') === 'b10' && controlFor(picade, 'dpad:up') === 'up'
+        && roleKey(button(1), picade) === 'west', `${controlFor(picade, 'west')} ${controlFor(picade, 'start')} ${roleKey(button(1), picade)}`);
+cfg.controllers.pop();
+
+// The light gun: the gun is the mouse, and a controller linked to a player starts the game and
+// puts the coin in
+await T.select('#typeSel', 'gun'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+await pick(PAD_KEY, 0);
+await pick(PAD_KEY, 1);
+T.check('on the light gun a linked controller is given Start and Coin', /JOYCODE_1_BUTTON11/.test(std('START1')) && /JOYCODE_1_BUTTON12/.test(std('COIN1')), `${std('START1')} | ${std('COIN1')}`);
+
+// The mouse's page on the light gun: Start and Coin are keys, and are shown as that player's, not
+// as "nothing" with the keys off to the side
+await T.show('mouse', 1); await T.wait(150);
+T.check('the mouse\'s page shows the player\'s keys for Start and Coin', /^Key /.test(T.cell('1 Player Start', 0)) && /^Key /.test(T.cell('Coin 1', 0)) && !/Key/.test(T.cell('1 Player Start', 3)),
+        `${T.cell('1 Player Start', 0)} | ${T.cell('Coin 1', 0)} | ${T.cell('1 Player Start', 3)}`);

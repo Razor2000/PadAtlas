@@ -114,3 +114,22 @@ const batch = CALLS.slice(calls);
 T.check('Update: one request to MAME for everything waiting', batch.length === 1 && batch[0].path === 'mame/writegeneral'
         && batch[0].writes.some(w => w.token === 'P1_BUTTON1' && /KEYCODE_A/.test(w.seq)), JSON.stringify(batch).slice(0, 300));
 await T.wait(1000);         // learnt keys are saved once the presses stop
+
+// One controller, shown once: taken over, the Steam Controller isn't in the list, and the players'
+// cards don't show it as a controller that isn't connected (it stays linked for when it is given back)
+XBOX = 'on';
+await T.until(() => !steam(), 5000); await T.wait(1800); await T.ready();       // MAME is read again at the switch
+if (!document.body.classList.contains('home')) { T.click(T.q('#toPlayers')); await T.wait(200); }
+T.check('taken over, the Steam Controller is still linked but not shown as not connected',
+  Object.values(state.players).some(l => l.includes('28de:1142')) && !T.q('#homePlayers li[data-key="28de:1142"]'), T.q('#homePlayers').textContent.replace(/\s+/g, ' ').slice(0, 200));
+XBOX = 'off';
+T.check('given back, it is on its player\'s card again', await T.until(() => T.q('#homePlayers li[data-key="28de:1142"]'), 5000), T.q('#homePlayers').textContent.replace(/\s+/g, ' ').slice(0, 200));
+
+// The keys it sends are the keyboard's too. Taken off its player and put on no other, they stay as
+// that player's keys: clearing them took a player's own arrow keys away with the controller.
+await T.until(steam, 5000); await T.wait(1800); await T.ready();
+const onNow = +Object.keys(state.players).find(n => state.players[n].includes('28de:1142'));
+const keysOf = n => padatlas.data.fields.filter(f => new RegExp(`^P${n}_`).test(f.token)).map(f => f.seq.standard).join(' ').match(/KEYCODE_\w+/g) || [];
+const hadKeys = keysOf(onNow).join();
+await T.link('28de:1142', 0);
+T.check('taking a key-sending controller off its player leaves that player\'s keys', hadKeys.length > 0 && keysOf(onNow).join() === hadKeys && !Object.values(state.players).some(l => l.includes('28de:1142')), `${onNow}: ${keysOf(onNow).join()}`);

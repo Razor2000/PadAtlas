@@ -13,7 +13,7 @@
 import { api } from './api.js';
 import { linkOf } from './automap.js';
 import { emuDef, general, isMame, typeDef } from './config.js';
-import { devices, mine } from './devices.js';
+import { devices, KB, MOUSE, mine, mouseMode } from './devices.js';
 import { iniRows, portPad } from './ini.js';
 import { mamePlayers, mameRows, playerFields } from './mame.js';
 import { overlay } from './pending.js';
@@ -21,12 +21,14 @@ import { sendsKeys } from './sends.js';
 import { data, save, state } from './state.js';
 import { t } from './text.js';
 import { $, esc } from './util.js';
+import { otherForm } from './xbox.js';
 
 export const shared = key => key === 'kb' || key === 'mouse';
 // Whether what is kept for a player (k) is this device. A first install keeps "joy1", the first
 // controller, until a real one is seen and it is moved to that controller's key (devices.js).
 const same = (k, key) => k === key || (/^joy\d+$/.test(k) && (devices.find(x => x.id === k) || {}).key === key);
-const has = (n, key) => (state.players[n] || []).some(k => same(k, key));
+// Every player has the keyboard: their keys are their own set, not one keyboard shared between them
+const has = (n, key) => key === 'kb' || (state.players[n] || []).some(k => same(k, key));
 // The players a device plays as, lowest first
 export const playersOf = key => Object.keys(state.players).map(Number).filter(n => has(n, key)).sort((a, b) => a - b);
 // How many players the emulator on show has: the players MAME lists controls for (four until they are
@@ -100,6 +102,9 @@ function syncLinks(ns) {
   if (!ns.length || rowsOf(1) === null) return false;
   for (const d of devices) {
     if (d.kind === 'pad' && !d.real && !d.pad) continue;      // not connected: kept as it was
+    // One that sends keys is on the players the user put it on: the keys it sends are the keyboard's
+    // too, so a player's own keys would put it on that player, and back there after it was taken off
+    if (sendsKeys(d)) continue;
     const read = ns.map(n => [n, linkTo(d, n)]).filter(([, on]) => on !== undefined);
     const drives = read.some(([, on]) => on);
     for (const [n, on] of read) {
@@ -145,11 +150,22 @@ const nameOf = key => {
   return m.name || m.seen || (key.startsWith('name:') ? key.slice(5) : t('players.unknown'));      // a controller known only by its name
 };
 
+// Whether the mouse is listed. MAME puts its buttons on player 1's first three for every game, used
+// or not, so on MAME's general controls it is listed only for a type that says it uses it (the light
+// gun). For one game, when the game has it and MAME's mouse is switched on. Elsewhere, when a port
+// has it.
+function mouseShown(ns) {
+  if ((typeDef() || {}).mouse) return true;
+  if (isMame() && (general() || mouseMode() === 'off')) return false;
+  return ns.some(n => linkTo(MOUSE, n));
+}
+
 export function renderHome() {
   const count = playerCount(), ns = [...Array(count).keys()].map(i => i + 1);
   const word = playerWord;
   if (!isMame() && document.body.classList.contains('home') && portsKey !== portsWanted()) readPorts().then(() => { if (document.body.classList.contains('home')) renderHome(); });
   const read = document.body.classList.contains('home') && syncLinks(ns);
+  const mouse = read && mouseShown(ns);
   const linkText = (d, n) => {
     const on = read && linkTo(d, n);
     return !on ? '' : on.full ? t('players.linkFull') : t('players.linkPart', { n: on.used, of: on.of });
@@ -169,15 +185,18 @@ export function renderHome() {
       <select class="playas" data-link="${esc(d.key)}" aria-label="${esc(t('players.playsAs', { name: d.label }))}">${opts.join('')}</select><span class="pin" aria-hidden="true"></span></div>`;
   };
   // Left: the controllers, then the keyboard and the mouse apart
-  const pads = devices.filter(d => !shared(d.key)), kbm = devices.filter(d => shared(d.key));
+  // The keyboard isn't in the list: each player's keys are on their card. The mouse is, where it is used.
+  const pads = devices.filter(d => !shared(d.key)), kbm = devices.filter(d => d.key === 'mouse' && mouse);
   $('homeDevices').innerHTML = pads.map(row).join('')
-    + (kbm.length ? `<div class="hsub" role="presentation">${esc(t('players.kbmHead'))}</div>${kbm.map(row).join('')}` : '');
+    + (kbm.length ? `<div class="hsub" role="presentation">${esc(t('players.mouseHead'))}</div>${kbm.map(row).join('')}` : '');
   // Right: one card for each player the emulator has, with the devices linked to it. A device can be
   // dragged from one player to another, or back onto the list on the left to take it off. Its name
   // opens its own page for that player.
   $('homePlayers').innerHTML = ns.map(n => {
     // A key from before keys (joy1) is the controller with that number until a real one is seen
     const keys = [...new Set((state.players[n] || []).map(k => (devices.find(x => x.id === k && /^joy\d+$/.test(k)) || { key: k }).key))]
+      .filter(k => k !== 'kb' && (k !== 'mouse' || mouse))
+      .filter(k => devices.some(x => x.key === k) || !otherForm(k, nameOf(k)))      // one controller, shown once (xbox.js)
       .sort((a, b) => shared(a) - shared(b));
     const items = keys.map(k => {
       const d = devices.find(x => x.key === k), how = d && !shared(k) ? linkText(d, n) : '';
@@ -185,8 +204,12 @@ export function renderHome() {
           : `<span class="gone">${esc(nameOf(k))} (${esc(t('players.notConnected'))})</span>`}${how ? `<small>${esc(how)}</small>` : ''}
         <button type="button" class="unlink" data-unlink="${esc(k)}" data-n="${n}" aria-label="${esc(t('players.unlink', { name: nameOf(k), who: word(n) }))}" title="${esc(t('players.unlink', { name: nameOf(k), who: word(n) }))}">×</button></li>`;
     }).join('');
+    // Their keys come first, and are always there: the entry opens the keyboard's page for this player
+    const keyed = read && linkTo(KB, n);
+    const own = `<li class="keys" data-key="kb"><span class="nolight"></span><button type="button" class="open" data-opendev="kb" data-n="${n}" title="${esc(t('players.openKeys'))}">${esc(t('players.keys'))}</button>${
+      keyed ? `<small>${esc(t('players.keysCount', { n: keyed.used }))}</small>` : ''}</li>`;
     return `<section class="pcard" data-drop="${n}"><span class="pin" aria-hidden="true"></span><h3>${esc(word(n))}</h3>
-      ${keys.length ? `<ul>${items}</ul>` : `<p class="empty">${esc(t('players.empty'))}</p>`}</section>`;
+      <ul>${own}${items}</ul>${keys.length ? '' : `<p class="empty">${esc(t('players.empty'))}</p>`}</section>`;
   }).join('');
   $('swapPlayers').textContent = isMame() ? t('players.swap') : t('players.swapPorts');
   $('swapPlayers').hidden = count < 2;
@@ -198,8 +221,8 @@ export function renderHome() {
 }
 
 // ---- The lines from each device to the players it drives ----
-// Solid: every control it could fill; dashed: only some. The keyboard's and the mouse's are thinner
-// and grey, as they often drive several players.
+// Solid: every control it could fill; dashed: only some. The keyboard and the mouse have none: they
+// often drive every player, and their lines hid the controllers' own. Their rows name their players.
 export function drawLinks(read = true) {
   const svg = $('homeLines'), box = $('homeCols');
   if (!svg || !box || !document.body.classList.contains('home')) return;
@@ -213,12 +236,12 @@ export function drawLinks(read = true) {
     items.forEach(li => {
       const key = li.dataset.key, d = devices.find(x => x.key === key);
       const from = $('homeDevices').querySelector(`.hdev[data-key="${CSS.escape(key)}"]`);
-      if (!d || !from) return;
+      if (!d || !from || shared(key)) return;       // the keyboard and the mouse say who they are on in words
       const on = read ? linkTo(d, n) : null;
       const r = from.getBoundingClientRect(), i = li.getBoundingClientRect();
       const x1 = r.right - at.left, y1 = r.top + r.height / 2 - at.top, x2 = c.left - at.left, y2 = i.top + i.height / 2 - at.top;
       const mid = (x1 + x2) / 2;
-      const cls = [shared(key) ? 'kbm' : '', on && !on.full ? 'part' : '', !on ? 'unread' : ''].filter(Boolean).join(' ');
+      const cls = [on && !on.full ? 'part' : '', !on ? 'unread' : ''].filter(Boolean).join(' ');
       paths.push(`<path class="${cls}" data-key="${esc(key)}" d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}"/>`);
     });
   }

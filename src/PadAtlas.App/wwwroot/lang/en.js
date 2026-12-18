@@ -8,7 +8,10 @@ export default {
   // The players screen: which device each player plays with
   'players.devices': 'Controllers',
   'players.devicesHint': 'Pick a player for each controller, or drag it onto one: its buttons are set up for that player and taken off the others. Click a controller to change its buttons.',
-  'players.kbmHead': 'Keyboard and mouse',
+  'players.mouseHead': 'Mouse',
+  'players.keys': 'Keys',
+  'players.openKeys': 'Change this player\'s keys',
+  'players.keysCount': '{n} controls',
   'players.linkFull': 'all controls',
   'players.linkPart': '{n} of {of} controls',
   'players.addOne': 'Add to another player',

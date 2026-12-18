@@ -128,6 +128,14 @@ T.check('Update writes them all in one MAME run', batch.length === 1 && batch[0]
         && batch[0].writes.some(w => w.token === 'P3_BUTTON1' && w.seq === 'KEYCODE_Y'), JSON.stringify(batch).slice(0, 300));
 T.check('then nothing waits and the bar says MAME is up to date', queued().length === 0 && /MAME is up to date\./.test(T.q('#changes').textContent), T.q('#changes').textContent);
 
+// A controller that isn't connected is no change made outside: MAME can't say what its inputs were
+// (it reads them as unknown), so what PadAtlas wrote for one MAME doesn't list is left out
+const kept = Object.keys(state.written)[0], wroteB1 = state.written[kept]['P3_BUTTON1 standard'];
+state.written[kept]['P3_BUTTON1 standard'] = wroteB1 + ' OR JOYCODE_5_BUTTON1';
+await T.select('#typeSel', 'arcade'); await T.ready(); await T.wait(60);
+T.check('an input of a controller that is not connected is not called a change made outside', /MAME is up to date\./.test(T.q('#changes').textContent), T.q('#changes').textContent);
+state.written[kept]['P3_BUTTON1 standard'] = wroteB1;
+
 // A change made in MAME itself is noticed: here, what PadAtlas wrote no longer matches what MAME has
 const folder = Object.keys(state.written)[0];
 state.written[folder]['P3_BUTTON1 standard'] = 'KEYCODE_Z';

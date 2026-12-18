@@ -48,6 +48,13 @@
         "BUTTON1": "south", "BUTTON2": "east", "BUTTON3": "west", "BUTTON4": "north",
         "START": "start", "COIN": "back"
       },
+      // An arcade stick has no triggers: the stick still steers (all the way, as it is on or off), and
+      // two of its buttons press the pedals; the gears go on the top row
+      "stickDefaults": {
+        "PADDLE": "axis:x", "DIAL": "axis:x", "PEDAL+": "south", "PEDAL2+": "east",
+        "BUTTON1": "west", "BUTTON2": "north", "BUTTON3": "r1", "BUTTON4": "r2",
+        "START": "start", "COIN": "back"
+      },
       "targets": {
         "WHEEL": "^(PADDLE|DIAL|POSITIONAL)"
       }
@@ -55,9 +62,12 @@
     {
       "id": "gun",
       "name": "Light gun",
+      "mouse": true,
       "drawing": "light-gun.svg",
       "show": "^(LIGHTGUN_[XY]|BUTTON[12]|START|COIN)$",
       "usedWhen": "^LIGHTGUN_",
+      // The gun is the mouse; a controller linked to a player starts the game and puts the coin in
+      "defaults": { "START": "start", "COIN": "back" },
       "targets": {
         "GUN": "^LIGHTGUN_[XY]$"
       }

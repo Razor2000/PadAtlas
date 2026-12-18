@@ -58,3 +58,9 @@ $('xboxBar').addEventListener('click', async e => {
   // The bar is drawn again with another button: the focus goes to it
   const next = $('xboxBar').querySelector('button'); if (next) next.focus();
 });
+
+// The Steam Controller and the Xbox controller it is shown as are one controller. Whichever it isn't
+// just now is left off the players' cards (it stays linked, for when it is switched back) rather
+// than shown there as a controller that isn't connected.
+export const otherForm = (key, name) => status === 'on' ? /^28de:/i.test(key) || /steam controller/i.test(name)
+  : present && /^xinput player/i.test(name);

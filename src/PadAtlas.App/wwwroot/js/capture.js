@@ -32,7 +32,7 @@ export function openCapture(k, seq) {
   const way = !d ? '' : d.kind === 'pad' ? (analog ? t('pick.padAxis', { name }) : t('pick.pad', { name }))
     : d.kind === 'keyboard' ? (analog ? t('pick.keyAxis') : t('pick.key'))
     : analog ? t('pick.mouseAxis') : t('pick.mouse');
-  const now = [...row.srcs.map(s => ctlLabel(...s.split(':'))), ...row.other].join(', ') || 'nothing';
+  const now = [...row.srcs.map(s => ctlLabel(...s.split(':'))), ...(row.keys || []), ...row.other].join(', ') || 'nothing';
   $('modalNow').textContent = `Now: ${now}`;
   $('modalText').textContent = `${way} ${d && d.kind === 'keyboard' && analog ? '' : t('pick.replaces', { name })}${many ? ` ${t('pick.skip')}` : ''} ${t('pick.esc')}`.replace(/\s+/g, ' ');
   $('mouseZone').hidden = !isSel('mouse') || analog;
@@ -194,7 +194,7 @@ $('panels').addEventListener('change', async e => {
   try {
     toast('Saving… MAME starts briefly in the background.');
     const r = await api('mame/mouse', { game: mameGame(), mode: e.target.value });
-    setGeneral(r.fields); data.mameDevices = r.devices || data.mameDevices;
+    data.mameDevices = r.devices || data.mameDevices; setGeneral(r.fields);
     toast(`Saved in ${r.file.replace(/^.*[\\/]/, '')}${general() ? ', for all MAME games' : ''}.`);
   } catch (err) { toast(err.message, true); }
   finally { busy = false; refreshDevices(); renderDevices(); render(); }

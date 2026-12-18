@@ -7,7 +7,7 @@
 // box only shows it.
 import { controlFor } from './automap.js';
 import { keyLabel, typeDef } from './config.js';
-import { ctrlDef, padCount } from './devices.js';
+import { padCount, roleDef } from './devices.js';
 import { ctlName, ctlRecently, emulatorKey, sendsKeys, sendsOf } from './sends.js';
 import { DIRS } from './state.js';
 import { t } from './text.js';
@@ -16,7 +16,7 @@ import { $, esc } from './util.js';
 // The controls to ask for: the ones the controller type on show fills (its "defaults", by role),
 // or every control the controller's file gives a role when the type fills none, or all of them
 function controls(d) {
-  const roles = ctrlDef(d).roles || {};
+  const roles = roleDef(d).roles || {};
   const wanted = Object.values((typeDef() || {}).defaults || {});
   const keys = (wanted.length ? wanted : Object.keys(roles)).flatMap(r => !r.includes(':') && roles[r] === 'stick' ? DIRS.map(dir => `${r}:${dir}`) : [r]);
   const found = [...new Set(keys.map(k => controlFor(d, k)).filter(Boolean))];

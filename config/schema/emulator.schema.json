@@ -137,6 +137,7 @@
           "additionalProperties": { "type": "string", "pattern": "^(south|east|west|north|l1|r1|l2|r2|back|start|guide|l3|r3|dpad|dpad:(up|down|left|right)|axis:(x|y|rt|lt))$" },
           "description": "The same as defaults, for a controller whose form is \"stick\" (an arcade stick and its buttons), where it is filled differently from a game controller."
         },
+        "mouse": { "type": "boolean", "default": false, "description": "Whether the type is played with the mouse (a light gun aimed by it): the players screen then lists the mouse." },
         "file": { "type": "string", "pattern": "^[^/\\\\]+$", "description": "ini adapter: the settings file's name." },
         "section": { "type": "string", "description": "ini adapter: the section holding a port's controls, with {port} for its number." },
         "ports": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "ini adapter: how many ports or players it has." },

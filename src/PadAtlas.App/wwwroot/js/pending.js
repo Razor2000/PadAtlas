@@ -96,6 +96,14 @@ export function overlay(pad, shown = true) {
 }
 export const setPad = pad => { data.pad = overlay(pad); };
 
+// A control's inputs without those of controllers that aren't connected. MAME reads such an input as
+// "unknown" and keeps it in its file, so it is no change made outside PadAtlas: a controller
+// unplugged, or a Steam Controller given back, would otherwise raise the notice for all it drove.
+function here(seq) {
+  const joys = (data.mameDevices || []).filter(d => d.class === 'joystick').map(d => d.index);
+  const gone = a => /_UNKNOWN/.test(a) || (data.mameDevices && [...a.matchAll(/JOYCODE_(\d+)_/g)].some(m => !joys.includes(+m[1])));
+  return seq.split(' OR ').map(a => a.trim()).filter(a => a && !gone(a)).join(' OR ');
+}
 // MAME's general controls as just read: what waits goes on top, and what PadAtlas wrote that MAME
 // no longer has is noted. A waiting change whose control MAME changed meanwhile says so in Review.
 export function setGeneral(fields) {
@@ -112,7 +120,7 @@ export function setGeneral(fields) {
   }
   drift = Object.entries(wrote).filter(([id]) => !(id in list)).map(([id, seq]) => {
     const [token, seqType] = id.split(' '), f = field(token), now = f ? f.seq[seqType] || '' : seq;
-    return now === seq ? null : { id, token, seqType, seq, now, name: cleanName(f.name), player: playerOf(token) };
+    return now === seq || here(now) === here(seq) ? null : { id, token, seqType, seq, now, name: cleanName(f.name), player: playerOf(token) };
   }).filter(Boolean);
 }
 

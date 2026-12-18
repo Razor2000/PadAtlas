@@ -78,7 +78,6 @@ body:not(.home) #home, body.home #wrap, body.managing #home { display: none; }
 #homeLines path { fill: none; stroke: var(--link); stroke-width: 2.5; stroke-linecap: round; }
 #homeLines path.part { stroke-dasharray: 7 6; stroke-width: 2; }
 #homeLines path.unread { stroke: var(--muted); stroke-dasharray: 2 5; stroke-width: 1.5; }
-#homeLines path.kbm { stroke: var(--muted); stroke-width: 1.5; }
 #homeCols[data-hover] #homeLines path { opacity: .3; }
 #homeCols[data-hover] #homeLines path[data-hover] { opacity: 1; }
 #homePlayers { display: flex; flex-direction: column; gap: 12px; }

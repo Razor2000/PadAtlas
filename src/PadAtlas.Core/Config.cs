@@ -106,6 +106,8 @@ public class TypeDef
     public Dictionary<string, string> Defaults { get; set; } = new();
     /// <summary>The same, for a controller whose "form" is "stick", where that differs: a fight stick's rows of punches and kicks.</summary>
     public Dictionary<string, string> StickDefaults { get; set; } = new();
+    /// <summary>Whether the type is played with the mouse (a light gun aimed by it), so the players screen lists the mouse.</summary>
+    public bool Mouse { get; set; }
     // "ini" adapter: where the settings are and the controls in them
     public string? File { get; set; }
     public string? Section { get; set; }
@@ -442,8 +444,10 @@ public class Config
             {
                 if (e.Adapter == "mame")
                 {
-                    if (!Regex.IsMatch(input, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
-                    else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
+                    // "PEDAL+": the button that presses an analog input, where a controller has no trigger for it
+                    var name = input.EndsWith('+') ? input[..^1] : input;
+                    if (!Regex.IsMatch(name, "^[A-Z][A-Z0-9_]{0,39}$")) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't a MAME input's name, such as BUTTON1.");
+                    else if (name != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(name, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
                 }
                 else if (!t.Controls.Any(c => c.Key == input)) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't one of this type's controls.");
                 var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Regex.Match(role, "^axis:(x|y|rt|lt)$");

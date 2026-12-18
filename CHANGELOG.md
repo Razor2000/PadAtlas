@@ -103,6 +103,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Changed
 
+- The players screen is quieter. The keyboard is no longer a device shared between players: each
+  player's card has a **Keys** entry that opens that player's own keys. The mouse is listed only
+  where it is used (the light gun type, or a game that has it with MAME's mouse switched on), as
+  MAME puts its buttons on player 1 for every game. A Steam Controller and the Xbox controller it
+  is shown as appear once, and inputs of a controller that isn't connected no longer count as
+  settings changed outside PadAtlas.
 - The top of the window is the name, the emulator and a **Menu**. The theme, the Emulators page and
   About are in the menu. "Press any button to connect", "Hide buttons not pressed yet" and "Show
   lines" are gone: every button a controller has is drawn and can be mapped, and the lines are
@@ -124,6 +130,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Fixed
 
+- Taking a controller that sends keys off a player no longer takes that player's own keys with it
+  (a Steam Controller sends the arrow keys, which are also player 1's keys).
+- An arcade stick linked on the wheel type gets two buttons that press the pedals, as it has no
+  triggers; a controller linked on the light gun type gets Start and Coin.
+- A controller whose layout was moved by hand is filled when it is linked. The file PadAtlas saves
+  for the moved layout doesn't say what the buttons are for, and linking then filled nothing.
 - A Steam Controller with nothing pressed no longer drops out of "My devices" after a few seconds
   while Steam is running.
 - A Steam Controller no longer takes the place of another controller that MAME lists but that

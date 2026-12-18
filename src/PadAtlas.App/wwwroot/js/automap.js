@@ -14,7 +14,7 @@
 // ("padIndex"); a controller that sends keys fills its keys as anywhere else.
 import { api } from './api.js';
 import { emuDef, general, isMame, typeDef } from './config.js';
-import { ctrlDef, device, devices, iniDevice, mameOf } from './devices.js';
+import { device, devices, iniDevice, mameOf, roleDef } from './devices.js';
 import { iniRows, iniWrites } from './ini.js';
 import { generic, isAnalogAxis, isXinput, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
 import { forget, lineOf, overlay, padIndexKey, pendingOf, queue, queueLine, setLine, waiting } from './pending.js';
@@ -23,7 +23,7 @@ import { data, save, state } from './state.js';
 
 // What fills each control of the type on show. An arcade stick (a controller whose file says so)
 // can have its own, as its buttons are in rows and a game controller's aren't.
-const defaults = d => { const type = typeDef() || {}, stick = d && ctrlDef(d).form === 'stick' && type.stickDefaults; return (stick && Object.keys(stick).length ? stick : type.defaults) || {}; };
+const defaults = d => { const type = typeDef() || {}, stick = d && roleDef(d).form === 'stick' && type.stickDefaults; return (stick && Object.keys(stick).length ? stick : type.defaults) || {}; };
 export const canFill = () => isMame() ? general() && !!data.fields
   : !!(data.pad && typeDef() && (Object.keys(defaults()).length || typeDef().padIndex));
 
@@ -31,7 +31,10 @@ export const canFill = () => isMame() ? general() && !!data.fields
 // type gives no role, or an analog control.
 export function roleKey(row, d) {
   if (row.edit.kind === 'ini') return defaults(d)[row.edit.ctl] || null;
-  if (row.edit.kind !== 'mame' || isAnalogAxis(row) || row.edit.seqType !== 'standard') return null;
+  if (row.edit.kind !== 'mame' || isAnalogAxis(row)) return null;
+  // "PEDAL+": a button that presses a pedal, for a controller with no trigger to pull (an arcade stick)
+  if (row.edit.seqType === 'increment') return defaults(d)[`${row.edit.field.g || ''}+`] || null;
+  if (row.edit.seqType !== 'standard') return null;
   const def = defaults(d), g = row.edit.field.g || '';
   const m = g.match(/^JOYSTICK_(UP|DOWN|LEFT|RIGHT)$/);
   if (m) return def.JOYSTICK ? `${def.JOYSTICK}:${m[1].toLowerCase()}` : null;
@@ -41,7 +44,7 @@ export function roleKey(row, d) {
 export function controlFor(d, key) {
   const own = (state.roles[d.key] || {})[key];
   if (own) return own;
-  const [role, dir] = key.split(':'), at = (ctrlDef(d).roles || {})[role];
+  const [role, dir] = key.split(':'), at = (roleDef(d).roles || {})[role];
   if (at === 'stick') return dir || null;
   return typeof at === 'number' && !dir ? 'b' + (at - 1) : null;
 }

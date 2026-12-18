@@ -181,14 +181,24 @@ export function ctrlDef(d) {
   const chosen = d.key && mine(d).controller && cfg.controllers.find(c => c.name === mine(d).controller);
   return chosen || autoDef(d);
 }
-export function autoDef(d) {
+export function autoDef(d, only = () => true) {
   const name = d.name.toLowerCase();
   let best = null, fit = -1;
-  for (const c of cfg.controllers) for (const m of c.match) {
+  for (const c of cfg.controllers.filter(only)) for (const m of c.match) {
     const f = m === '*' ? 0 : name.includes(m.toLowerCase()) ? m.length : -1;
     if (f > fit) { best = c; fit = f; }
   }
   return best || { name: d.name, buttons: 12, layout: {}, labels: {} };
+}
+// The file that says what a controller's buttons are for ("roles") and whether it is an arcade stick.
+// A file PadAtlas saved for a layout moved by hand has only the layout: then the best fit among the
+// files that do say, so a Picade whose layout was changed is still filled as a Picade. Linking it
+// filled nothing before this.
+export function roleDef(d) {
+  const c = ctrlDef(d), says = x => x.roles && Object.keys(x.roles).length > 0;
+  if (says(c)) return c;
+  const other = autoDef(d, says);
+  return says(other) ? other : c;
 }
 export const padCount = d => state.counts[d.key] || ctrlDef(d).buttons;
 

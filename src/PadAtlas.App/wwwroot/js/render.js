@@ -136,9 +136,14 @@ export function render() {
   // A key that the controller on show sends is that controller's button too: the line starts there
   const senders = padDevices().filter(d => isSel(d.id) && sendsKeys(d));
   const via = a => a.dev === 'kb' && a.ctl ? senders.flatMap(d => { const c = senderOf(d, a.ctl); return c ? [`${d.id}:${c}`] : []; }) : [];
+  // On the mouse's page, a control the mouse has nothing for shows the player's key for it: a light
+  // gun is played with the mouse and a couple of keys (Start, Coin), and "nothing" there read as if
+  // the player had no way to start the game
+  const withKeys = isSel('mouse') && !isSel('kb');
   for (const r of rows) {
     r.srcs = [...new Set([...r.alts.filter(a => a.dev && a.ctl && isSel(a.dev)).map(a => `${a.dev}:${a.ctl}`), ...r.alts.flatMap(via)])];
-    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev)) && !via(a).length).map(a => a.text))];
+    r.keys = withKeys && !r.srcs.length ? [...new Set(r.alts.filter(a => a.dev === 'kb' && a.ctl).map(a => a.text))] : [];
+    r.other = [...new Set(r.alts.filter(a => !a.gone && !(a.dev && a.ctl && isSel(a.dev)) && !via(a).length).map(a => a.text))].filter(x => !r.keys.includes(x));
   }
   const scope = scopeRows();
   for (const r of rows) r.dups = [...new Set(r.alts.filter(a => a.dev && a.ctl).flatMap(a =>
@@ -198,6 +203,6 @@ export function render() {
   document.querySelectorAll('#panels [data-a]').forEach(el => el.classList.toggle('mapped', srcsOf(el).some(s => firstFor(s))));
 
   $('mapRows').innerHTML = rows.map((r, k) =>
-    `<tr data-k="${k}"><td>${r.srcs.length ? r.srcs.map(s => esc(ctlLabel(...s.split(':')))).join(', ') : '<span class="none">nothing</span>'}</td><td class="arrow">→</td>
+    `<tr data-k="${k}"><td>${r.srcs.length ? r.srcs.map(s => esc(ctlLabel(...s.split(':')))).join(', ') : r.keys.length ? esc(r.keys.join(', ')) : '<span class="none">nothing</span>'}</td><td class="arrow">→</td>
      <td>${esc(r.name)}${r.dups.length ? `<div class="warn">⚠ ${esc(r.dups.join('; '))}</div>` : ''}</td><td class="k">${esc(r.other.join(', '))}</td><td class="e"><button class="small" data-edit="${k}" aria-label="Change ${esc(r.name)}">Change…</button></td></tr>`).join('');
 }

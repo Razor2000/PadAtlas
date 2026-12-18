@@ -37,7 +37,8 @@ export async function loadTarget() {
       const r = await api('mame/read', { game: mameGame() });
       if (mine !== loads) return;
       if (!r.fields.length) return message(general() ? 'MAME reported no controls.' : `"${state.game}" has no player controls.`);
-      setGeneral(r.fields); data.mameDevices = r.devices || null;      // with the changes waiting for Update on top
+      data.mameDevices = r.devices || null;
+      setGeneral(r.fields);      // with the changes waiting for Update on top
     } else {
       const def = emuDef(state.target);
       if (!def.adapter) return message('No emulators are set up. Check the config folder (see the Emulators page).', true, true);

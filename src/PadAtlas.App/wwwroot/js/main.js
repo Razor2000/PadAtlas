@@ -28,6 +28,7 @@ import { link, playerCount, playersOf, shared, swap, unlink } from './players.js
 import { MANAGE, render } from './render.js';
 import { data, save, state } from './state.js';
 import { t } from './text.js';
+import { sendsKeys } from './sends.js';
 import { $, toast } from './util.js';
 
 // ---- Events ----------------------------------------------------------------------------------
@@ -45,7 +46,11 @@ async function follow(key, from, to, ask = true) {
   // still unknown are asked for first (learn.js). Not on a swap, which moves what is already set up.
   if (to && ask && needsKeys(d)) await learnKeys(d);
   let n = 0;
-  for (const p of from) n += await clear(d, p);
+  // A controller that sends keys shares them with the keyboard: the arrow keys it sends are also the
+  // player's own keys. Taken off a player and put on no other, its keys stay as that player's keys.
+  // Clearing them took a player's arrow keys away with the controller. Moved to another player they
+  // do come off, or pressing it would drive both.
+  if (to || !sendsKeys(d)) for (const p of from) n += await clear(d, p);
   if (!to) return { n, text: n ? t('players.cleared', { name: d.label, who: who(from[0]), n }) : '' };
   // Its inputs on a player it wasn't linked to (the emulator's own defaults, or a key it sends that
   // another player's control also has) come off too
@@ -57,7 +62,8 @@ async function follow(key, from, to, ask = true) {
   // One controller for each player: any other on that player comes off it
   const said = [];
   for (const o of devices.filter(x => x.kind === 'pad' && x.key !== key && playersOf(x.key).includes(to))) {
-    n += await clear(o, to); unlink(o.key, to); said.push(t('players.bumped', { name: o.label, who: who(to) }));
+    if (!sendsKeys(o)) n += await clear(o, to);
+    unlink(o.key, to); said.push(t('players.bumped', { name: o.label, who: who(to) }));
   }
   const r = await fillTo(d, to, n);
   if (freed.length) said.push(t('players.freed', { name: d.label, list: freed.join(', ') }));
