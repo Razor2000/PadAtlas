@@ -2,7 +2,7 @@
 
 Which emulators PadAtlas could support, how much work each is, and the order to do them in.
 
-Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, RetroArch, Supermodel, PCSX2 and DuckStation (all five `"adapter": "ini"`).
+Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, RetroArch, Supermodel, PCSX2, DuckStation and PPSSPP (all six `"adapter": "ini"`).
 
 > The settings formats below are from memory of each emulator, not yet checked against a current
 > release. The first job for every entry is to look at a real settings file. Treat anything marked
@@ -178,9 +178,27 @@ Read from each emulator's source on 18 December 2026:
 | Emulator | Systems | File | Needs |
 |---|---|---|---|
 | mupen64plus, simple64, RMG | N64 | `mupen64plus.cfg`, `[Input-SDL-Control1]`… | G5; N64 pad drawing |
-| PPSSPP | PSP | `controls.ini`, `[ControlMapping]` | Value is `device-keycode` pairs joined by commas; one player; PSP drawing |
+| PPSSPP (done) | PSP | `controls.ini`, `[ControlMapping]` | Value is `device-keycode` pairs joined by commas; one player; PSP drawing |
 | mGBA | GBA, GB | `config.ini`, `[gba.input.*]` | Keyboard and pad in different sections (G8); one player; GBA drawing |
 | Flycast | Dreamcast, Naomi, Atomiswave | files in `mappings\` | G7; Dreamcast pad drawing, arcade panel reused |
+
+**PPSSPP: done.** What its real file and a run settled (PPSSPP 2.0.1, Windows):
+
+- `controls.ini` is in `memstick\PSP\SYSTEM` beside the program unless an `installed.txt` is there,
+  and starts with a byte-order mark, which PadAtlas now keeps.
+- It needed adapter work after all. PPSSPP reads Xbox controllers through XInput (devices 20 to 23,
+  buttons by what they are, triggers as axes, up on a stick the Y axis rising) and the rest through
+  DirectInput (10 up, buttons 188 up in their own order, up on a stick the Y axis falling), and its
+  DirectInput list leaves the Xbox ones out. So the syntax gained `standardPad`, `padButtons` and
+  `{x0}`.
+- PPSSPP loaded a file PadAtlas had written and saved it again with every input kept. It writes no
+  line for a control with nothing; PadAtlas writes the key with nothing after it, which it accepts.
+- Left out: PPSSPP's own controls, the right stick, whole axes, and Linux (SDL numbers all
+  controllers from 10 there, with its own button codes).
+- Not checked: a game played with a controller, and an installed copy.
+
+Still to do in this phase: mupen64plus, mGBA and Flycast. A current Windows build of each is unpacked
+beside the user's other emulators, not yet run.
 
 ### Phase 5: awkward ini files
 
@@ -229,5 +247,5 @@ YAML, JSON and TOML together; XML could use the same idea. Decide that before wr
 
 ## Drawings needed
 
-DualShock, N64 pad, PSP, GBA, Dreamcast pad, Switch Pro controller, 3DS, DS.
-The arcade panel, driving cabinet, light gun, GameCube, Wii Remote + Nunchuk and RetroPad drawings exist.
+N64 pad, GBA, Dreamcast pad, Switch Pro controller, 3DS, DS.
+The arcade panel, driving cabinet, light gun, GameCube, Wii Remote + Nunchuk, RetroPad, PlayStation controller and PSP drawings exist.

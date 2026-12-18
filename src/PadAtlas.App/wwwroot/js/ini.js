@@ -1,7 +1,7 @@
 // ---- "ini" emulators: the syntax in the emulator's config file says how an input is written ----
 // For example Dolphin writes a control as `Name` on the port's own device, or `Device:Name` on any other
 import { emuDef, keyCode, typeDef } from './config.js';
-import { ctlLabel, device, iniDevice, padDevices, roleDef } from './devices.js';
+import { ctlLabel, device, iniDevice, isStandard, padDevices, padSyn, roleDef } from './devices.js';
 import { has } from './mame.js';
 import { MOUSE_BUTTONS, data, state } from './state.js';
 import { $, fill, keyAt, nums, unfill } from './util.js';
@@ -13,7 +13,7 @@ import { $, fill, keyAt, nums, unfill } from './util.js';
 const STANDARD = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'back', 'start', 'l3', 'r3', 'dpad:up', 'dpad:down', 'dpad:left', 'dpad:right', 'guide'];
 export function roleCtls(d) {
   const out = {};
-  if (d.pad && d.pad.mapping === 'standard') STANDARD.forEach((role, i) => { out[role] = 'b' + i; });
+  if (isStandard(d)) STANDARD.forEach((role, i) => { out[role] = 'b' + i; });
   else for (const [role, at] of Object.entries(roleDef(d).roles || {})) if (typeof at === 'number') out[role] = 'b' + (at - 1);
   return out;
 }
@@ -50,10 +50,12 @@ export function iniAlt(raw, pad, syn) {
   } else {
     const d = padDevices().find(x => iniDevice(x) === devStr);
     if (d) {
+      const own = padSyn(syn, d);     // a standard controller can have names of its own
       a.dev = d.id;
-      if ((a.ctl = padCtl(syn, d, name))) { /* a named button */ }
-      else if ((n = unfill(syn.padButton, name)) !== null) a.ctl = 'b' + n;
-      else a.ctl = Object.keys(syn.padStick || {}).find(k => syn.padStick[k] === name) || Object.keys(syn.padHat || {}).find(k => syn.padHat[k] === name) || null;
+      if ((a.ctl = padCtl(own, d, name))) { /* a named button */ }
+      else if ((n = (own.padButtons || []).indexOf(name)) >= 0) a.ctl = 'b' + n;
+      else if ((n = unfill(own.padButton, name)) !== null) a.ctl = 'b' + n;
+      else a.ctl = Object.keys(own.padStick || {}).find(k => own.padStick[k] === name) || Object.keys(own.padHat || {}).find(k => own.padHat[k] === name) || null;
     }
   }
   if (a.dev && a.ctl) a.text = ctlLabel(a.dev, a.ctl);
@@ -130,7 +132,7 @@ export const iniValue = (syn, inputs) => (syn.wrap || '{value}').replace('{value
 
 // How an "ini" emulator writes one of a device's controls, from the syntax in its config file
 export function iniCode(d, ctl) {
-  const def = emuDef(state.target), syn = def.syntax;
+  const def = emuDef(state.target), syn = d.kind === 'pad' ? padSyn(def.syntax, d) : def.syntax;
   let name;
   if (d.kind === 'keyboard') { name = def.keys[ctl]; if (!name) throw new Error(`That key has no ${def.name} name yet. Add it to "keys" in the emulator's config file.`); }
   else if (d.kind === 'mouse') {
@@ -140,6 +142,7 @@ export function iniCode(d, ctl) {
     else name = fill(syn.mouseButton, nums(i));
   }
   else if ((name = padName(syn, d, ctl))) { /* a named button */ }
+  else if (/^b\d+$/.test(ctl) && (syn.padButtons || [])[+ctl.slice(1)]) name = syn.padButtons[+ctl.slice(1)];
   else if (/^b\d+$/.test(ctl) && syn.padButton) name = fill(syn.padButton, nums(+ctl.slice(1)));
   else if (/^b\d+$/.test(ctl) && syn.padNames && Object.keys(syn.padNames).length)
     throw new Error(`${def.name} names a controller's buttons by what they are, and PadAtlas doesn't know what this one is on ${d.label}. Say what its buttons are for in the controller's config file ("roles").`);

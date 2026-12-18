@@ -165,14 +165,26 @@ export async function saveDevice(d, change) {
 }
 
 export const sameNameIndex = d => padDevices().filter(x => x.name === d.name && x.n < d.n).length;
+// Whether the browser says a controller is numbered the standard way, which on Windows is one read
+// through XInput: an Xbox controller, or one shown as one
+export const isStandard = d => !!(d.pad && d.pad.mapping === 'standard');
+// An emulator's syntax as it is for one controller: "standardPad" says what differs for a standard one
+export function padSyn(syn, d) {
+  if (!syn.standardPad || !isStandard(d)) return syn;
+  const out = { ...syn };
+  for (const [k, v] of Object.entries(syn.standardPad)) if (v != null) out[k] = v;
+  return out;
+}
 // The name an "ini" emulator gives a device, from the syntax in its config file
 export function iniDevice(d) {
-  const syn = emuDef(state.target).syntax;
-  if (d.kind === 'keyboard') return syn.keyboardDevice;
-  if (d.kind === 'mouse') return syn.mouseDevice;
-  const k = sameNameIndex(d);
+  const all = emuDef(state.target).syntax;
+  if (d.kind === 'keyboard') return all.keyboardDevice;
+  if (d.kind === 'mouse') return all.mouseDevice;
+  const syn = padSyn(all, d), k = sameNameIndex(d);
+  // {x0}: its number, from 0, among the controllers of its own sort (standard, or not)
+  const x0 = padDevices().filter(x => isStandard(x) === isStandard(d) && x.n < d.n).length;
   const known = ((data.pad && data.pad.knownDevices) || []).find(x => x.endsWith('/' + d.name));
-  return known && k === 0 ? known : fill(syn.padDevice, { index0: k, index1: k + 1, name: d.name, n: d.n, n0: d.n - 1 });
+  return known && k === 0 ? known : fill(syn.padDevice, { index0: k, index1: k + 1, name: d.name, n: d.n, n0: d.n - 1, x0 });
 }
 
 // The config file for a controller: the one whose "match" fits the most of its name ("*" fits anything)

@@ -14,7 +14,7 @@ emulators.
 
 PadAtlas is a controller mapper: it shows and edits the button mapping (also called input mapping,
 remapping, key bindings or binds) between a gamepad, joypad, arcade stick, keyboard or mouse and
-the controls of MAME, Dolphin, RetroArch, Supermodel, PCSX2 and DuckStation. The name is "pad", the short word for a game
+the controls of MAME, Dolphin, RetroArch, Supermodel, PCSX2, DuckStation and PPSSPP. The name is "pad", the short word for a game
 controller in much of the world, and "atlas", a book of maps.
 
 PadAtlas opens on your controllers and the players they play as. Click one to open its own page: the
@@ -25,7 +25,7 @@ control it drives, and both ends light up when you press it. The mappings are re
 emulator's own settings. Click a control to change it, then press the input you want or click it in
 the picture of your device; "Set all controls…" asks for each of a player's controls in turn.
 
-> Early version. It currently supports MAME, Dolphin, RetroArch, Supermodel, PCSX2 and DuckStation on Windows.
+> Early version. It currently supports MAME, Dolphin, RetroArch, Supermodel, PCSX2, DuckStation and PPSSPP on Windows.
 
 ## Installing
 
@@ -129,6 +129,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 | Dolphin (and any ini-file emulator) | Reads `[GCPad1]` to `[GCPad4]` in `GCPadNew.ini`, or `[Wiimote1]` to `[Wiimote4]` in `WiimoteNew.ini` for a Wii Remote (beside the exe in portable mode, otherwise in your user profile). | Edits that one line in place. A control on the port's own device is written as `` `Button 0` ``, one on another device in full, as `` `DInput/0/Keyboard Mouse:Q` ``. |
 | Supermodel | Reads the `[ Global ]` section of `Config\Supermodel.ini`, beside the program. Player 1's controls have no number in their names and player 2's end in 2. | Edits that one line in place, keeping any comment after the value. All a control's inputs go in one pair of quotes, each naming its device: `"KEY_A,JOY1_BUTTON1,MOUSE_LEFT_BUTTON"`, or `"NONE"`. |
 | PCSX2 and DuckStation | Read `[Pad1]` and `[Pad2]` in `inis\PCSX2.ini` or `settings.ini` (beside the program in portable mode, otherwise in your user profile). A control has a line for each of its inputs. | Replace that control's lines, one for each input, each naming its device: `Cross = Keyboard/K` and `Cross = SDL-0/FaceSouth`. A control with nothing has no line. |
+| PPSSPP | Reads `[ControlMapping]` in `controls.ini` (in `memstick\PSP\SYSTEM` beside the program, or in `Documents\PPSSPP` for an installed copy). | Replace that control's line: `Cross = 1-54,20-96`, a device number and a code for each input. |
 
 PadAtlas refuses to change an emulator's settings while that emulator is running, because both
 overwrite their settings when they exit.
@@ -244,6 +245,16 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
   Alt, so only the left ones can be chosen. Checked against PCSX2 2.8.2 and DuckStation 0.1-13282 on
   Windows: PadAtlas reads their settings files, and each emulator loaded what PadAtlas wrote and
   saved it again with every line kept. Not yet checked by playing a game with a controller.
+- PPSSPP: the PSP's own buttons and stick, for its one player. PPSSPP's own controls (pause,
+  fast-forward, save states) and the right stick stay in PPSSPP. It reads Xbox controllers one way
+  (devices 20 to 23) and every other controller another (10 up), with different codes for their
+  buttons; PadAtlas takes a controller to be an Xbox one when the browser reports it as numbered the
+  standard way, and numbers each sort in PadAtlas's own order. An input for a controller that isn't
+  connected is shown as it is written. Only the left stick of your controller can be chosen for the
+  stick, as on or off. Windows only for now: on Linux PPSSPP reads controllers through SDL and
+  numbers them differently. Checked against PPSSPP 2.0.1: PadAtlas reads its settings file, and
+  PPSSPP loaded what PadAtlas wrote and saved it again with every input kept. Not yet checked by
+  playing a game with a controller.
 - An emulator that doesn't keep its controls in an ini file needs code as well as a config file.
 - A config file changed by hand is picked up when the app starts, or when you click **Reload
   config files** on the Emulators page; the app doesn't watch the folder.
@@ -285,7 +296,7 @@ About a hundred checks, in under a minute, run by [TUnit](https://tunit.dev) (re
 - **The page, in a real browser** (`PageTests.cs` and `page/*.test.js`): a headless Edge or Chrome
   opens the page from the web host and uses it. Changing one control by key, by clicking a drawn
   button and by pressing a controller button; "Set all controls"; the shared-input warning;
-  players and ports; analog controls; saving a layout. For Dolphin, RetroArch, Supermodel and PCSX2 the page talks to
+  players and ports; analog controls; saving a layout. For Dolphin, RetroArch, Supermodel, PCSX2 and PPSSPP the page talks to
   the real web host and the test then reads the settings file to see what was written. MAME can't
   be stood in for by a folder, so its requests are answered from what a real MAME reported
   (`page/fixtures`), and the test checks what the page asked MAME to do.

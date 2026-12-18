@@ -141,11 +141,13 @@ complete example.
 | `or` | `" \| "` | Goes between two inputs that both drive a control. |
 | `quote` | `` "`{input}`" `` | Wrapped round every input. Use `"{input}"` for none. |
 | `onOtherDevice` | `"{device}:{input}"` | An input on a device other than the port's own. |
-| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1), `{n}` is its number among all controllers, from 1, and `{n0}` the same from 0 (SDL's `SDL-0`). |
+| `padDevice` | `"DInput/{index0}/{name}"` | A controller's device name. `{name}` is its name, `{index0}` counts same-named controllers from 0 (`{index1}` from 1), `{n}` is its number among all controllers, from 1, and `{n0}` the same from 0 (SDL's `SDL-0`). `{x0}` is its number from 0 among the controllers of its own sort: those numbered the standard way, or the rest (PPSSPP's `10` and `20`). |
 | `keyboardDevice` | `"DInput/0/Keyboard Mouse"` | The keyboard's device name. |
 | `mouseDevice` | `"DInput/0/Keyboard Mouse"` | The mouse's device name. |
 | `padButton` | `"Button {n0}"` | A controller button. `{n0}` counts from 0, `{n1}` from 1. |
 | `padNames` | none | For an emulator that names buttons by what they are, as SDL does, instead of numbering them. See below. |
+| `padButtons` | none | A controller's buttons by name, in their own order from the first, where `padButton` can't write them (PPSSPP's `188`, `189`…). Used after `padNames` and before `padButton`. |
+| `standardPad` | none | What differs for a controller the browser says is numbered the standard way, which on Windows is one read through XInput (an Xbox controller): any of `padDevice`, `padButton`, `padButtons`, `padNames`, `padStick` and `padHat`. For an emulator that names those controllers' device and buttons differently from the rest, as PPSSPP does. |
 | `padStick` | `{ "left": "Axis X-", ... }` | The stick's four directions. |
 | `mouseButton` | `"Click {n0}"` | A mouse button, in the order left, right, middle, 4, 5. |
 | `mouseOther` | `"^(Cursor\|Axis) "` | Optional pattern for other mouse inputs, so they are shown as the mouse's. |

@@ -1093,6 +1093,28 @@ public class CoreTests
         Check.Throws<AppException>(() => IniEmulator.Write(def, "arcade", tmp.Path, 1, "New3DEngine", "false"), "a setting that is not a control");
     }
 
+    [Test, DisplayName("PPSSPP: controls.ini is read and written, and the mark at the start of the file is kept, or not added")]
+    public void PpssppIsReadAndWrittenWithItsMark()
+    {
+        var def = Config.Load(Shipped).Emulator("ppsspp");
+        foreach (var bom in new[] { true, false })
+        {
+            using var tmp = new Temp();
+            var file = Path.Combine(tmp.Path, "memstick", "PSP", "SYSTEM", "controls.ini");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "[ControlMapping]\r\nUp = 1-19,20-19,10-19\r\nCross = 1-54,20-96,10-189\r\nPause = 1-111\r\n", new System.Text.UTF8Encoding(bom));
+
+            var pad = IniEmulator.Read(def, "psp", tmp.Path, 1);
+            Check.Equal(file, pad.File, "beside the program, in memstick");
+            Check.Equal("1-54,20-96,10-189", pad.Map["Cross"]);
+            Check.True(!pad.Map.ContainsKey("Pause"), "PPSSPP's own controls aren't passed on");
+
+            IniEmulator.WriteMany(def, "psp", tmp.Path, [new(1, "Cross", "1-54,2-1002"), new(1, "An.Up", "10-4003")]);
+            Check.Equal("[ControlMapping]\r\nUp = 1-19,20-19,10-19\r\nCross = 1-54,2-1002\r\nPause = 1-111\r\nAn.Up = 10-4003\r\n", File.ReadAllText(file));
+            Check.Equal(bom, File.ReadAllBytes(file) is [0xEF, 0xBB, 0xBF, ..], bom ? "the mark is kept" : "no mark is added");
+        }
+    }
+
     // As PCSX2 writes it: a line for each input of a control, the same key repeated, blank lines
     // between sections, and no line for a control with nothing
     const string Pcsx2Ini = """

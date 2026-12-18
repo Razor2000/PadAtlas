@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" text-anchor="middle">
+  <!-- A PSP: a handheld with its screen in the middle. Each data-c matches a "target" in emulators/ppsspp.json. -->
+  <rect data-c="l" x="40" y="24" width="130" height="30" rx="12" fill="#8a93a8"/><text x="105" y="44" font-size="14">L</text>
+  <rect data-c="r" x="470" y="24" width="130" height="30" rx="12" fill="#8a93a8"/><text x="535" y="44" font-size="14">R</text>
+  <rect x="14" y="56" width="612" height="236" rx="110" fill="#3b4254" stroke="#252a36" stroke-width="3"/>
+  <rect x="176" y="78" width="288" height="164" rx="6" fill="#151821" stroke="#252a36" stroke-width="2"/><text x="320" y="165" font-size="12" fill="#6b7386">screen</text>
+  <rect data-c="dpad" x="66" y="96" width="72" height="72" rx="10" fill="#1f232d"/><text x="102" y="137" font-size="12" fill="#c9cfdd">D-pad</text>
+  <circle data-c="stick" cx="102" cy="218" r="26" fill="#8a93a8"/><text x="102" y="222" font-size="11">Stick</text>
+  <circle data-c="triangle" cx="538" cy="104" r="19" fill="#1f232d"/><path d="M538 93 L548 111 L528 111 Z" fill="none" stroke="#3fc9a5" stroke-width="3" pointer-events="none"/>
+  <circle data-c="square" cx="498" cy="142" r="19" fill="#1f232d"/><rect x="490" y="134" width="16" height="16" fill="none" stroke="#e58fc0" stroke-width="3" pointer-events="none"/>
+  <circle data-c="circle" cx="578" cy="142" r="19" fill="#1f232d"/><circle cx="578" cy="142" r="9" fill="none" stroke="#f0614f" stroke-width="3" pointer-events="none"/>
+  <circle data-c="cross" cx="538" cy="180" r="19" fill="#1f232d"/><path d="M530 172 L546 188 M546 172 L530 188" fill="none" stroke="#7fa7f5" stroke-width="3" pointer-events="none"/>
+  <rect data-c="select" x="366" y="256" width="46" height="16" rx="8" fill="#8a93a8"/><text x="389" y="286" font-size="10" fill="#c9cfdd">SELECT</text>
+  <rect data-c="start" x="424" y="256" width="46" height="16" rx="8" fill="#8a93a8"/><text x="447" y="286" font-size="10" fill="#c9cfdd">START</text>
+</svg>

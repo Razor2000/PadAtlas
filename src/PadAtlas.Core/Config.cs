@@ -83,6 +83,24 @@ public class SyntaxDef
     public bool Repeat { get; set; }
     /// <summary>The mouse buttons by name, in the order left, right, middle, 4, 5, where they aren't numbered ("mouseButton").</summary>
     public List<string> MouseButtons { get; set; } = [];
+    /// <summary>A controller's buttons by name, in their own order from the first, where they aren't numbered in a way "padButton" can write (PPSSPP's 188, 189…).</summary>
+    public List<string> PadButtons { get; set; } = [];
+    /// <summary>
+    /// What differs for a controller numbered the standard way (an Xbox controller), for an emulator that
+    /// reads those another way and so names their device and buttons differently (PPSSPP, through XInput).
+    /// </summary>
+    public PadSyntaxDef? StandardPad { get; set; }
+}
+
+/// <summary>The parts of <see cref="SyntaxDef"/> that are about a controller. One left out is as the syntax itself has it.</summary>
+public class PadSyntaxDef
+{
+    public string? PadDevice { get; set; }
+    public string? PadButton { get; set; }
+    public List<string>? PadButtons { get; set; }
+    public Dictionary<string, string>? PadNames { get; set; }
+    public Dictionary<string, string>? PadStick { get; set; }
+    public Dictionary<string, string>? PadHat { get; set; }
 }
 
 public class ControlDef
