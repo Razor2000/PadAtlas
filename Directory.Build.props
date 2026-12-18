@@ -1,7 +1,7 @@
 <Project>
   <!-- Settings every project shares. A project file only says what is different about it. -->
   <PropertyGroup>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <!-- Every exe and dll says it is part of PadAtlas, and gives the version alone as its product
          version (no commit hash after it), so it is the same on every file of a release, the
          installer included. Code signing checks both. -->
