@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Razor2000.PadAtlas
+PackageVersion: 0.2.1
+MinimumOSVersion: 10.0.17763.0
+InstallerType: inno
+UpgradeBehavior: install
+ProductCode: '{C12855B0-2030-4C41-BC1E-DB281CF7E9DA}_is1'
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+  - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+ReleaseDate: 2026-12-18
+Installers:
+- Architecture: x64
+  Scope: user
+  InstallerUrl: https://github.com/Razor2000/PadAtlas/releases/download/v0.2.1/PadAtlas-setup.exe
+  InstallerSha256: 43EBBBA18A37C0FB6E45ED1311F283A190FBAC522BBE3E94BC8D826C9C241843
+  InstallerSwitches:
+    Custom: /CURRENTUSER
+- Architecture: x64
+  Scope: machine
+  InstallerUrl: https://github.com/Razor2000/PadAtlas/releases/download/v0.2.1/PadAtlas-setup.exe
+  InstallerSha256: 43EBBBA18A37C0FB6E45ED1311F283A190FBAC522BBE3E94BC8D826C9C241843
+  InstallerSwitches:
+    Custom: /ALLUSERS
+  ElevationRequirement: elevationRequired
+ManifestType: installer
+ManifestVersion: 1.10.0

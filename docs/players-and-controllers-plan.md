@@ -436,10 +436,11 @@ each button and note the number.
 Unchanged from what was known before this plan. Listed so it is in one place.
 
 - **Release:** the players screen's two pull requests are merged (the second, with the simpler
-  screen and the Steam Controller as an Xbox controller, on 18 December 2026). Fix the README's
-  "currently supports MAME and Dolphin" (RetroArch is there). Code signing through SignPath, which is the maintainer's application to
-  make. Then submit the winget manifest. (The Steam Controller wording is corrected: the changelog
-  now says emulators see it as a controller only when Steam starts them.)
+  screen and the Steam Controller as an Xbox controller, on 18 December 2026), and 0.2.1 is
+  released with them. For code signing, each file now gives PadAtlas as its product and the
+  version alone, the downloads hold the libraries' notices, and the download pages link the code
+  signing policy. Left: the application to SignPath, which is the maintainer's to make, then
+  signing in the workflow, then submitting the winget manifest (written for 0.2.1).
 - **Emulators** ([emulator-roadmap.md](emulator-roadmap.md)): check RetroArch against a running copy.
   Dolphin Wii Remote + Nunchuk (phase 1). Supermodel. Then PCSX2 and DuckStation, which section 4's
   roles table makes much easier.

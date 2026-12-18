@@ -25,7 +25,7 @@ control it drives, and both ends light up when you press it. The mappings are re
 emulator's own settings. Click a control to change it, then press the input you want or click it in
 the picture of your device; "Set all controls…" asks for each of a player's controls in turn.
 
-> Early version. It currently supports MAME and Dolphin on Windows.
+> Early version. It currently supports MAME, Dolphin and RetroArch on Windows.
 
 ## Installing
 
