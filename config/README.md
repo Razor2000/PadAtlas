@@ -145,9 +145,29 @@ complete example.
 | `keyboardDevice` | `"DInput/0/Keyboard Mouse"` | The keyboard's device name. |
 | `mouseDevice` | `"DInput/0/Keyboard Mouse"` | The mouse's device name. |
 | `padButton` | `"Button {n0}"` | A controller button. `{n0}` counts from 0, `{n1}` from 1. |
+| `padNames` | none | For an emulator that names buttons by what they are, as SDL does, instead of numbering them. See below. |
 | `padStick` | `{ "left": "Axis X-", ... }` | The stick's four directions. |
 | `mouseButton` | `"Click {n0}"` | A mouse button, in the order left, right, middle, 4, 5. |
 | `mouseOther` | `"^(Cursor\|Axis) "` | Optional pattern for other mouse inputs, so they are shown as the mouse's. |
+
+Emulators built on SDL's game controller support write a button by what it is, not by its number:
+`FaceSouth`, `LeftShoulder`, `DPadUp`. For those give `padNames`, the emulator's name for each role
+(the same roles a controller file's `roles` uses), with a d-pad direction as `dpad:up`:
+
+```json
+"padNames": {
+  "south": "FaceSouth", "east": "FaceEast", "west": "FaceWest", "north": "FaceNorth",
+  "l1": "LeftShoulder", "r1": "RightShoulder", "l2": "+LeftTrigger", "r2": "+RightTrigger",
+  "back": "Back", "start": "Start", "guide": "Guide", "l3": "LeftStick", "r3": "RightStick",
+  "dpad:up": "DPadUp", "dpad:down": "DPadDown", "dpad:left": "DPadLeft", "dpad:right": "DPadRight"
+}
+```
+
+Which of a controller's buttons plays a role comes from the browser, when it reports the controller
+as numbered the standard way, and otherwise from the controller's own file (`roles`). So a name is
+only right for a controller the emulator recognises as a game controller, and whose file says what
+its buttons are for. A button with no role is written with `padButton` where that is given too, and
+is refused with the reason otherwise. `padNames` is for the one-value style only.
 
 Some emulators instead give a control a line of its own for each kind of device. RetroArch does:
 `input_player1_a = "x"` is the key, `input_player1_a_btn = "0"` the controller button and

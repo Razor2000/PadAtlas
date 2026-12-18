@@ -209,8 +209,11 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
   buttons, d-pad and stick; not the mouse, and not per-core or per-game overrides. A control with
   nothing set uses RetroArch's own default or the controller's autoconfig profile, which PadAtlas
   doesn't read. Buttons are numbered as RetroArch's controller driver numbers them, which can differ
-  from the numbers PadAtlas sees. Checked against RetroArch's source and a sample file, not yet
-  against a running RetroArch.
+  from the numbers PadAtlas sees: for an Xbox controller on Windows, RetroArch's numbers for Start
+  and Back are 6 and 7 and its triggers are axes, where PadAtlas would write 9 and 8, and buttons 6
+  and 7 for the triggers. Checked
+  against RetroArch 1.22.2 on Windows: it reads and keeps everything PadAtlas writes to its file.
+  Not yet checked by playing a game with a controller.
 - An emulator that doesn't keep its controls in an ini file needs code as well as a config file.
 - A config file changed by hand is picked up when the app starts, or when you click **Reload
   config files** on the Emulators page; the app doesn't watch the folder.

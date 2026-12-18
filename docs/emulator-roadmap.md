@@ -26,9 +26,9 @@ in `Config.cs` and `config/README.md`.
 
 | # | Gap | What it means | Unlocks |
 |---|---|---|---|
-| G1 | Named controller buttons | `padButton` is a number template today (`Button {n0}`). SDL-based emulators write names (`FaceSouth`, `DPadUp`, `+LeftX`). Needs a table from PadAtlas's button numbers to SDL game-controller names. PadAtlas reads raw joystick numbers (winmm on Windows, `/dev/input/js*` on Linux; the browser's Gamepad API in the page), so the table is only right for controllers SDL recognises: use the browser's "standard" mapping where it reports one, and say so in the type's `note` otherwise. | PCSX2, DuckStation, Switch and 3DS emulators; also fixes the RetroArch numbering caveat |
-| G2 | Device always written in the value | Dolphin names the port's device once (`deviceKey`) and prefixes only other devices. PCSX2 and DuckStation prefix every input (`SDL-0/…`, `Keyboard/…`). Confirm whether leaving out `deviceKey` already does this. | PCSX2, DuckStation |
-| G3 | Several bindings as repeated lines | Some emulators repeat the key, one line per binding, instead of joining with `or`. Confirm for PCSX2 and DuckStation. | PCSX2, DuckStation |
+| G1 | Named controller buttons | **Done for the one-value style** (`syntax.padNames`, see `config/README.md`): the emulator's name for each role, used before `padButton`. Which button plays a role comes from the browser's "standard" mapping where it reports one, and otherwise from the controller file's `roles`, so a name is only right for a controller SDL recognises. The names differ between emulators (PCSX2 `FaceSouth`, DuckStation `A`), so each config file carries its own table. Not done for the `perDevice` style, so RetroArch's numbering caveat stands. | PCSX2, DuckStation, Switch and 3DS emulators |
+| G2 | Device always written in the value | **Checked: needs adapter work.** PCSX2 and DuckStation put the device in every binding (`SDL-0/FaceSouth`, `Keyboard/Up`) and have no per-pad device key. Reading already works with `"onOtherDevice": "{device}/{input}"`. Writing does not: with no `deviceKey` the page treats every device as the port's own and leaves the prefix off (`iniCode` in `js/ini.js`). Needs a syntax option that says the device is always written. | PCSX2, DuckStation |
+| G3 | Several bindings as repeated lines | **Checked: needs adapter work.** Both store a control's bindings as the same key on several lines, and a control with none as no line at all. Today `ReadIni` keeps only the last of repeated lines and `SetLine` replaces only the first, so both the read and the write in `IniEmulator.cs` need a "repeated lines" mode: read them as a list, and on write remove them all and add one per binding. Two inputs pressed together are one binding joined by ` & `. | PCSX2, DuckStation |
 | G4 | List in one quoted value | `"KEY_1,JOY1_BUTTON9"`: the quote goes round the whole value, not each input, and the device is part of the input's name (`JOY{index1}_BUTTON{n1}`). | Supermodel |
 | G5 | Several kinds in one value | `key(120) button(0) axis(1+)`: one value holds a slot per kind of device, each with its own template. | mupen64plus family |
 | G6 | Parameter-string values | `engine:sdl,guid:…,port:0,button:1`, with a second `…\default=false` line per control. Needs the controller's SDL GUID. | Switch and 3DS emulators |
@@ -43,7 +43,27 @@ hold numbers as easily as names.
 ### Phase 0: groundwork
 
 - Check RetroArch against a running copy (the README says it has only been checked against source).
+  **Done** on 18 December 2026 with RetroArch 1.22.2 (64-bit Windows, a fresh portable copy):
+  - Its own first `retroarch.cfg` has every key the config file names, in the form PadAtlas
+    expects, for players 1 to 8.
+  - All 87 key names in `keys`, a button number, `h0up` and the other d-pad values, `+0` and the
+    other stick values and a controller number were written to the file. RetroArch kept every one
+    when it read and saved the file again. (A name it doesn't know comes back as `nul`, which was
+    checked too, so a kept value is a value it understood.)
+  - A write made by PadAtlas itself changed only the lines it meant to, and RetroArch kept them.
+    This found a bug, now fixed: RetroArch ends its lines the Unix way on Windows, and PadAtlas was
+    writing the whole file back with Windows endings.
+  - Not checked: a game played with a controller, and RetroArch's own controller screen.
+  - Learnt for later: each control also has a mouse button line (`input_player1_a_mbtn = "1"`),
+    which is how the mouse could be mapped. With RetroArch's default `xinput` driver an Xbox
+    controller is numbered A 0, B 1, X 2, Y 3, LB 4, RB 5, Start 6, Back 7, L3 8 (its own profile's
+    lines, turned from RetroPad's names to the controller's), with the triggers as axes `+4` and
+    `+5`. A browser numbers Back 8, Start 9, L3 10 and has the triggers as buttons 6 and 7, so the
+    numbering caveat is real for those. G1's roles would let PadAtlas write RetroArch's number for
+    a role, if `padNames` is extended to the `perDevice` style.
 - Build the SDL name table (G1) and the check for G2 and G3, since phase 3 depends on them.
+  **Done** on 18 December 2026: G1 is `syntax.padNames`; G2 and G3 were checked against the
+  emulators' source and both need adapter work, described in the table above.
 
 ### Phase 1: Dolphin Wii Remotes (config only)
 
@@ -62,9 +82,33 @@ hold numbers as easily as names.
 ### Phase 3: PCSX2 and DuckStation (G1, G2, G3)
 
 - PCSX2: `PCSX2.ini` in `inis\`, sections `Pad1`…; portable marker `portable.ini` (confirm).
-- DuckStation: `settings.ini`, sections `Pad1`…; portable marker `portable.txt` (confirm).
-- Both have a `Type` key per pad that says which controller is plugged in: the same idea as `plugged`.
+- DuckStation: `settings.ini` (confirm the name), sections `Pad1`…; portable marker `portable.txt`
+  (its README says so); otherwise `AppData\Local\DuckStation`, or `Documents\DuckStation` for an
+  old install.
+- Both have a `Type` key per pad that says which controller is plugged in: the same idea as
+  `plugged`. `None` means nothing is plugged in; `DualShock2` and `AnalogController` are the
+  standard pads. PCSX2 treats a missing `Type` as a DualShock 2 on pad 1 and nothing on the others.
 - One DualShock drawing serves both.
+
+Read from each emulator's source on 18 December 2026 (not yet from a real settings file):
+
+- **Control keys**, the same in both apart from their order: `Up Right Down Left Triangle Circle
+  Cross Square Select Start L1 L2 R1 R2 L3 R3`, the sticks as `LUp LRight LDown LLeft RUp RRight
+  RDown RLeft`, and `Analog`. PCSX2 also has `Pressure`.
+- **Button names (G1).** PCSX2: `FaceSouth FaceEast FaceWest FaceNorth Back Guide Start LeftStick
+  RightStick LeftShoulder RightShoulder DPadUp DPadDown DPadLeft DPadRight`. DuckStation is the same
+  except the face buttons, which are `A B X Y` by position. PCSX2 still reads `A B X Y` from older
+  files and rewrites them.
+- **Axes**, in both: `LeftX LeftY RightX RightY LeftTrigger RightTrigger`, with `+` or `-` in front
+  for a direction (`-LeftY` is up, `+LeftTrigger` is the trigger pulled).
+- **Devices.** The keyboard is `Keyboard/<key>`, the mouse `Pointer-0/LeftButton`, a controller
+  `SDL-<n>/<input>` with `n` from 0. DuckStation by default writes a lasting identifier made from
+  the controller's GUID in place of `n` (its `SDLUsePersistentDeviceIdentifiers` setting), which
+  PadAtlas can't work out: read the device names already in the file, as is done for Dolphin, and
+  look at a real file before deciding how to write a new one.
+- **Key names differ.** PCSX2 has `Up`, `Return`; DuckStation `UpArrow`, `Enter`, and reads the
+  older names. The full tables were not read: take them from a real file or from
+  `usb_key_code_data.inl` (DuckStation) and PCSX2's key table.
 
 ### Phase 4: the rest of the plain ini files
 

@@ -331,7 +331,7 @@ public static partial class Mame
         };
         var file = game.Length == 0 ? Path.Combine(Home(dir), "mame.ini") : Path.Combine(Home(dir), "ini", game + ".ini");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+        var (lines, ending) = IniEmulator.ReadLines(file);
         if (File.Exists(file))
         {
             Backups.Take(file, BackupFolder(dir));
@@ -343,7 +343,7 @@ public static partial class Mame
             var text = $"{key,-25} {value}";
             if (at >= 0) lines[at] = text; else lines.Add(text);
         }
-        File.WriteAllLines(file, lines);
+        IniEmulator.WriteLines(file, lines, ending);
         return file;
     }
 
@@ -386,14 +386,14 @@ public static partial class Mame
         }
 
         var ini = PluginIni(dir);
-        var lines = File.Exists(ini) ? File.ReadAllLines(ini).ToList() : [];
+        var (lines, ending) = IniEmulator.ReadLines(ini);
         if (File.Exists(ini))
         {
             Backups.Take(ini, BackupFolder(dir));
         }
         lines.RemoveAll(l => Regex.IsMatch(l, @"^\s*padatlas\s"));
         if (install) lines.Add($"{"padatlas",-25} 1");
-        if (install || File.Exists(ini)) File.WriteAllLines(ini, lines);
+        if (install || File.Exists(ini)) IniEmulator.WriteLines(ini, lines, ending);
     }
 
     /// <summary>Where the copies of MAME's files are kept: cfg\padatlas_backup.</summary>

@@ -6,6 +6,23 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+### Added
+
+- An emulator's config file can name a controller's buttons by what they are (`padNames`:
+  `"south": "FaceSouth"`), for emulators that write names where others write numbers. No emulator
+  that ships with PadAtlas uses it yet; it is groundwork for PCSX2 and DuckStation.
+
+### Fixed
+
+- Changing a control no longer changes the line endings of the emulator's settings file. RetroArch
+  ends its lines the Unix way on Windows too, and PadAtlas was writing the whole file back with
+  Windows endings, so every line of it counted as changed.
+
+### Changed
+
+- RetroArch support has been checked against a running RetroArch (1.22.2 on Windows), not only its
+  source: it reads and keeps every key name and controller value PadAtlas writes.
+
 ## [0.2.1] - 2026-12-18
 
 ### Added

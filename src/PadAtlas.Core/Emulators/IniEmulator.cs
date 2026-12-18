@@ -160,12 +160,12 @@ public static partial class IniEmulator
         var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
         Backups.Take(file, backup);
 
-        var lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+        var (lines, ending) = ReadLines(file);
         if (device is not null && type.DeviceKey is not null && Read(def, typeId, dir, port).Device.Length == 0)
             SetLine(lines, section, type.DeviceKey, device, first: true);
         var also = key == control.Key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ? control.Also.Select(k => k.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))) : [];
         foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false);
-        File.WriteAllLines(file, lines);
+        WriteLines(file, lines, ending);
         return backup;
     }
 
@@ -204,9 +204,9 @@ public static partial class IniEmulator
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
         Backups.Take(file, backup);
-        var all = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+        var (all, ending) = ReadLines(file);
         foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey);
-        File.WriteAllLines(file, all);
+        WriteLines(file, all, ending);
         return backup;
     }
 
@@ -231,6 +231,24 @@ public static partial class IniEmulator
                 .Select(copy => (folder, copy)))
             .OrderByDescending(b => b.copy.When)];
     }
+
+    /// <summary>
+    /// A settings file's lines and the line ending it uses, so that it is written back with the same
+    /// one: RetroArch ends its lines the Unix way on Windows too, and a change to one control was
+    /// changing every line of its file.
+    /// </summary>
+    internal static (List<string> Lines, string Ending) ReadLines(string file)
+    {
+        if (!File.Exists(file)) return ([], Environment.NewLine);
+        var text = File.ReadAllText(file);
+        var ending = text.Contains("\r\n") ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        if (lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);      // what follows the last line's ending
+        return (lines, ending);
+    }
+
+    internal static void WriteLines(string file, List<string> lines, string ending) =>
+        File.WriteAllText(file, string.Concat(lines.Select(l => l + ending)));
 
     static void SetLine(List<string> lines, string section, string key, string value, bool first)
     {

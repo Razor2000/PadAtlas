@@ -56,6 +56,11 @@ public class SyntaxDef
     public string KeyboardDevice { get; set; } = "";
     public string MouseDevice { get; set; } = "";
     public string PadButton { get; set; } = "";
+    /// <summary>
+    /// For an emulator that names a controller's buttons by what they are, as SDL does: its name for
+    /// each role in <see cref="Config.Roles"/> ("south": "FaceSouth"), a d-pad direction as "dpad:up".
+    /// </summary>
+    public Dictionary<string, string> PadNames { get; set; } = new();
     public Dictionary<string, string> PadStick { get; set; } = new();
     public string MouseButton { get; set; } = "";
     public string MouseOther { get; set; } = "";
@@ -396,6 +401,17 @@ public class Config
         {
             if (e.Syntax is null) problems.Add("\"syntax\" is missing: it says how this emulator writes a button, a key and a device.");
             if (e.Portable is null && e.ConfigFolders.Count == 0) problems.Add("\"configFolders\" or \"portable\" is needed, to find the settings file.");
+            if (e.Syntax is { PadNames: var names })
+            {
+                foreach (var (role, name) in names)
+                {
+                    if (!(Roles.Contains(role) && role != "dpad") && !Regex.IsMatch(role, "^dpad:(up|down|left|right)$"))
+                        problems.Add($"\"syntax\" \"padNames\" has \"{role}\", which isn't one of: {string.Join(", ", Roles.Where(r => r != "dpad"))}, dpad:up, dpad:down, dpad:left, dpad:right.");
+                    else if (!Regex.IsMatch(name, @"^[^\x00-\x1f]{1,60}$")) problems.Add($"\"syntax\" \"padNames\" \"{role}\" needs the emulator's name for that button.");
+                }
+                foreach (var twice in names.GroupBy(n => n.Value).Where(g => g.Count() > 1))
+                    problems.Add($"\"syntax\" \"padNames\" gives the name \"{twice.Key}\" to both {string.Join(" and ", twice.Select(n => n.Key))}.");
+            }
         }
 
         foreach (var t in e.Types)
