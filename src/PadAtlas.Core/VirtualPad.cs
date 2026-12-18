@@ -207,7 +207,8 @@ public static class VirtualPad
             if (!Targets.TryRemove(path, out var target)) return;
             try { target.Disconnect(); }
             catch (Exception e) when (e is VigemTargetNotPluggedInException or VigemBusNotFoundException or VigemInvalidTargetException
-                                        or VigemTargetUninitializedException or System.ComponentModel.Win32Exception or ObjectDisposedException) { }
+                                        or VigemTargetUninitializedException or System.ComponentModel.Win32Exception or ObjectDisposedException)
+            { }
             if (restore) SteamController.Quiet(path, false);
         }
 
