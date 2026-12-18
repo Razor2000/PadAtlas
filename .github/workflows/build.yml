@@ -192,7 +192,8 @@ jobs:
             PadAtlas-web.zip
             PadAtlas-setup.exe
 
-      # The notes are the changelog section for this version ("## 0.2.0" or "## [0.2.0]"); without one, GitHub writes them
+      # The notes are the changelog section for this version ("## 0.2.0" or "## [0.2.0]"); without one, GitHub
+      # writes them. Either way they end with a link to the code signing policy, which a download page must have.
       - name: Take the notes from the changelog
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -200,7 +201,8 @@ jobs:
             /^## / { on = ($2 == v || $2 == "[" v "]"); next }
             on { print }
           ' CHANGELOG.md | sed -e '/./,$!d' > notes.md
-          if [ -s notes.md ]; then echo "NOTES=--notes-file notes.md" >> "$GITHUB_ENV"; else echo "NOTES=--generate-notes" >> "$GITHUB_ENV"; fi
+          if [ -s notes.md ]; then echo "NOTES=--notes-file notes.md" >> "$GITHUB_ENV"; else echo "NOTES=--generate-notes --notes-file notes.md" >> "$GITHUB_ENV"; fi
+          printf '\n### Code signing policy\n\nWhat is signed, who approves it and how to check a download: [code signing policy](%s/%s#code-signing-policy).\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> notes.md
 
       - name: Publish the release
         run: gh release create "$GITHUB_REF_NAME" PadAtlas-setup.exe PadAtlas.zip PadAtlas-web.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" $NOTES

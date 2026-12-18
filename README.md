@@ -36,6 +36,10 @@ On Windows, download `PadAtlas-setup.exe` from the
 download the first time PadAtlas starts without it. The installer is not signed yet, so Windows
 SmartScreen asks before running it: choose "More info", then "Run anyway".
 
+PadAtlas is applying to [SignPath Foundation](https://signpath.org) for free code signing. The
+[code signing policy](#code-signing-policy) says what will be signed, who approves it, and how to
+check a download today.
+
 Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 
 ## What it does
