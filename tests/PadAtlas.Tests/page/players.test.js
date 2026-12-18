@@ -135,3 +135,19 @@ T.check('the light gun shows the mouse where it aims the gun, and not under play
 T.check('the links are kept apart, by emulator and controller type', !!state.links['mame|gun'] && state.links['mame|arcade'][2].includes('mouse') && state.players === state.links['mame|gun'], Object.keys(state.links).join());
 await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);
 T.check('and back on the arcade stick the mouse is under player 2 again', names(2).some(x => /Mouse/.test(x)), names(2).join());
+
+// The wheel: linking a controller fills the steering and the pedals from its stick and triggers,
+// under the names MAME itself uses for them (player 1's, with this controller's number)
+await T.select('#typeSel', 'wheel'); await T.until(() => !document.body.classList.contains('loading'), 5000);
+const waiting = token => Object.values(Object.values(state.pending)[0] || {}).find(q => q.token === token && q.seqType === 'standard');
+const std = token => (waiting(token) || { seq: padatlas.data.fields.find(f => f.token === token).seq.standard }).seq;
+T.check('on the wheel the controller is on player 1, whose steering and pedals it already drives', picked(PAD_KEY) === 'Player 1' && /JOYCODE_1_XAXIS/.test(std('P1_PADDLE')) && std('P1_PEDAL') === 'JOYCODE_1_ZAXIS_NEG', `${picked(PAD_KEY)} | ${std('P1_PADDLE')} | ${std('P1_PEDAL')}`);
+await pick(PAD_KEY, 2);
+T.check('linked to player 2, its stick steers for player 2 and its triggers are the pedals', /JOYCODE_1_XAXIS/.test(std('P2_PADDLE')) && /JOYCODE_1_XAXIS/.test(std('P2_DIAL')) && /JOYCODE_1_ZAXIS_NEG/.test(std('P2_PEDAL')) && /JOYCODE_1_ZAXIS_POS/.test(std('P2_PEDAL2')),
+        ['P2_PADDLE', 'P2_DIAL', 'P2_PEDAL', 'P2_PEDAL2'].map(std).join(' | '));
+T.check('what else drove player 2\'s steering is kept', /MOUSECODE_2_UNKNOWN_RELATIVE/.test(std('P2_PADDLE')), std('P2_PADDLE'));
+T.check('and they no longer drive player 1', !/JOYCODE_1_/.test(std('P1_PADDLE')) && !/JOYCODE_1_/.test(std('P1_PEDAL')) && !/JOYCODE_1_/.test(std('P1_PEDAL2')) && /MOUSECODE_1_XAXIS/.test(std('P1_PADDLE')), ['P1_PADDLE', 'P1_PEDAL', 'P1_PEDAL2'].map(std).join(' | '));
+T.check('its buttons fill player 2\'s too', /JOYCODE_1_BUTTON\d+/.test(std('P2_BUTTON1')), std('P2_BUTTON1'));
+await pick(PAD_KEY, 1);
+T.check('linked back to player 1, nothing is left to write', !waiting('P1_PEDAL') && !waiting('P2_PEDAL') && !waiting('P1_PADDLE'), JSON.stringify(Object.values(Object.values(state.pending)[0] || {}).map(q => q.token)));
+await T.select('#typeSel', 'arcade'); await T.until(() => !document.body.classList.contains('loading'), 5000);

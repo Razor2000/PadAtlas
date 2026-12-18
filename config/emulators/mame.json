@@ -34,6 +34,13 @@
       "drawing": "driving-cabinet.svg",
       "show": "^(PADDLE|DIAL|PEDAL|PEDAL2|BUTTON[1-4]|START|COIN)$",
       "usedWhen": "^PEDAL",
+      // A controller linked to a player: the stick steers, the right trigger is the accelerator and the
+      // left one the brake; gears and the like on the four face buttons
+      "defaults": {
+        "PADDLE": "axis:x", "DIAL": "axis:x", "PEDAL": "axis:rt", "PEDAL2": "axis:lt",
+        "BUTTON1": "south", "BUTTON2": "east", "BUTTON3": "west", "BUTTON4": "north",
+        "START": "start", "COIN": "back"
+      },
       "targets": {
         "WHEEL": "^(PADDLE|DIAL|POSITIONAL)"
       }

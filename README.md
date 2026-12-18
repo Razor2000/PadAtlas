@@ -83,6 +83,15 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   Controller as the keys Steam's desktop layout sends. PadAtlas learns which key each button sends
   as you press it, draws the lines from the button, maps a control when you press the button,
   and fills a player's controls with the keys its buttons send when it is linked to that player.
+- **Or takes a Steam Controller over and shows it to emulators as an Xbox controller.** With the
+  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) installed, a bar on the players
+  screen offers it when a Steam Controller is found. If Steam is running it asks for Steam to be
+  closed, and switches once it has gone. Then
+  PadAtlas reads the controller itself and feeds an Xbox 360 controller that Windows, and so every
+  emulator, sees: analog stick and triggers, the right pad as the right stick, the left pad as the
+  d-pad, and no keys to learn. The same bar gives it back. It lasts while PadAtlas is open, the
+  two grips at the back have no Xbox button, and the driver is no longer being updated by its
+  author (1.22.0 is the last release).
 - **Turns the mouse on in MAME**: off, as a mouse (trackballs, spinners) or as a light gun (aims
   at the pointer), for every game (`mame.ini`) or for one (`ini\game.ini`).
 - **Draws the right controller.** No game is special-cased. MAME labels every input with a generic

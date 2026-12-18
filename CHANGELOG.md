@@ -8,6 +8,18 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- A Steam Controller can be taken over and shown to Windows as an
+  Xbox 360 controller while PadAtlas is open, so emulators get it as a controller with an analog
+  stick and triggers, and there are no keys to learn. PadAtlas tells the controller to stop typing
+  and moving the mouse meanwhile, and lets it again when it closes or Steam starts. It is a choice,
+  offered in a bar on the players screen when a Steam Controller is found and kept in the settings:
+  with Steam running the bar asks for Steam to be closed and it switches once Steam has gone, and
+  the same bar gives the controller back. It needs the ViGEmBus driver; without it the bar says so.
+- Linking a controller to a player on MAME's steering wheel type fills the steering and the pedals
+  too: the stick's left and right steer, the right trigger is the accelerator and the left the
+  brake, with the four face buttons, Start and Coin. A type's "defaults" can now give an analog
+  control the stick or a trigger ("axis:x", "axis:y", "axis:rt", "axis:lt"). The axis is written under
+  the name MAME already uses for that control, with the controller's number.
 - The MAME overlay lights up each button while it is held and shows which way the stick is pushed.
   A button also lights up when the mouse or a key mapped to the same game input is pressed, and the
   top line names that input and everything mapped to it.

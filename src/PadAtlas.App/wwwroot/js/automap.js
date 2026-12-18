@@ -14,9 +14,9 @@
 // ("padIndex"); a controller that sends keys fills its keys as anywhere else.
 import { api } from './api.js';
 import { emuDef, general, isMame, typeDef } from './config.js';
-import { ctrlDef, device, iniDevice } from './devices.js';
+import { ctrlDef, device, iniDevice, mameOf } from './devices.js';
 import { iniRows, iniWrites } from './ini.js';
-import { isAnalogAxis, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
+import { generic, isAnalogAxis, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
 import { lineOf, overlay, padIndexKey, pendingOf, queue, queueLine, setLine } from './pending.js';
 import { emulatorKey, sendsKeys, sendsOf } from './sends.js';
 import { data, save, state } from './state.js';
@@ -54,6 +54,25 @@ export function remember(d, row, ctl) {
 
 // Whether one of a control's inputs is this controller's: its own, or a key it sends
 const owns = (d, a) => sendsKeys(d) ? a.dev === 'kb' && Object.values(sendsOf(d)).includes(a.ctl) : a.dev === d.id;
+// An analog control (a wheel, a pedal) is filled from the controller's stick or triggers, where the
+// type says so: "PADDLE": "axis:x", "PEDAL": "axis:rt". MAME names a trigger differently from one
+// version and kind of controller to the next, so the name is taken from MAME's own controls: what
+// already drives that control for any player ("JOYCODE_1_ZAXIS_NEG" for player 1's pedal), with
+// this controller's number. Where no player has one, the names MAME has long used. Null when the
+// type fills nothing there or the controller sends keys; "left" when MAME lists no such axis for it.
+const AXES = { x: 'XAXIS', y: 'YAXIS', rt: 'ZAXIS_NEG', lt: 'ZAXIS_POS' };
+function analogCodes(d, row) {
+  const m = isAnalogAxis(row) && /^axis:(x|y|rt|lt)$/.exec(defaults()[row.edit.field.g] || '');
+  if (!m || sendsKeys(d) || !d.n) return null;
+  const g = row.edit.field.g;
+  // Before the changes now waiting too: linking a controller takes the others off first
+  const seqs = (data.fields || []).filter(f => f.analog && generic(f.token) === g).flatMap(f => [f.seq.standard, (pendingOf(`${f.token} standard`) || {}).was]);
+  const used = seqs.flatMap(s => mameAlts(s)).map(a => /^JOYCODE_\d+_([A-Z0-9]+AXIS\w*|SLIDER\w*)$/.exec(a.raw)).find(Boolean);
+  const item = used ? used[1] : AXES[m[1]];
+  const seen = mameOf('joystick').find(x => x.index === d.n);
+  if (seen && seen.items.length && !seen.items.includes(item.replace(/_(NEG|POS)$/, ''))) return 'left';
+  return [`JOYCODE_${d.n}_${item}`];
+}
 // What drives a control's role on controller d: [the device, its control], the keyboard and a key for
 // one that sends keys. Null when the type gives the control no role or d has nothing for it; "left"
 // when it has a button whose key isn't learnt yet, or is one the emulator keeps for itself.
@@ -71,7 +90,7 @@ function source(d, row) {
 export function linkOf(d, rows) {
   const used = rows.filter(r => r.alts.some(a => owns(d, a)));
   if (!used.length) return null;
-  const able = d.kind === 'pad' ? rows.filter(r => source(d, r) !== null) : [];
+  const able = d.kind === 'pad' ? rows.filter(r => source(d, r) !== null || (isMame() && analogCodes(d, r) !== null)) : [];
   const missing = able.filter(r => !used.includes(r)).length;
   return { full: !missing, used: used.length - (able.length ? used.filter(r => !able.includes(r)).length : 0), of: able.length || used.length };
 }
@@ -97,9 +116,10 @@ function fillMame(d, n) {
   for (const row of rows) {
     // Its inputs come off every control first: one it doesn't fill keeps none of them, or pressing
     // that button (or the key it sends) would drive both
-    const keep = row.alts.filter(a => !owns(d, a)).map(a => a.raw), src = back ? null : source(d, row);
+    const keep = row.alts.filter(a => !owns(d, a)).map(a => a.raw), src = back ? null : analogCodes(d, row) || source(d, row);
     if (src === 'left') out.left.push(row.name);
-    const codes = back ? before(row) : Array.isArray(src) ? mameCodes(row, src[0], src[1]) : [];
+    // An analog control's codes are ready made; a button's are made from the device and its control
+    const codes = back ? before(row) : !Array.isArray(src) ? [] : typeof src[0] === 'string' ? src : mameCodes(row, src[0], src[1]);
     const seq = [...keep, ...codes].join(' OR '), was = row.edit.field.seq[row.edit.seqType] || '';
     if (seq !== was && (codes.length || keep.length < row.alts.length)) { queue(row, seq); if (codes.length) out.set++; }
   }

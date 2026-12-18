@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { cfg, emuDef, keyLabel } from './config.js';
 import { data, save, state } from './state.js';
+import { xboxSeen } from './xbox.js';
 import { $, fill } from './util.js';
 
 // A device has two ids. "id" is for this session: joy1, joy2… as MAME numbers the controllers, which is
@@ -53,7 +54,12 @@ export const useDirect = () => !!data.hostInput && new URLSearchParams(location.
 export let directPads = [];
 export async function watchDirect() {
   for (;;) {
-    try { directPads = (await api('input/direct')).pads.map(asPad); } catch { directPads = []; }
+    try {
+      const r = await api('input/direct');
+      directPads = r.pads.map(asPad);
+      // Whether a Steam Controller is, or could be, shown to Windows as an Xbox controller instead
+      xboxSeen(r.xbox, directPads);
+    } catch { directPads = []; }
     await new Promise(r => setTimeout(r, directPads.length ? 50 : 1000));
   }
 }

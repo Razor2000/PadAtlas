@@ -430,7 +430,8 @@ public class Config
             }
 
             // "defaults": which role drives each control. MAME's are by input name (BUTTON1, JOYSTICK
-            // for the stick's four directions); another emulator's by control key, a direction as "dpad:up".
+            // for the stick's four directions; an analog input, a wheel or a pedal, takes the stick or a
+            // trigger as "axis:x", "axis:rt"); another emulator's by control key, a direction as "dpad:up".
             foreach (var (input, role) in t.Defaults)
             {
                 if (e.Adapter == "mame")
@@ -439,7 +440,7 @@ public class Config
                     else if (input != "JOYSTICK" && IsPattern(t.Show) && !Regex.IsMatch(input, t.Show!)) problems.Add($"{where}: \"defaults\" has \"{input}\", which this type doesn't show.");
                 }
                 else if (!t.Controls.Any(c => c.Key == input)) problems.Add($"{where}: \"defaults\" has \"{input}\", which isn't one of this type's controls.");
-                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Match.Empty;
+                var dir = e.Adapter != "mame" ? Regex.Match(role, "^dpad:(up|down|left|right)$") : Regex.Match(role, "^axis:(x|y|rt|lt)$");
                 if (!Roles.Contains(role) && !dir.Success) problems.Add($"{where}: \"defaults\" \"{input}\" is \"{role}\", which isn't one of: {string.Join(", ", Roles)}.");
             }
         }

@@ -814,6 +814,67 @@ public class CoreTests
         Check.True(SteamController.Parse(r) is null, "only input reports are read");
     }
 
+    [Test, DisplayName("a Steam Controller's state becomes an Xbox controller's, analog stick, pad and triggers included")]
+    public void SteamControllerMapsToAnXboxController()
+    {
+        var r = new byte[64];
+        r[0] = 0x01; r[2] = 0x01; r[3] = 0x3C;
+        r[8] = 0b1000_1000;                                  // A and LB
+        r[9] = 0b0110_0010;                                  // Start and Steam, and the left pad clicked at its right
+        r[10] = 0b0101_0001;                                 // the stick clicked, a thumb on the right pad, and the right grip
+        r[11] = 128; r[12] = 0;                              // LT half pulled
+        BitConverter.TryWriteBytes(r.AsSpan(16), (short)-32767);     // stick left
+        BitConverter.TryWriteBytes(r.AsSpan(18), (short)32767);      // and up
+        BitConverter.TryWriteBytes(r.AsSpan(20), (short)16384);      // right pad: half right
+        BitConverter.TryWriteBytes(r.AsSpan(22), (short)-32767);     // and at the bottom
+        var s = SteamController.Parse(r) ?? throw new Failed("an input report wasn't read");
+        var analog = SteamController.Analog(r) ?? throw new Failed("its analog parts weren't read");
+        Check.Equal("0.5, 0, 0.5, -1", string.Join(", ", new[] { analog.LeftTrigger, analog.RightTrigger, analog.RightX, analog.RightY }.Select(v => Math.Round(v, 2))));
+
+        var x = VirtualPad.Map(s.Buttons, s.Axes, s.Hat, analog);
+        // A 0x1000, LB 0x0100, Start 0x0010, Guide 0x0400, left stick click 0x0040, d-pad right 0x0008; the grip has no Xbox button
+        Check.Equal(0x1000 | 0x0100 | 0x0010 | 0x0400 | 0x0040 | 0x0008, x.Buttons, "buttons");
+        Check.Equal("-32767, 32767", $"{x.LeftX}, {x.LeftY}", "up is positive for an Xbox controller");
+        Check.Equal("16384, -32767", $"{x.RightX}, {x.RightY}", "the right pad is the right stick");
+        Check.Equal("128, 0", $"{x.LeftTrigger}, {x.RightTrigger}", "triggers");
+
+        r[10] = 0; r[8] = 0b0000_0001; r[12] = 250;          // thumb off the pad; RT pulled until it clicks
+        analog = SteamController.Analog(r) ?? default;
+        s = SteamController.Parse(r) ?? throw new Failed("an input report wasn't read");
+        x = VirtualPad.Map(s.Buttons, s.Axes, s.Hat, analog);
+        Check.Equal("0, 0, 255", $"{x.RightX}, {x.RightY}, {x.RightTrigger}", "an untouched pad is centred, and a clicked trigger is fully pulled");
+        r[2] = 0x04;
+        Check.True(SteamController.Analog(r) is null, "only input reports are read");
+    }
+
+    [Test, DisplayName("the commands that stop a Steam Controller typing by itself are the ones Linux's driver sends")]
+    public void SteamControllerQuietCommands()
+    {
+        static string Start(byte[] b) => Convert.ToHexString(b.AsSpan(0, 5));
+        var quiet = SteamController.QuietCommands(true);
+        var back = SteamController.QuietCommands(false);
+        Check.Equal("8100000000, 8703080700", string.Join(", ", quiet.Select(Start)), "forget the keys; right pad mouse off");
+        Check.Equal("8500000000, 8E00000000", string.Join(", ", back.Select(Start)), "the default keys and settings again");
+        Check.True(quiet.Concat(back).All(c => c.Length == 64), "each fills a 64-byte feature report");
+        // On a computer without Windows, or with no driver or controller, nothing is on and nothing throws
+        Check.True(VirtualPad.Status is "" or "nodriver" or "steam" or "on", VirtualPad.Status);
+        Check.True(!VirtualPad.Live(@"\\?\hid#nothing"), "an interface never fed isn't live");
+
+        // It is the user's choice, kept in the settings
+        var api = new Api();
+        string Choose(bool on)
+        {
+            var (status, json) = api.HandleAsync("/api/input/xbox", JsonSerializer.Serialize(new { on })).Result;
+            Check.Equal(200, status, json);
+            return JsonDocument.Parse(json).RootElement.GetProperty("xbox").GetString() ?? "";
+        }
+        Check.True(!Settings.Load().SteamAsXbox && !VirtualPad.Enabled, "off until it is chosen");
+        var chosen = Choose(true);
+        Check.True(Settings.Load().SteamAsXbox && VirtualPad.Enabled && chosen != "off", $"choosing it is kept ({chosen})");
+        var given = Choose(false);
+        Check.True(!Settings.Load().SteamAsXbox && !VirtualPad.Enabled && given is "off" or "nodriver" or "", $"and so is giving it back ({given})");
+    }
+
     [Test, DisplayName("a Steam Controller with nothing pressed is still there: its status report says so")]
     public void SteamControllerStaysWhileIdle()
     {

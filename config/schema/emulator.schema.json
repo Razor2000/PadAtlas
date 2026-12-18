@@ -129,8 +129,8 @@
         },
         "defaults": {
           "type": "object",
-          "additionalProperties": { "type": "string", "pattern": "^(south|east|west|north|l1|r1|l2|r2|back|start|guide|l3|r3|dpad|dpad:(up|down|left|right))$" },
-          "description": "The role that drives each control when a controller is linked to a player. MAME: by the input's name without the player (BUTTON1, START), JOYSTICK standing for its four directions. Other emulators: by the control's key, a direction as dpad:up."
+          "additionalProperties": { "type": "string", "pattern": "^(south|east|west|north|l1|r1|l2|r2|back|start|guide|l3|r3|dpad|dpad:(up|down|left|right)|axis:(x|y|rt|lt))$" },
+          "description": "The role that drives each control when a controller is linked to a player. MAME: by the input's name without the player (BUTTON1, START), JOYSTICK standing for its four directions. An analog control (a wheel, a pedal) takes the stick or a trigger: axis:x, axis:y, axis:rt, axis:lt. Other emulators: by the control's key, a direction as dpad:up."
         },
         "file": { "type": "string", "pattern": "^[^/\\\\]+$", "description": "ini adapter: the settings file's name." },
         "section": { "type": "string", "description": "ini adapter: the section holding a port's controls, with {port} for its number." },

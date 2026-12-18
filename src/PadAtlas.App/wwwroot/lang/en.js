@@ -60,6 +60,19 @@ export default {
   'learn.open': 'Learn its keys…',
   'learn.openTitle': 'Shows which key each of its buttons sends, and which are still to press',
 
+  // A Steam Controller shown to Windows as an Xbox controller
+  'xbox.offerHead': 'Steam Controller found.',
+  'xbox.offer': 'PadAtlas can take it over and show it to emulators as an Xbox controller: analog stick and triggers, and no keys to learn. It lasts while PadAtlas is open.',
+  'xbox.take': 'Use as an Xbox controller',
+  'xbox.steamHead': 'Close Steam to switch.',
+  'xbox.steam': 'Steam is running and has the Steam Controller. Once Steam is closed, PadAtlas takes it over as an Xbox controller.',
+  'xbox.cancel': 'Cancel',
+  'xbox.onHead': 'Your Steam Controller is an Xbox controller.',
+  'xbox.on': 'Emulators see it as one while PadAtlas is open. Link the Xbox controller in the list to a player.',
+  'xbox.giveBack': 'Give it back',
+  'xbox.noDriverHead': 'Steam Controller found.',
+  'xbox.noDriver': 'PadAtlas can show it to emulators as an Xbox controller, with an analog stick and triggers, once the ViGEmBus driver is installed (version 1.22.0, from github.com/nefarius/ViGEmBus/releases).',
+
   // Choosing an input for a control, in the bar at the bottom
   'pick.pad': 'Press a button or move the stick on {name}, or click it in its picture.',
   'pick.padAxis': 'Move the stick on {name} along the direction that should drive this, or click that side of the stick in its picture.',

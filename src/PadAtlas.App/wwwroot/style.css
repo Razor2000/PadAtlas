@@ -364,3 +364,10 @@ body.loading #changes, body.loading #homeCols, body.loading #left, body.loading 
 #learn .buttons { display: flex; align-items: center; gap: 10px; }
 #learnCount { flex: 1; color: var(--muted); font-size: 13px; }
 .ptools [hidden] { display: none; }
+
+/* The offer to show a Steam Controller as an Xbox controller, and the way back (js/xbox.js) */
+#xboxBar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 10px 16px; background: var(--panel); border: 1px solid var(--pick); border-radius: 12px; font-size: 13.5px; }
+#xboxBar[hidden] { display: none; }
+#xboxBar p { flex: 1; margin: 0; color: var(--muted); }
+#xboxBar b { color: var(--text); }
+#xboxBar button { flex: none; }

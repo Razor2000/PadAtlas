@@ -5,7 +5,11 @@
 const STEAM = { name: 'Steam Controller', vendor: '28de', product: '1142', direct: true, hat: null, axes: [0, 0],
   buttons: [...Array(16)].map(() => false) };
 const mock = window.mockApi;
-window.mockApi = (path, body) => path === 'input/direct' ? Promise.resolve({ pads: [STEAM] }) : mock(path, body);
+// xbox: whether it is taken over and shown to Windows as an Xbox controller (VirtualPad.cs). The
+// pretend Steam is running, so choosing it waits for Steam to close.
+let XBOX = 'nodriver';
+window.mockApi = (path, body) => path === 'input/direct' ? Promise.resolve({ pads: XBOX === 'on' ? [] : [STEAM], xbox: XBOX })
+  : path === 'input/xbox' ? Promise.resolve({ xbox: XBOX = body.on ? 'steam' : 'off' }) : mock(path, body);
 // MAME's general controls wait for Update: what waits, and the change made last
 const queued = () => Object.values(Object.values(state.pending)[0] || {});
 const last = () => queued().sort((a, b) => a.at - b.at).at(-1);
@@ -13,6 +17,18 @@ await T.ready();
 watchDirect();
 const steam = () => devices.find(d => d.key === '28de:1142');
 T.check('the Steam Controller is listed', await T.until(steam, 5000), devices.map(d => d.key).join(', '));
+// The offer to take it over and show it as an Xbox controller, in a bar on the players screen
+const bar = () => T.q('#xboxBar'), barButton = () => bar().querySelector('button');
+const barIs = async what => T.until(() => bar().dataset.what === what, 3000);
+T.check('without the driver, the bar says the driver is needed and offers nothing to press', await barIs('noDriver') && !bar().hidden && /ViGEmBus driver is installed/.test(bar().textContent) && !barButton(), bar().outerHTML);
+XBOX = 'off';
+T.check('with it, the bar offers to use it as an Xbox controller', await barIs('offer') && barButton().textContent === 'Use as an Xbox controller', bar().outerHTML);
+T.click(barButton());
+T.check('with Steam running, choosing it asks for Steam to be closed, and can be cancelled', await barIs('steam') && /Close Steam to switch/.test(bar().textContent) && barButton().textContent === 'Cancel', bar().outerHTML);
+XBOX = 'on';
+T.check('once Steam has gone it is an Xbox controller: its own entry goes, and the bar gives it back', await barIs('on') && barButton().textContent === 'Give it back' && await T.until(() => !steam(), 3000), bar().outerHTML);
+T.click(barButton());
+T.check('given back, it is listed again and the offer returns', await barIs('offer') && await T.until(steam, 5000), bar().outerHTML);
 const id = steam().id;
 await T.show(id, 1);
 T.check('and its own page draws it', !!T.q(`#panels .panel[data-dev="${id}"]`), T.q('#panels').innerHTML.slice(0, 300));
