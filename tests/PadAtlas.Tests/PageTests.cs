@@ -201,6 +201,21 @@ public sealed class PageTests
         Check.Equal("InputStart1 = \"KEY_9\"", lines[^1], "a game's own section is left alone, and the new line went into [ Global ]");
     }
 
+    [Test, DisplayName("page: PPSSPP, and what it wrote to controls.ini")]
+    public void Ppsspp()
+    {
+        var box = RunPage("ppsspp.test.js", "", mockMame: false);
+        var bytes = File.ReadAllBytes(box.PpssppIni);
+        Check.True(bytes is [0xEF, 0xBB, 0xBF, ..], "the mark at the start of the file is kept");
+        var text = File.ReadAllText(box.PpssppIni);
+        Check.True(text.Contains("\r\n") && !text.Replace("\r\n", "").Contains('\n'), "and its line endings");
+        var lines = File.ReadAllLines(box.PpssppIni).ToList();
+        foreach (var want in new[] { "Triangle = 1-47,20-100,10-191", "Start = 20-108,10-197,1-66", "R = 1-51,20-103,10-195,2-1003", "Circle = 1-52,10-190,20-99",
+                                     "Cross = 1-54,20-96,10-189", "Pause = 1-111,20-4034,20-3" })
+            Check.True(lines.Contains(want), $"missing line: {want}\n        the file:\n          {string.Join("\n          ", lines)}");
+        Check.Equal(Sandbox.PpssppLines.Length, lines.Count);
+    }
+
     [Test, DisplayName("page: PCSX2, and what it wrote to PCSX2.ini")]
     public void Pcsx2()
     {
@@ -348,6 +363,12 @@ sealed class Sandbox : IDisposable
         "input_player2_a = \"l\"", "some_other_setting = \"keep me\"",
     ];
 
+    public static readonly string[] PpssppLines =
+    [
+        "[ControlMapping]", "Up = 1-19,20-19,10-19", "Circle = 1-52,20-97,10-190", "Cross = 1-54,20-96,10-189", "Triangle = 1-47,20-100",
+        "Start = 1-62,20-108,10-197", "R = 1-51,20-103,10-195", "An.Up = 1-37,20-4002,10-4003", "Pause = 1-111,20-4034,20-3",
+    ];
+
     public static readonly string[] Pcsx2Lines =
     [
         "[UI]", "SetupWizardIncomplete = false", "",
@@ -376,6 +397,8 @@ sealed class Sandbox : IDisposable
     public string SupermodelIni => Path.Combine(Supermodel, "Config", "Supermodel.ini");
     public string Pcsx2 => _root + "-pcsx2";
     public string Pcsx2Ini => Path.Combine(Pcsx2, "inis", "PCSX2.ini");
+    public string Ppsspp => _root + "-ppsspp";
+    public string PpssppIni => Path.Combine(Ppsspp, "memstick", "PSP", "SYSTEM", "controls.ini");
     public string BrowserData => Path.Combine(_root, "browser");
 
     public Sandbox()
@@ -395,7 +418,7 @@ sealed class Sandbox : IDisposable
     /// <summary>Puts the pretend emulators back as a test expects to find them.</summary>
     public void Reset()
     {
-        foreach (var dir in new[] { Dolphin, RetroArch, Supermodel, Pcsx2, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        foreach (var dir in new[] { Dolphin, RetroArch, Supermodel, Pcsx2, Ppsspp, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(Dolphin);
         File.WriteAllText(Path.Combine(Dolphin, "Dolphin.exe"), "");
         File.WriteAllText(Path.Combine(Dolphin, "portable.txt"), "");         // settings beside the program
@@ -409,12 +432,16 @@ sealed class Sandbox : IDisposable
         File.WriteAllText(Path.Combine(Pcsx2, "pcsx2-qt.exe"), "");
         File.WriteAllText(Path.Combine(Pcsx2, "portable.ini"), "");      // settings beside the program
         File.WriteAllLines(Pcsx2Ini, Pcsx2Lines);
+        Directory.CreateDirectory(Path.GetDirectoryName(PpssppIni)!);
+        File.WriteAllText(Path.Combine(Ppsspp, "PPSSPPWindows64.exe"), "");
+        // As PPSSPP writes it: a mark at the start of the file (a BOM) and Windows line endings
+        File.WriteAllText(PpssppIni, string.Concat(PpssppLines.Select(l => l + "\r\n")), new System.Text.UTF8Encoding(true));
     }
 
     public void Dispose()
     {
         for (var i = 0; i < 10; i++)      // the browser can take a moment to let go of its files
-            try { foreach (var dir in new[] { Supermodel, Pcsx2, _root }) if (Directory.Exists(dir)) Directory.Delete(dir, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
+            try { foreach (var dir in new[] { Supermodel, Pcsx2, Ppsspp, _root }) if (Directory.Exists(dir)) Directory.Delete(dir, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
     }
 }
 

@@ -296,8 +296,17 @@ public static partial class IniEmulator
         return (lines, ending);
     }
 
-    internal static void WriteLines(string file, List<string> lines, string ending) =>
-        File.WriteAllText(file, string.Concat(lines.Select(l => l + ending)));
+    /// <summary>Writes the lines with the file's own line ending, and with the mark at its start (a BOM) if it had one, as PPSSPP's files do.</summary>
+    internal static void WriteLines(string file, List<string> lines, string ending)
+    {
+        var bom = false;
+        if (File.Exists(file))
+        {
+            using var s = File.OpenRead(file);
+            bom = s.ReadByte() == 0xEF && s.ReadByte() == 0xBB && s.ReadByte() == 0xBF;
+        }
+        File.WriteAllText(file, string.Concat(lines.Select(l => l + ending)), new System.Text.UTF8Encoding(bom));
+    }
 
     static void SetLine(List<string> lines, string section, string key, string value, bool first, string? comment = null, string? split = null)
     {

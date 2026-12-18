@@ -1,0 +1,114 @@
+{
+  "$schema": "../schema/emulator.schema.json",
+  // PPSSPP (PSP) keeps every control in [ControlMapping] of controls.ini, as device-code pairs with
+  // commas between them:
+  //   Cross = 1-54,20-96,10-189
+  // The device is a number (1 the keyboard, 2 the mouse, 10 up the controllers it reads through
+  // DirectInput, 20 up those it reads through XInput) and so is the code: a key, a button, or 4000 and
+  // up for an axis pushed one way. The file is as PPSSPP 2.0.1 writes it on Windows; the numbers are
+  // from its source (Common/Input/KeyCodes.h and InputState.h, Windows/DinputDevice.cpp and XinputDevice.cpp).
+  "id": "ppsspp",
+  "name": "PPSSPP",
+  "adapter": "ini",
+  "exe": ["PPSSPPWindows64.exe", "PPSSPPWindows.exe"],
+  "process": "PPSSPPWindows64",
+
+  // Beside the program, unless it was installed (an installed.txt beside it), when it is in Documents
+  "configFolders": ["{dir}\\memstick\\PSP\\SYSTEM", "{documents}\\PPSSPP\\PSP\\SYSTEM"],
+
+  // Looked at by "Find emulators": the installer's usual folder
+  "find": [
+    "{programfiles}\\PPSSPP"
+  ],
+
+  // Not checked on a Linux machine, where PPSSPP reads controllers through SDL and numbers them all from 10
+  "linux": {
+    "exe": ["PPSSPPSDL", "PPSSPPQt"],
+    "configFolders": ["{home}/.config/ppsspp/PSP/SYSTEM"]
+  },
+
+  "syntax": {
+    "or": ",",
+    "deviceAlways": true,
+    "onOtherDevice": "{device}-{input}",
+    "keyboardDevice": "1",
+    "mouseDevice": "2",
+    "mouseButtons": ["1002", "1003", "1005", "1006", "1007"],
+    "mouseOther": "^10(08|09)$",
+    // A controller read through DirectInput: 10 for the first of them, its buttons 188 up in their own
+    // order, its d-pad the same codes as the arrow keys, and up on its stick the Y axis going down in number
+    "padDevice": "1{x0}",
+    "padButtons": ["188", "189", "190", "191", "192", "193", "194", "195", "196", "197", "198", "199", "200", "201", "202", "203"],
+    "padHat": { "up": "19", "down": "20", "left": "21", "right": "22" },
+    "padStick": { "left": "4001", "right": "4000", "up": "4003", "down": "4002" },
+    // An Xbox controller, read through XInput: 20 for the first, its buttons by what they are, a trigger
+    // pulled as an axis, and up on its stick the Y axis going up in number
+    "standardPad": {
+      "padDevice": "2{x0}",
+      "padButtons": [],
+      "padNames": {
+        "south": "96", "east": "97", "west": "99", "north": "100",
+        "l1": "102", "r1": "103", "l2": "4034", "r2": "4036",
+        "back": "109", "start": "108", "guide": "3", "l3": "106", "r3": "107",
+        "dpad:up": "19", "dpad:down": "20", "dpad:left": "21", "dpad:right": "22"
+      },
+      "padStick": { "left": "4001", "right": "4000", "up": "4002", "down": "4003" }
+    }
+  },
+
+  "types": [
+    {
+      "id": "psp",
+      "name": "PSP",
+      "drawing": "psp.svg",
+      "file": "controls.ini",
+      "section": "ControlMapping",
+      "ports": 1,
+      "defaults": {
+        "Up": "dpad:up", "Down": "dpad:down", "Left": "dpad:left", "Right": "dpad:right",
+        "Cross": "south", "Circle": "east", "Square": "west", "Triangle": "north",
+        "L": "l1", "R": "r1", "Select": "back", "Start": "start"
+      },
+      "note": "PPSSPP's own controls (pause, fast-forward, save states, the analog limiter) and the right stick it can pass to a game are set in PPSSPP. Only the left stick of your controller can be chosen for the stick here.",
+      "controls": [
+        { "key": "Up",       "name": "D-pad up",    "target": "dpad" },
+        { "key": "Down",     "name": "D-pad down",  "target": "dpad" },
+        { "key": "Left",     "name": "D-pad left",  "target": "dpad" },
+        { "key": "Right",    "name": "D-pad right", "target": "dpad" },
+        { "key": "Triangle", "name": "Triangle",    "target": "triangle" },
+        { "key": "Circle",   "name": "Circle",      "target": "circle" },
+        { "key": "Cross",    "name": "Cross",       "target": "cross" },
+        { "key": "Square",   "name": "Square",      "target": "square" },
+        { "key": "L",        "name": "L",           "target": "l" },
+        { "key": "R",        "name": "R",           "target": "r" },
+        { "key": "Select",   "name": "Select",      "target": "select" },
+        { "key": "Start",    "name": "Start",       "target": "start" },
+        { "key": "An.Up",    "name": "Stick up",    "target": "stick" },
+        { "key": "An.Down",  "name": "Stick down",  "target": "stick" },
+        { "key": "An.Left",  "name": "Stick left",  "target": "stick" },
+        { "key": "An.Right", "name": "Stick right", "target": "stick" }
+      ]
+    }
+  ],
+
+  // A key's code is Android's number for it, on every system
+  "keys": {
+    "KeyA": "29", "KeyB": "30", "KeyC": "31", "KeyD": "32", "KeyE": "33", "KeyF": "34", "KeyG": "35", "KeyH": "36", "KeyI": "37",
+    "KeyJ": "38", "KeyK": "39", "KeyL": "40", "KeyM": "41", "KeyN": "42", "KeyO": "43", "KeyP": "44", "KeyQ": "45", "KeyR": "46",
+    "KeyS": "47", "KeyT": "48", "KeyU": "49", "KeyV": "50", "KeyW": "51", "KeyX": "52", "KeyY": "53", "KeyZ": "54",
+    "Digit0": "7", "Digit1": "8", "Digit2": "9", "Digit3": "10", "Digit4": "11",
+    "Digit5": "12", "Digit6": "13", "Digit7": "14", "Digit8": "15", "Digit9": "16",
+    "Numpad0": "144", "Numpad1": "145", "Numpad2": "146", "Numpad3": "147", "Numpad4": "148",
+    "Numpad5": "149", "Numpad6": "150", "Numpad7": "151", "Numpad8": "152", "Numpad9": "153",
+    "NumpadEnter": "160",
+    "F1": "131", "F2": "132", "F3": "133", "F4": "134", "F5": "135", "F6": "136",
+    "F7": "137", "F8": "138", "F9": "139", "F10": "140", "F11": "141", "F12": "142",
+    "ArrowUp": "19", "ArrowDown": "20", "ArrowLeft": "21", "ArrowRight": "22",
+    "Enter": "66", "Space": "62", "Tab": "61", "Backspace": "67",
+    "ControlLeft": "113", "ControlRight": "114", "ShiftLeft": "59", "ShiftRight": "60",
+    "AltLeft": "57", "AltRight": "58",
+    "Minus": "69", "Equal": "70", "Comma": "55", "Period": "56", "Slash": "76", "Semicolon": "74",
+    "BracketLeft": "71", "BracketRight": "72", "Quote": "75", "Backquote": "68",
+    "Insert": "124", "Delete": "112", "Home": "122", "End": "123", "PageUp": "92", "PageDown": "93"
+  }
+}

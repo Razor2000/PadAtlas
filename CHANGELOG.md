@@ -8,6 +8,12 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- PPSSPP (PSP): the PSP's buttons and stick, with a new drawing of it.
+
+- An emulator's config file can say what differs for a controller numbered the standard way, such as
+  an Xbox controller (`standardPad`), can name a controller's buttons by their place (`padButtons`),
+  and can use a controller's number among its own sort in its device name (`{x0}`).
+
 - PCSX2 (PlayStation 2) and DuckStation (PlayStation): the standard two-stick controller on ports 1
   and 2, with a new drawing of it. A controller's buttons are written by the part they play, as
   both emulators name them. The other controller types and the multitap are still set in the
