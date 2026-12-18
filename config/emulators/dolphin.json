@@ -84,6 +84,54 @@
         { "key": "C-Stick/Left",     "name": "C-stick left",     "target": "c" },
         { "key": "C-Stick/Right",    "name": "C-stick right",    "target": "c" }
       ]
+    },
+    {
+      // An emulated Wii Remote with a Nunchuk: its buttons, d-pad, and the Nunchuk's stick and buttons.
+      // Written from a WiimoteNew.ini that Dolphin 2609b made. Motion (pointing, shaking, tilting) isn't here yet.
+      "id": "wii",
+      "name": "Wii Remote + Nunchuk",
+      "drawing": "wii-remote-nunchuk.svg",
+      "file": "WiimoteNew.ini",
+      "section": "Wiimote{port}",
+      "ports": 4,
+      "deviceKey": "Device",
+      // Held upright with a Nunchuk: A under the thumb, B the trigger, the Nunchuk's stick to move
+      "defaults": {
+        "Buttons/A": "south", "Buttons/B": "r2", "Buttons/1": "west", "Buttons/2": "north",
+        "Buttons/-": "back", "Buttons/+": "start", "Buttons/Home": "guide",
+        "Nunchuk/Buttons/C": "l1", "Nunchuk/Buttons/Z": "l2",
+        "Nunchuk/Stick/Up": "dpad:up", "Nunchuk/Stick/Down": "dpad:down", "Nunchuk/Stick/Left": "dpad:left", "Nunchuk/Stick/Right": "dpad:right"
+      },
+      // "Source" in the port's own section: 0 is none, 1 an emulated Wii Remote, 2 a real one.
+      // Dolphin leaves the line out for its defaults: port 1 emulated, the rest none.
+      "plugged": {
+        "file": "WiimoteNew.ini",
+        "section": "Wiimote{port}",
+        "key": "Source",
+        "unplugged": "0",
+        "default": ["1", "0", "0", "0"],
+        "hint": "In Dolphin, open Controllers and set Wii Remote {port} to Emulated Wii Remote."
+      },
+      "note": "The Nunchuk's stick and buttons work when the Nunchuk is the Wii Remote's extension: in Dolphin, open Controllers, Configure for this Wii Remote, and choose Nunchuk under Extension. Pointing, shaking and tilting are set in Dolphin itself.",
+      "controls": [
+        { "key": "Buttons/A",           "name": "A",                   "target": "a" },
+        { "key": "Buttons/B",           "name": "B (trigger)",         "target": "b" },
+        { "key": "Buttons/1",           "name": "1",                   "target": "one" },
+        { "key": "Buttons/2",           "name": "2",                   "target": "two" },
+        { "key": "Buttons/-",           "name": "Minus",               "target": "minus" },
+        { "key": "Buttons/+",           "name": "Plus",                "target": "plus" },
+        { "key": "Buttons/Home",        "name": "Home",                "target": "home" },
+        { "key": "D-Pad/Up",            "name": "D-pad up",            "target": "dpad" },
+        { "key": "D-Pad/Down",          "name": "D-pad down",          "target": "dpad" },
+        { "key": "D-Pad/Left",          "name": "D-pad left",          "target": "dpad" },
+        { "key": "D-Pad/Right",         "name": "D-pad right",         "target": "dpad" },
+        { "key": "Nunchuk/Stick/Up",    "name": "Nunchuk stick up",    "target": "stick" },
+        { "key": "Nunchuk/Stick/Down",  "name": "Nunchuk stick down",  "target": "stick" },
+        { "key": "Nunchuk/Stick/Left",  "name": "Nunchuk stick left",  "target": "stick" },
+        { "key": "Nunchuk/Stick/Right", "name": "Nunchuk stick right", "target": "stick" },
+        { "key": "Nunchuk/Buttons/C",   "name": "Nunchuk C",           "target": "c" },
+        { "key": "Nunchuk/Buttons/Z",   "name": "Nunchuk Z",           "target": "z" }
+      ]
     }
   ],
 

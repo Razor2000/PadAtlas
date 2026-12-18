@@ -478,6 +478,70 @@ public class CoreTests
         Check.True(pad.KnownDevices.Contains("DInput/0/Test Pad"), "the device is known");
     }
 
+    // The start of a WiimoteNew.ini that Dolphin 2609b made: some names are written bare and some in backticks,
+    // the Nunchuk's controls are in the Wii Remote's own section, and only port 3 says what it is ("Source")
+    const string WiimoteIni = """
+        [Wiimote1]
+        Device = DInput/0/Keyboard Mouse
+        Buttons/A = `Click 0`
+        Buttons/1 = `1`
+        Buttons/- = Q
+        Buttons/Home = RETURN
+        D-Pad/Up = UP
+        IR/Up = `Cursor Y-`
+        Shake/X = `Click 2`
+        Extension = Nunchuk
+        Nunchuk/Buttons/C = LCONTROL
+        Nunchuk/Stick/Up = W
+        Nunchuk/Stick/Calibration = 100.00 141.42 100.00 141.42 100.00 141.42 100.00 141.42
+        [Wiimote2]
+        Device = DInput/0/Keyboard Mouse
+        [Wiimote3]
+        Device = DInput/0/Keyboard Mouse
+        Source = 1
+        [Wiimote4]
+        Source = 0
+        """;
+
+    [Test, DisplayName("Dolphin's Wii Remote: its buttons and the Nunchuk's are read from the port's section, and nothing else")]
+    public void WiiRemoteIsReadAndWritten()
+    {
+        using var tmp = new Temp();
+        var def = Config.Load(Shipped).Emulator("dolphin");
+        File.WriteAllText(Path.Combine(tmp.Path, "portable.txt"), "");
+        var file = Path.Combine(tmp.Path, "User", "Config", "WiimoteNew.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, Lines(WiimoteIni));
+        var original = File.ReadAllLines(file);
+
+        var p1 = IniEmulator.Read(def, "wii", tmp.Path, 1);
+        Check.Equal(file, p1.File);
+        Check.Equal("DInput/0/Keyboard Mouse", p1.Device);
+        Check.Equal("`Click 0`", p1.Map["Buttons/A"]);
+        Check.Equal("Q", p1.Map["Buttons/-"]);
+        Check.Equal("LCONTROL", p1.Map["Nunchuk/Buttons/C"]);
+        Check.Equal("W", p1.Map["Nunchuk/Stick/Up"]);
+        Check.Equal(7, p1.Map.Count, "motion, the extension and the calibration aren't controls: " + string.Join(", ", p1.Map.Keys));
+
+        // Whether a port has a Wii Remote is "Source" in its own section, left out for Dolphin's defaults
+        Check.True(p1.Plugged, "port 1 is emulated by default");
+        Check.True(!IniEmulator.Read(def, "wii", tmp.Path, 2).Plugged, "port 2 is none by default");
+        Check.True(IniEmulator.Read(def, "wii", tmp.Path, 3).Plugged, "port 3 says it is emulated");
+        Check.True(!IniEmulator.Read(def, "wii", tmp.Path, 4).Plugged, "port 4 says it is none");
+        Check.True(IniEmulator.Read(def, "wii", tmp.Path, 2).PluggedHint.Contains("Wii Remote 2"), "the hint names the port");
+
+        IniEmulator.Write(def, "wii", tmp.Path, 1, "Buttons/+", "E");                          // a key that isn't there yet
+        IniEmulator.Write(def, "wii", tmp.Path, 1, "Nunchuk/Stick/Up", "`Axis Y-`");            // one that is
+        var now = File.ReadAllLines(file).ToList();
+        Check.Equal("Nunchuk/Stick/Up = `Axis Y-`", now[11]);
+        Check.Equal("Buttons/+ = E", now[13]);
+        Check.Equal("[Wiimote2]", now[14]);
+        now.RemoveAt(13); now[11] = original[11];
+        Check.True(now.SequenceEqual(original), "nothing else in the file changed");
+        Check.Throws<AppException>(() => IniEmulator.Write(def, "wii", tmp.Path, 1, "Extension", "None"), "a setting that is not a control");
+        Check.Throws<AppException>(() => IniEmulator.Write(def, "wii", tmp.Path, 1, "IR/Up", "`Cursor Y-`"), "motion isn't offered yet");
+    }
+
     [Test, DisplayName("expression: a later write keeps the device, replaces in place and fills the control's other keys")]
     public void ExpressionLaterWriteKeepsTheDevice()
     {

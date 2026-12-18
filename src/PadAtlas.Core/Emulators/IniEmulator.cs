@@ -130,7 +130,8 @@ public static partial class IniEmulator
         if (type.Plugged is { } p)
         {
             var key = p.Key.Replace("{port0}", (port - 1).ToString(CultureInfo.InvariantCulture)).Replace("{port}", port.ToString(CultureInfo.InvariantCulture));
-            var value = ReadIni(Path.Combine(folder, p.File)).GetValueOrDefault($"[{p.Section}]")?.GetValueOrDefault(key)
+            // The setting can be in a section of the port's own, as a Wii Remote's is in Dolphin
+            var value = ReadIni(Path.Combine(folder, p.File)).GetValueOrDefault($"[{p.Section.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))}]")?.GetValueOrDefault(key)
                         ?? p.Default.ElementAtOrDefault(port - 1) ?? p.Unplugged;
             plugged = value != p.Unplugged;
         }

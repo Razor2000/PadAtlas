@@ -163,6 +163,12 @@ public sealed class PageTests
         Check.True(!lines.Any(l => l.StartsWith("[GCPad2]", StringComparison.Ordinal)), "port 2 was only read, so it has no section");
         Check.True(Directory.GetFiles(Path.Combine(box.Dolphin, "User", "Config", "padatlas_backup")).Length >= 4, "a backup for each change after the first");
 
+        // The Wii Remote's two changes went to its own file
+        var wii = File.ReadAllLines(Path.Combine(box.Dolphin, "User", "Config", "WiimoteNew.ini"));
+        Check.Equal("[Wiimote1]", wii[0]);
+        foreach (var want in new[] { "Device = DInput/0/Keyboard Mouse", "Buttons/- = `Q`", "Nunchuk/Buttons/Z = `DInput/0/Test Pad:Button 6`" })
+            Check.True(wii.Contains(want), $"missing line: {want}\n        the file:\n          {string.Join("\n          ", wii)}");
+
         // The saved layout is a controller file in the user's config folder
         var file = Path.Combine(box.Home, "config", "controllers", "test-pad.json");
         Check.True(File.Exists(file), "no " + file);

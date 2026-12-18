@@ -51,7 +51,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 - **Proves your buttons.** Press each button and move the stick; the ones that respond are marked,
   and you can drag them to where they sit on your real controller.
 - **Shows the real mapping.** For MAME it asks MAME itself for a game's controls, so it sees the
-  built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini`.
+  built-in defaults as well as anything you have changed. For Dolphin it reads `GCPadNew.ini` (GameCube controllers) and `WiimoteNew.ini` (Wii Remotes).
 - **Uses several devices at once.** A player can have a controller, the keyboard and the mouse, for
   example mouse and keyboard for a light-gun game. Each of its devices has its own page.
 - **Changes one mapping.** On a device's page, click a control in the right-hand picture or in the list. A bar docks at
@@ -126,7 +126,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 | Emulator | Read | Write |
 |---|---|---|
 | MAME | Runs MAME briefly, with no window, and a small Lua script that lists the inputs and what they are mapped to. For the general controls it runs `pong`, a machine built into MAME that needs no ROMs. | The same way: the script sets the mapping and MAME saves its own `cfg` files on exit, so PadAtlas never writes MAME's file format. The game is then re-read to confirm the change was kept. |
-| Dolphin (and any ini-file emulator) | Reads `[GCPad1]` to `[GCPad4]` in `GCPadNew.ini` (beside the exe in portable mode, otherwise in your user profile). | Edits that one line in place. A control on the port's own device is written as `` `Button 0` ``, one on another device in full, as `` `DInput/0/Keyboard Mouse:Q` ``. |
+| Dolphin (and any ini-file emulator) | Reads `[GCPad1]` to `[GCPad4]` in `GCPadNew.ini`, or `[Wiimote1]` to `[Wiimote4]` in `WiimoteNew.ini` for a Wii Remote (beside the exe in portable mode, otherwise in your user profile). | Edits that one line in place. A control on the port's own device is written as `` `Button 0` ``, one on another device in full, as `` `DInput/0/Keyboard Mouse:Q` ``. |
 
 PadAtlas refuses to change an emulator's settings while that emulator is running, because both
 overwrite their settings when they exit.
@@ -201,8 +201,12 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
 - Controllers are numbered as MAME numbers them. A second controller that only the browser can see
   is matched to MAME's list in order, which can be wrong when two are the same model.
 - MAME drops a mapping for a device that isn't connected, so connect a controller before mapping it.
-- Dolphin: GameCube controllers only, DirectInput device names only (not XInput or SDL), and a port
-  still has to be plugged in inside Dolphin (Controllers, Port n, Standard Controller).
+- Dolphin: GameCube controllers, and a Wii Remote with a Nunchuk (its buttons, d-pad, and the
+  Nunchuk's stick and buttons; not pointing, shaking or tilting, and not the Classic Controller or
+  other extensions). DirectInput device names only (not XInput or SDL). A port still has to be
+  plugged in inside Dolphin (Controllers: Port n as Standard Controller, or Wii Remote n as Emulated
+  Wii Remote), and the Nunchuk chosen as the Wii Remote's extension there. Checked against Dolphin
+  2609b's own settings file; not yet by playing a Wii game.
 - The mouse is one device; MAME's second mouse or second light gun can't be mapped.
 - A game with its own settings file ignores the general controls for whatever it overrides.
 - RetroArch: the settings every core shares (`retroarch.cfg`), players 1 to 4, keys and controller

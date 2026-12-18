@@ -158,3 +158,16 @@ try {
   syn.padButton = numbered;
   T.check('or is refused with the reason, where the emulator has only names', /names a controller's buttons by what they are/.test(why), why);
 } finally { delete syn.padNames; PAD.mapping = ''; }
+
+// The Wii Remote is Dolphin's second controller type, kept in a file of its own (WiimoteNew.ini)
+await T.select('#typeSel', 'wii'); await T.until(() => /Wii Remote \+ Nunchuk, port 1$/.test(T.q('#mapTitle').textContent) && !busy, 5000);
+T.check('the Wii Remote lists its buttons and the Nunchuk\'s, all with nothing yet', rows.length === 17 && rows.every(r => !r.alts.length), `${rows.length} rows: ${rows.filter(r => r.alts.length).map(r => r.name).join(', ')}`);
+T.check('and says the Nunchuk has to be attached in Dolphin', /choose Nunchuk under Extension/.test(T.q('#about').textContent), T.q('#about').textContent);
+await T.show('kb', 1); await T.open('Minus'); T.key('KeyQ'); await T.idle();
+T.equal('a key is set on a Wii Remote button', 'Key Q', T.cell('Minus', 0));
+await T.show('joy1', 1); await T.open('Nunchuk Z'); T.click(T.q('#panels .btn[data-a="joy1:b6"]')); await T.idle();
+T.equal('and a controller button on the Nunchuk', 'Button 7', T.cell('Nunchuk Z', 0));
+await update();
+T.check('Update writes them: the button on the controller on show, the key under other inputs', T.cell('Nunchuk Z', 0) === 'Button 7' && /Key Q/.test(T.cell('Minus', 3)), `${T.cell('Nunchuk Z', 0)} | ${T.cell('Minus', 3)}`);
+await T.select('#typeSel', 'gc'); await T.until(() => /GameCube controller, port 1$/.test(T.q('#mapTitle').textContent) && !busy, 5000);
+T.equal('going back to the GameCube controller shows its own mappings', 'Button 3', T.cell('B', 0));
