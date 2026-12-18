@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" text-anchor="middle">
+  <!-- A PlayStation controller with two sticks. Each data-c matches a "target" in emulators/pcsx2.json and duckstation.json. -->
+  <rect data-c="l2" x="92" y="30" width="96" height="26" rx="10" fill="#6b7386"/><text x="140" y="48" font-size="13">L2</text>
+  <rect data-c="r2" x="412" y="30" width="96" height="26" rx="10" fill="#6b7386"/><text x="460" y="48" font-size="13">R2</text>
+  <rect data-c="l1" x="80" y="62" width="120" height="30" rx="12" fill="#8a93a8"/><text x="140" y="82" font-size="14">L1</text>
+  <rect data-c="r1" x="400" y="62" width="120" height="30" rx="12" fill="#8a93a8"/><text x="460" y="82" font-size="14">R1</text>
+  <path d="M120 96 L480 96 Q548 100 560 190 L578 330 Q580 372 540 372 Q508 372 486 330 L452 268 L148 268 L114 330 Q92 372 60 372 Q20 372 22 330 L40 190 Q52 100 120 96 Z" fill="#3b4254" stroke="#252a36" stroke-width="3"/>
+  <rect data-c="dpad" x="96" y="140" width="76" height="76" rx="10" fill="#1f232d"/><text x="134" y="183" font-size="12">D-pad</text>
+  <circle data-c="triangle" cx="460" cy="138" r="20" fill="#1f232d"/><path d="M460 126 L471 146 L449 146 Z" fill="none" stroke="#3fc9a5" stroke-width="3" pointer-events="none"/>
+  <circle data-c="square" cx="418" cy="178" r="20" fill="#1f232d"/><rect x="409" y="169" width="18" height="18" fill="none" stroke="#e58fc0" stroke-width="3" pointer-events="none"/>
+  <circle data-c="circle" cx="502" cy="178" r="20" fill="#1f232d"/><circle cx="502" cy="178" r="10" fill="none" stroke="#f0614f" stroke-width="3" pointer-events="none"/>
+  <circle data-c="cross" cx="460" cy="218" r="20" fill="#1f232d"/><path d="M451 209 L469 227 M469 209 L451 227" fill="none" stroke="#7fa7f5" stroke-width="3" pointer-events="none"/>
+  <rect data-c="select" x="232" y="150" width="44" height="16" rx="8" fill="#8a93a8"/><text class="m" x="254" y="182" font-size="10">SELECT</text>
+  <rect data-c="start" x="324" y="150" width="44" height="16" rx="8" fill="#8a93a8"/><text class="m" x="346" y="182" font-size="10">START</text>
+  <circle data-c="analog" cx="300" cy="204" r="11" fill="#8a93a8"/><text class="m" x="300" y="232" font-size="10">ANALOG</text>
+  <circle data-c="lstick" cx="216" cy="240" r="32" fill="#8c8fa0"/><text class="d" x="216" y="245" font-size="11">L stick</text>
+  <circle data-c="rstick" cx="384" cy="240" r="32" fill="#8c8fa0"/><text class="d" x="384" y="245" font-size="11">R stick</text>
+</svg>

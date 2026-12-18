@@ -2,7 +2,7 @@
 
 Which emulators PadAtlas could support, how much work each is, and the order to do them in.
 
-Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, RetroArch and Supermodel (all three `"adapter": "ini"`).
+Supported today: MAME (own adapter), Dolphin GameCube pads and Wii Remotes with a Nunchuk, RetroArch, Supermodel, PCSX2 and DuckStation (all five `"adapter": "ini"`).
 
 > The settings formats below are from memory of each emulator, not yet checked against a current
 > release. The first job for every entry is to look at a real settings file. Treat anything marked
@@ -27,8 +27,8 @@ in `Config.cs` and `config/README.md`.
 | # | Gap | What it means | Unlocks |
 |---|---|---|---|
 | G1 | Named controller buttons | **Done for the one-value style** (`syntax.padNames`, see `config/README.md`): the emulator's name for each role, used before `padButton`. Which button plays a role comes from the browser's "standard" mapping where it reports one, and otherwise from the controller file's `roles`, so a name is only right for a controller SDL recognises. The names differ between emulators (PCSX2 `FaceSouth`, DuckStation `A`), so each config file carries its own table. Not done for the `perDevice` style, so RetroArch's numbering caveat stands. | PCSX2, DuckStation, Switch and 3DS emulators |
-| G2 | Device always written in the value | **Checked: needs adapter work.** PCSX2 and DuckStation put the device in every binding (`SDL-0/FaceSouth`, `Keyboard/Up`) and have no per-pad device key. Reading already works with `"onOtherDevice": "{device}/{input}"`. Writing does not: with no `deviceKey` the page treats every device as the port's own and leaves the prefix off (`iniCode` in `js/ini.js`). Needs a syntax option that says the device is always written. | PCSX2, DuckStation |
-| G3 | Several bindings as repeated lines | **Checked: needs adapter work.** Both store a control's bindings as the same key on several lines, and a control with none as no line at all. Today `ReadIni` keeps only the last of repeated lines and `SetLine` replaces only the first, so both the read and the write in `IniEmulator.cs` need a "repeated lines" mode: read them as a list, and on write remove them all and add one per binding. Two inputs pressed together are one binding joined by ` & `. | PCSX2, DuckStation |
+| G2 | Device always written in the value | **Done** (`syntax.deviceAlways`, added for Supermodel, with `{n0}` in `padDevice` for `SDL-0`). What was found before: PCSX2 and DuckStation put the device in every binding (`SDL-0/FaceSouth`, `Keyboard/Up`) and have no per-pad device key. Reading already works with `"onOtherDevice": "{device}/{input}"`. Writing does not: with no `deviceKey` the page treats every device as the port's own and leaves the prefix off (`iniCode` in `js/ini.js`). Needs a syntax option that says the device is always written. | PCSX2, DuckStation |
+| G3 | Several bindings as repeated lines | **Done** (`syntax.repeat`): the adapter reads the lines as one value joined with `or` and writes them back as lines, so the page needed no change. What was found before: Both store a control's bindings as the same key on several lines, and a control with none as no line at all. Today `ReadIni` keeps only the last of repeated lines and `SetLine` replaces only the first, so both the read and the write in `IniEmulator.cs` need a "repeated lines" mode: read them as a list, and on write remove them all and add one per binding. Two inputs pressed together are one binding joined by ` & `. | PCSX2, DuckStation |
 | G4 | List in one quoted value | **Done** (`syntax.wrap`, `deviceAlways`, `mouseButtons`, `comment`; `{n}` in `padDevice`). `"KEY_1,JOY1_BUTTON9"`: the quote goes round the whole value, not each input, and the device is part of the input's name (`JOY{n}_BUTTON{n1}`, the controller's number among all controllers, not among those of its name). | Supermodel |
 | G5 | Several kinds in one value | `key(120) button(0) axis(1+)`: one value holds a slot per kind of device, each with its own template. | mupen64plus family |
 | G6 | Parameter-string values | `engine:sdl,guid:…,port:0,button:1`, with a second `…\default=false` line per control. Needs the controller's SDL GUID. | Switch and 3DS emulators |
@@ -122,7 +122,7 @@ hold numbers as easily as names.
   that run. Not checked: a game played, and Supermodel on Linux (the folders in the config file
   are from `Src/OSD/Unix/FileSystemPath.cpp`).
 
-### Phase 3: PCSX2 and DuckStation (G1, G2, G3)
+### Phase 3: PCSX2 and DuckStation (G1, G2, G3) — done
 
 - PCSX2: `PCSX2.ini` in `inis\`, sections `Pad1`…; portable marker `portable.ini` (confirm).
 - DuckStation: `settings.ini` (confirm the name), sections `Pad1`…; portable marker `portable.txt`
@@ -133,7 +133,27 @@ hold numbers as easily as names.
   standard pads. PCSX2 treats a missing `Type` as a DualShock 2 on pad 1 and nothing on the others.
 - One DualShock drawing serves both.
 
-Read from each emulator's source on 18 December 2026 (not yet from a real settings file):
+Done. What the real files and a run of each emulator settled:
+
+- PCSX2 2.8.2: `inis\PCSX2.ini` beside the program with `portable.ini` there (confirmed). It writes
+  `Type = DualShock2` for pad 1 and `Type = None` for pads 2 to 8, and blank lines between sections.
+- DuckStation 0.1-13282: `settings.ini` beside the program with `portable.txt` there (confirmed).
+  It writes no `Type` line for a default pad, and sorts a section's keys by name when it saves.
+- Both loaded a file PadAtlas had written (two and three lines for one control, a control with no
+  line, `SDL-0/…`, `Pointer-0/MiddleButton`, a new `[Pad2]` section) and saved it again with every
+  line kept. Neither checks a binding's names when it loads, so the names are confirmed from
+  source, not by that run.
+- DuckStation reads `SDL-<number>` as well as its own longer identifier (`ParseKeyString` in
+  `sdl_input_source.cpp`), so PadAtlas writes the number. A binding with the long identifier is
+  shown as it is written; matching it to a controller needs the controller's SDL GUID.
+- Key names: PCSX2's are Qt's (`Return`, `Apostrophe`, `QuoteLeft`, one `Control` for both sides);
+  DuckStation's are close to a browser's (`Enter`, `Quote`, `Backquote`, `LeftControl`).
+- Left out, and next here: the right stick and whole axes of the user's controller (the page only
+  offers the first stick, as on or off); the multitap's ports; the other controller types; PCSX2's
+  `Pressure` modifier and both emulators' macros; hotkeys.
+- Not checked: a game played with a controller, the installed (not portable) folders, and Linux.
+
+Read from each emulator's source on 18 December 2026:
 
 - **Control keys**, the same in both apart from their order: `Up Right Down Left Triangle Circle
   Cross Square Select Start L1 L2 R1 R2 L3 R3`, the sticks as `LUp LRight LDown LLeft RUp RRight

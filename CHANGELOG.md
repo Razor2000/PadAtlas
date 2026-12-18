@@ -8,6 +8,14 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Added
 
+- PCSX2 (PlayStation 2) and DuckStation (PlayStation): the standard two-stick controller on ports 1
+  and 2, with a new drawing of it. A controller's buttons are written by the part they play, as
+  both emulators name them. The other controller types and the multitap are still set in the
+  emulator.
+
+- An emulator's config file can say that a control has a line for each of its inputs, the same key
+  repeated (`repeat`), and can use a controller's number counted from 0 in its device name (`{n0}`).
+
 - Supermodel (Sega Model 3): the fighting games' stick and buttons for players 1 and 2, the driving
   games' wheel, pedals, gears and view buttons, and The Lost World's light guns. Its settings are
   read from and written to `Config\Supermodel.ini` beside the program. Steering, pedals and gun

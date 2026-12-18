@@ -141,7 +141,8 @@ public static partial class IniEmulator
     }
 
     /// <summary>All "key = value" lines of an ini file, by section name (with its brackets).</summary>
-    static Dictionary<string, Dictionary<string, string>> ReadIni(string file)
+    /// <param name="join">For an emulator that gives a control one line for each of its inputs: what goes between the lines' values, read as one.</param>
+    static Dictionary<string, Dictionary<string, string>> ReadIni(string file, string? join = null)
     {
         // Lines before any section, or all of a file that has none, are under ""
         var all = new Dictionary<string, Dictionary<string, string>> { [""] = [] };
@@ -152,7 +153,9 @@ public static partial class IniEmulator
             var line = raw.Trim();
             if (line.StartsWith('[')) { all[SectionName(line)] = current = []; continue; }
             var eq = line.IndexOf('=');
-            if (eq > 0) current[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+            if (eq <= 0) continue;
+            var (key, value) = (line[..eq].Trim(), line[(eq + 1)..].Trim());
+            current[key] = join is not null && current.TryGetValue(key, out var before) ? before + join + value : value;
         }
         return all;
     }
@@ -163,7 +166,7 @@ public static partial class IniEmulator
         var section = Section(def, type, port);
         var folder = ConfigFolder(def, dir);
         var file = Path.Combine(folder, type.File!);
-        var ini = ReadIni(file);
+        var ini = ReadIni(file, def.Syntax is { Repeat: true } rep ? rep.Or : null);
         var found = ini.GetValueOrDefault(section) ?? [];
         // Only the keys the config file names are passed on: a settings file can hold a great deal else
         var wanted = type.Controls.SelectMany(c => Keys(def, type, c, port)).ToHashSet();
@@ -210,7 +213,7 @@ public static partial class IniEmulator
         if (device is not null && type.DeviceKey is not null && Read(def, typeId, dir, port).Device.Length == 0)
             SetLine(lines, section, type.DeviceKey, device, first: true);
         var also = key == KeyAt(control.Key, port) ? control.Also.Select(k => KeyAt(k, port)) : [];
-        foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false, def.Syntax?.Comment);
+        foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false, def.Syntax?.Comment, def.Syntax is { Repeat: true } rep ? rep.Or : null);
         WriteLines(file, lines, ending);
         return backup;
     }
@@ -251,7 +254,7 @@ public static partial class IniEmulator
         var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
         Backups.Take(file, backup);
         var (all, ending) = ReadLines(file);
-        foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey, def.Syntax?.Comment);
+        foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey, def.Syntax?.Comment, key != type.DeviceKey && def.Syntax is { Repeat: true } rep ? rep.Or : null);
         WriteLines(file, all, ending);
         return backup;
     }
@@ -296,19 +299,31 @@ public static partial class IniEmulator
     internal static void WriteLines(string file, List<string> lines, string ending) =>
         File.WriteAllText(file, string.Concat(lines.Select(l => l + ending)));
 
-    static void SetLine(List<string> lines, string section, string key, string value, bool first, string? comment = null)
+    static void SetLine(List<string> lines, string section, string key, string value, bool first, string? comment = null, string? split = null)
     {
         var start = section.Length == 0 ? -1 : lines.FindIndex(l => SectionName(l.Trim()) == section);      // -1: the part before any section
         if (start < 0 && section.Length > 0) { lines.Add(section); start = lines.Count - 1; }
         var end = lines.FindIndex(start + 1, l => l.TrimStart().StartsWith('['));
         if (end < 0) end = lines.Count;
+        bool Is(int i) { var eq = lines[i].IndexOf('='); return eq > 0 && lines[i][..eq].Trim() == key; }
+        if (split is not null)
+        {
+            // One line for each input: the old lines go, and the new ones take the place of the first of them.
+            // A control with nothing has no line at all.
+            var at = -1;
+            for (var i = end - 1; i > start; i--) if (Is(i)) { lines.RemoveAt(i); end--; at = i; }
+            if (at < 0) { at = end; while (at > start + 1 && lines[at - 1].Trim().Length == 0) at--; }
+            lines.InsertRange(at, value.Split(split.Trim()).Select(v => v.Trim()).Where(v => v.Length > 0).Select(v => $"{key} = {v}"));
+            return;
+        }
         var text = $"{key} = {value}";
         for (var i = start + 1; i < end; i++)
         {
             var eq = lines[i].IndexOf('=');
             if (eq > 0 && lines[i][..eq].Trim() == key) { lines[i] = text + CommentOf(lines[i][(eq + 1)..], comment); return; }
         }
-        // The device leads its section; everything else goes at the end of it
+        // The device leads its section; everything else goes at the end of it, before any blank lines
+        while (!first && end > start + 1 && lines[end - 1].Trim().Length == 0) end--;
         lines.Insert(first ? start + 1 : end, text);
     }
 }

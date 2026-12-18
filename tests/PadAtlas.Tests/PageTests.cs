@@ -201,6 +201,19 @@ public sealed class PageTests
         Check.Equal("InputStart1 = \"KEY_9\"", lines[^1], "a game's own section is left alone, and the new line went into [ Global ]");
     }
 
+    [Test, DisplayName("page: PCSX2, and what it wrote to PCSX2.ini")]
+    public void Pcsx2()
+    {
+        var box = RunPage("pcsx2.test.js", "", mockMame: false);
+        var lines = File.ReadAllLines(box.Pcsx2Ini).ToList();
+        foreach (var want in new[] { "Triangle = SDL-0/FaceNorth", "Circle = Keyboard/L", "Circle = SDL-0/FaceEast", "Start = Keyboard/Return", "R1 = Pointer-0/RightButton",
+                                     "Cross = Keyboard/K", "Cross = SDL-0/FaceSouth", "Select = SDL-030000005e040000/Back", "Type = DualShock2" })
+            Check.True(lines.Contains(want), $"missing line: {want}\n        the file:\n          {string.Join("\n          ", lines)}");
+        Check.Equal(Sandbox.Pcsx2Lines.Length + 4, lines.Count);
+        Check.True(lines.IndexOf("R1 = Pointer-0/RightButton") < lines.IndexOf("[Pad2]"), "the new lines went into [Pad1]");
+        Check.Equal("Type = None", lines[^1], "the sections after it are as they were");
+    }
+
     /// <summary>
     /// Drops the names, controller files and keys the web host keeps for devices. One host serves
     /// every page test, so what one test saved (the pretend controller renamed) was still there for
@@ -335,6 +348,15 @@ sealed class Sandbox : IDisposable
         "input_player2_a = \"l\"", "some_other_setting = \"keep me\"",
     ];
 
+    public static readonly string[] Pcsx2Lines =
+    [
+        "[UI]", "SetupWizardIncomplete = false", "",
+        "[Pad1]", "Type = DualShock2", "Up = Keyboard/Up", "Cross = Keyboard/K", "Cross = SDL-0/FaceSouth", "Circle = Keyboard/L",
+        "L2 = SDL-0/+LeftTrigger", "LUp = SDL-0/-LeftY", "Select = SDL-030000005e040000/Back", "", "",
+        "[Pad2]", "Type = None", "", "",
+        "[USB1]", "Type = None",
+    ];
+
     public static readonly string[] SupermodelLines =
     [
         "; Supermodel Configuration File", "[ Global ]", "New3DEngine = true",
@@ -352,6 +374,8 @@ sealed class Sandbox : IDisposable
     // Beside the others' folder, not in it, and not set up: its own test adds it, so the tests that count emulators see two
     public string Supermodel => _root + "-supermodel";
     public string SupermodelIni => Path.Combine(Supermodel, "Config", "Supermodel.ini");
+    public string Pcsx2 => _root + "-pcsx2";
+    public string Pcsx2Ini => Path.Combine(Pcsx2, "inis", "PCSX2.ini");
     public string BrowserData => Path.Combine(_root, "browser");
 
     public Sandbox()
@@ -371,7 +395,7 @@ sealed class Sandbox : IDisposable
     /// <summary>Puts the pretend emulators back as a test expects to find them.</summary>
     public void Reset()
     {
-        foreach (var dir in new[] { Dolphin, RetroArch, Supermodel, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        foreach (var dir in new[] { Dolphin, RetroArch, Supermodel, Pcsx2, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(Dolphin);
         File.WriteAllText(Path.Combine(Dolphin, "Dolphin.exe"), "");
         File.WriteAllText(Path.Combine(Dolphin, "portable.txt"), "");         // settings beside the program
@@ -381,12 +405,16 @@ sealed class Sandbox : IDisposable
         Directory.CreateDirectory(Path.Combine(Supermodel, "Config"));
         File.WriteAllText(Path.Combine(Supermodel, "supermodel.exe"), "");
         File.WriteAllLines(SupermodelIni, SupermodelLines);
+        Directory.CreateDirectory(Path.Combine(Pcsx2, "inis"));
+        File.WriteAllText(Path.Combine(Pcsx2, "pcsx2-qt.exe"), "");
+        File.WriteAllText(Path.Combine(Pcsx2, "portable.ini"), "");      // settings beside the program
+        File.WriteAllLines(Pcsx2Ini, Pcsx2Lines);
     }
 
     public void Dispose()
     {
         for (var i = 0; i < 10; i++)      // the browser can take a moment to let go of its files
-            try { if (Directory.Exists(Supermodel)) Directory.Delete(Supermodel, true); Directory.Delete(_root, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
+            try { foreach (var dir in new[] { Supermodel, Pcsx2, _root }) if (Directory.Exists(dir)) Directory.Delete(dir, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
     }
 }
 
