@@ -160,6 +160,7 @@ export function render() {
       const count = padCount(d);
       const got = [...Array(count).keys()].filter(i => state.confirmed.has(`${d.key}:b${i}`)).length;
       const sends = sendsKeys(d) ? sendsOf(d) : {}, learnt = Object.keys(sends).length;
+      p.root.querySelector('[data-learn]').hidden = !sendsKeys(d);       // only a controller that sends keys has keys to learn
       sub.innerHTML = `<b>${got}</b> of ${count} buttons${state.confirmed.has(d.key + ':stick') ? ' + stick' : ''} confirmed by pressing`
         + (sendsKeys(d) ? ` · ${esc(learnt ? t('sends.count', { n: learnt }) : t('sends.none'))}` : '');
       for (const [id, el] of Object.entries(p.ctls)) {

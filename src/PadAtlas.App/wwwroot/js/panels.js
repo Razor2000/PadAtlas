@@ -58,7 +58,8 @@ export function makePanel(d) {
     root.insertAdjacentHTML('beforeend', `<div class="ptools">
       <button class="small" data-savelayout="${d.id}" title="Saves where you have put the buttons as a controller file in your config folder">Save layout as a file</button>
       <button class="small" data-resetlayout="${d.id}" title="${esc(t('panel.resetLayoutTitle'))}">${esc(t('panel.resetLayout'))}</button>
-      <button class="small" data-resetfound="${d.id}" title="${esc(t('panel.resetFoundTitle'))}">${esc(t('panel.resetFound'))}</button></div>`);
+      <button class="small" data-resetfound="${d.id}" title="${esc(t('panel.resetFoundTitle'))}">${esc(t('panel.resetFound'))}</button>
+      <button class="small" data-learn="${d.id}" title="${esc(t('learn.openTitle'))}" hidden>${esc(t('learn.open'))}</button></div>`);
   } else if (d.kind === 'keyboard') {
     p.keys = document.createElement('div'); p.keys.className = 'keys';
     root.appendChild(p.keys);

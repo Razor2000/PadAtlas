@@ -19,6 +19,7 @@ import { busy, capture, closeCapture, updateMame } from './capture.js';
 import { isMame, setConfig } from './config.js';
 import { device, devices, padCount, refreshDevices, saveDevice } from './devices.js';
 import { showManage } from './emulators.js';
+import { learnKeys, needsKeys } from './learn.js';
 import { loop } from './live.js';
 import { init, loadTarget } from './load.js';
 import { defaultPos, renderDevices, startRename } from './panels.js';
@@ -34,12 +35,15 @@ import { $, toast } from './util.js';
 // every other player's controls, so pressing it drives that player alone. All as changes waiting
 // for Update. Says what happened, or null for a keyboard or mouse.
 // Another emulator than MAME may read a port first, so this waits.
-async function follow(key, from, to) {
+async function follow(key, from, to, ask = true) {
   const d = devices.find(x => x.key === key);
   // The keyboard and the mouse are never filled, but taking them off a player takes their inputs off
   if (!d || (d.kind !== 'pad' && to)) return null;
   const who = n => t('sends.player', { n });
   if (!canFill()) return { n: 0, text: to ? t('players.notFilled', { name: d.label }) : '' };
+  // A controller that sends keys can only be filled with the keys PadAtlas has seen it send: the ones
+  // still unknown are asked for first (learn.js). Not on a swap, which moves what is already set up.
+  if (to && ask && needsKeys(d)) await learnKeys(d);
   let n = 0;
   for (const p of from) n += await clear(d, p);
   if (!to) return { n, text: n ? t('players.cleared', { name: d.label, who: who(from[0]), n }) : '' };
@@ -106,8 +110,8 @@ $('home').addEventListener('click', e => {
     // One at a time: another emulator reads each port before changing it
     say((async () => {
       let n = 0;
-      for (const k of one) { const r = await follow(k, [1], 2); n += r ? r.n : 0; }
-      for (const k of two) { const r = await follow(k, [2], 1); n += r ? r.n : 0; }
+      for (const k of one) { const r = await follow(k, [1], 2, false); n += r ? r.n : 0; }
+      for (const k of two) { const r = await follow(k, [2], 1, false); n += r ? r.n : 0; }
       return { n, text: n ? t('players.swapped', { n }) : '' };
     })());
   }
@@ -182,8 +186,9 @@ $('changes').addEventListener('click', e => {
 // Under a controller's picture: its buttons back where its controller file puts them, and its buttons
 // marked as not pressed yet. Beside its name: a name of your own for it.
 $('panels').addEventListener('click', e => {
-  const b = e.target.closest('[data-resetlayout], [data-resetfound], [data-rename]'); if (!b || capture) return;
-  const d = device(b.dataset.resetlayout || b.dataset.resetfound || b.dataset.rename); if (!d) return;
+  const b = e.target.closest('[data-resetlayout], [data-resetfound], [data-rename], [data-learn]'); if (!b || capture) return;
+  const d = device(b.dataset.resetlayout || b.dataset.resetfound || b.dataset.rename || b.dataset.learn); if (!d) return;
+  if (b.dataset.learn) return void learnKeys(d).then(() => { render(); b.focus(); });
   if (b.dataset.rename) return startRename(d);
   const its = k => k.startsWith(d.key + ':');
   if (b.dataset.resetlayout) for (const k of Object.keys(state.positions)) { if (its(k)) delete state.positions[k]; }

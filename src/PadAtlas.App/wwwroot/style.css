@@ -349,3 +349,18 @@ label.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13.
 /* While an emulator's controls are being read (js/load.js): what is about to be replaced is greyed, and
    can't be clicked. What the page says meanwhile stays clear. */
 body.loading #changes, body.loading #homeCols, body.loading #left, body.loading #below { opacity: .4; pointer-events: none; }
+
+/* Learning the keys a controller sends (js/learn.js): a box over the page, as nothing else can be
+   done with the controller until it is known what its buttons send */
+#learn { width: min(560px, 94vw); max-height: 88vh; padding: 16px 20px; color: var(--text); background: var(--panel2); border: 2px solid var(--pick); border-radius: 16px; box-shadow: 0 20px 60px var(--shadow); }
+#learn::backdrop { background: var(--shadow); }
+#learn h3 { margin: 0 0 8px; font-size: 17px; }
+#learn p { margin: 4px 0 12px; color: var(--muted); font-size: 13.5px; }
+#learnList { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; font-size: 13.5px; }
+#learnList li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+#learnList span { color: var(--muted); text-align: right; }
+#learnList .ok span { color: var(--ok); }
+#learnList .kept span { color: var(--warn); }
+#learn .buttons { display: flex; align-items: center; gap: 10px; }
+#learnCount { flex: 1; color: var(--muted); font-size: 13px; }
+.ptools [hidden] { display: none; }

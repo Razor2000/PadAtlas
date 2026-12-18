@@ -63,6 +63,9 @@ What changed in each version, for people who use PadAtlas. The format follows
   is kept with the controller and used the next time it fills a player. A Steam Controller fills
   them with the keys its buttons send, leaving out a button whose key isn't learnt yet or that sends
   a key MAME keeps for itself, such as Esc.
+- Linking a controller that sends keys, with buttons whose keys aren't known yet, first opens a box
+  that asks for them: it lists the buttons the emulator's controls use and shows the key each sends
+  as you press it. "Learn its keys…" under the controller's picture opens it again.
 
 ### Changed
 

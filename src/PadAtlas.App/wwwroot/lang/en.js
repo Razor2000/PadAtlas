@@ -48,6 +48,18 @@ export default {
   'panel.resetFound': 'Start detection again',
   'panel.resetFoundTitle': 'Marks this controller\'s buttons as not pressed yet, to check them again',
 
+  // Learning the keys a controller sends, in a box of its own
+  'learn.title': 'Which keys does {name} send?',
+  'learn.text': 'Emulators get {name} as the keys Steam sends for it, so PadAtlas has to see which key each button sends. With Steam running, press each one below on its own. One that stays on "press it" sends no key: give it one in Steam\'s desktop layout.',
+  'learn.press': 'press it',
+  'learn.sends': 'key {key}',
+  'learn.kept': 'key {key}, which the emulator keeps for itself',
+  'learn.count': '{n} of {of} learnt. The rest are left as they are.',
+  'learn.all': 'All {n} learnt.',
+  'learn.done': 'Done',
+  'learn.open': 'Learn its keys…',
+  'learn.openTitle': 'Shows which key each of its buttons sends, and which are still to press',
+
   // Choosing an input for a control, in the bar at the bottom
   'pick.pad': 'Press a button or move the stick on {name}, or click it in its picture.',
   'pick.padAxis': 'Move the stick on {name} along the direction that should drive this, or click that side of the stick in its picture.',

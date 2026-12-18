@@ -43,6 +43,18 @@ T.check('back to A and Y', sends().b0 === 'KeyA' && sends().b3 === 'KeyY', JSON.
 // defaults: Button 4 is south, A; Button 2 is north, Y)
 const seqOf = tok => padatlas.data.fields.find(f => f.token === tok).seq.standard;
 await T.link('28de:1142', 2);
+// Some of the buttons player 2's controls would use have no key learnt yet, so they are asked for first
+const learnRow = name => { const li = T.qa('#learnList li').find(x => x.querySelector('b').textContent === name); return li ? li.querySelector('span').textContent : '(not listed)'; };
+T.check('linking it opens a box that asks for the keys its buttons send', T.q('#learn').open && /Which keys does Steam Controller send/.test(T.q('#learnTitle').textContent), T.q('#learn').outerHTML.slice(0, 200));
+T.check('it lists the buttons the arcade controls use: the ones learnt with their key, the rest to press', /key A$/.test(learnRow('A')) && /key Y$/.test(learnRow('Y')) && learnRow('X') === 'press it'
+        && learnRow('stick up') === 'press it' && learnRow('Steam') === '(not listed)' && /^2 of \d+ learnt/.test(T.q('#learnCount').textContent), T.q('#learnList').textContent + ' | ' + T.q('#learnCount').textContent);
+T.check('and nothing is filled while it is open', !queued().some(q => q.token === 'P2_BUTTON4'), JSON.stringify(queued().slice(0, 2)));
+await press([4], ['KeyL']); await T.wait(200);
+T.check('a button pressed while it is open shows its key there', /key L$/.test(learnRow('LB')) && sends().b4 === 'KeyL', learnRow('LB'));
+T.q('#learn').dispatchEvent(new Event('cancel', { cancelable: true })); await T.wait(40);
+T.check('Esc doesn\'t close it, as a button may send Esc', T.q('#learn').open, 'the box closed');
+T.click(T.q('#learnDone')); await T.wait(300);
+T.check('Done closes it, and the controller is filled with what was learnt', !T.q('#learn').open, 'the box is still open');
 const linkToast = T.toast();
 await T.show(id, 2);
 T.check('linking it to player 2 puts key A on Button 4 and key Y on Button 2, waiting for Update',
@@ -52,6 +64,7 @@ T.check('buttons with no key learnt yet are left, and it says so', /Left as they
 const b4 = rows[T.row('Button 4')];
 T.check('the line starts at the Steam Controller\'s A', b4.srcs.includes(`${id}:b0`), JSON.stringify(b4.srcs));
 T.check('and the list says which button and which key', /Steam Controller: Button 1 \(key A\)/.test(T.cell('Button 4', 0)), T.cell('Button 4', 0));
+T.check('its page has a button that opens the box again', T.q(`#panels [data-learn="${id}"]`) && !T.q(`#panels [data-learn="${id}"]`).hidden, 'no "Learn its keys" button');
 T.check('its button in the picture shows the key', /^A · /.test(T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent),
         T.q(`#panels .panel[data-dev="${id}"] .ctl[data-id="0"] .tag`).textContent);
 
@@ -71,6 +84,8 @@ T.key('Escape'); await T.wait(400);       // so this Esc isn't taken as sent by 
 // Moving it to player 1: off player 2's controls, onto player 1's, a key MAME keeps for itself left out
 await press([9], ['Digit1']); await press([8], ['Escape']);
 await T.link('28de:1142', 1);
+T.check('linking it again asks again, as buttons are still unknown; Back says the emulator keeps Esc', T.q('#learn').open && /key Esc.*keeps for itself/i.test(learnRow('Back')) && /key 1$/.test(learnRow('Start')), T.q('#learnList').textContent);
+T.click(T.q('#learnDone')); await T.wait(300);
 T.check('moving it to player 1 takes its keys off player 2', !/KEYCODE_A/.test(seqOf('P2_BUTTON4')) && !/KEYCODE_Y/.test(seqOf('P2_BUTTON2')), `${seqOf('P2_BUTTON4')} | ${seqOf('P2_BUTTON2')}`);
 T.check('and puts them on player 1, without the controller it took player 1 from at the start: one controller for each player', /KEYCODE_A/.test(seqOf('P1_BUTTON4')) && !/JOYCODE_1_/.test(seqOf('P1_BUTTON4')), seqOf('P1_BUTTON4'));
 T.check('Back sends Esc, which MAME keeps for itself: Coin is left as it was', !/KEYCODE_ESC/.test(seqOf('COIN1')) && /Coin 1/.test(T.toast()), `${seqOf('COIN1')} | ${T.toast()}`);
