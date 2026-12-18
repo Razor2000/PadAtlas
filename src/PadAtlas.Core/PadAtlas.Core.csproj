@@ -8,6 +8,8 @@
   <ItemGroup>
     <!-- The config folder at the top of the project goes beside whatever is built -->
     <Content Include="..\..\config\**" Link="config\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- And the notices the libraries' licences ask to be given with them -->
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- So do the emulator plugins -->
     <Content Include="..\..\plugins\**" Link="plugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

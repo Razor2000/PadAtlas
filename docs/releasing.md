@@ -26,7 +26,8 @@ The Build workflow does the rest. On a tag it:
 - writes `SHA256SUMS.txt` for the installer and the two zips;
 - records a build provenance attestation for each of them;
 - creates the GitHub release with those files and the checksums, using the changelog section for
-  that version as the notes (GitHub's generated notes if there is no such section).
+  that version as the notes (GitHub's generated notes if there is no such section), ending with a
+  link to the README's code signing policy.
 
 A release can't be published from a commit whose checks fail: the release job needs both build jobs.
 

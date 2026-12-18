@@ -8,8 +8,9 @@ Short on purpose. Where a rule is checked by a tool, the tool is named; the rest
   repeats the code is left out.
 - **Text a user reads** is plain English with British spelling ("licence", "colour"), no jargon,
   and every error says what to do next.
-- **No new dependency without a reason** given in the pull request. The core and the page have
-  none, and that is worth protecting.
+- **No new dependency without a reason** given in the pull request. The page has none and the
+  core has one (`Nefarius.ViGEm.Client`, which shows a Steam Controller to Windows as an Xbox
+  controller), and that is worth protecting.
 - **Files**: UTF-8 without a BOM, LF line endings, a final newline, no trailing spaces.
   `.editorconfig` and `.gitattributes` apply these.
 

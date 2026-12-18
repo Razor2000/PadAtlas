@@ -6,6 +6,8 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-18
+
 ### Added
 
 - A Steam Controller can be taken over and shown to Windows as an
@@ -103,6 +105,10 @@ What changed in each version, for people who use PadAtlas. The format follows
 
 ### Changed
 
+- About and "Copy diagnostics" give the version alone (`0.2.1`), without the commit it was built
+  from after it. Every file of a release now says the same version and that it is part of PadAtlas.
+- Each download holds `THIRD-PARTY-NOTICES.md`: the licences of the two libraries PadAtlas is
+  released with (Microsoft's WebView2 SDK and the ViGEm client).
 - The players screen is quieter. The keyboard is no longer a device shared between players: each
   player's card has a **Keys** entry that opens that player's own keys. The mouse is listed only
   where it is used (the light gun type, or a game that has it with MAME's mouse switched on), as

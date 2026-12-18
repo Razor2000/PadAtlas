@@ -1,23 +1,30 @@
 # Plan: players, device names, auto-map, then more controllers
 
-What to build next, in order. Sections 1 to 5 are about setting up more than one player: a Picade
-Player X on player 1 and a Steam Controller on player 2, say. It should take a couple of clicks,
-with a hand change afterwards only where you want one. Section 6 is the backlog that was already
-known.
+What to build, in order, and how far it has got. Sections 1 to 5 are about setting up more than one
+player: a Picade Player X on player 1 and a Steam Controller on player 2, say. It should take a
+couple of clicks, with a hand change afterwards only where you want one. Section 6 is the backlog
+that was already known. Sections 1 to 4 are built; each keeps its plan as written, followed by
+dated progress notes saying where the code differs.
 
 ## Where things stand
 
 - **Controllers are known by their USB IDs** (section 1, done): each has a key such as `16d0:0ec4`,
   a name of your own and a "Looks like" choice. Before this they were numbered `joy1`, `joy2`… in
   the order MAME lists them, which changes when Windows lists them in a different order.
-- **The devices you picked are the same for every player.** `state.selected` is one set. Switching
-  to player 2 changes the right-hand side only, so you can't say "the Steam Controller is player
-  2's".
-- **Mapping is one control at a time.** "Set all controls…" asks for each control in turn. Nothing
-  maps a whole controller in one go, and there's nothing to swap players with.
-- **Each MAME change runs MAME once.** One write is one `mame/write` call, so mapping 14 controls
-  for 2 players would start MAME 28 times.
-- **Emulators don't see the Steam Controller as a controller.** What was found on real hardware
+- **The page opens on who plays with what** (section 3, done): controllers on the left, a card for
+  each player on the right, and a line between them. Clicking a controller opens its own page: that
+  one device, for the player it is linked to.
+- **Linking a controller fills that player's controls** (section 4, done for MAME's arcade, wheel
+  and light gun types, Dolphin's GameCube pad and RetroArch). A button changed by hand is kept with
+  the controller.
+- **Changes wait for Update** (section 3, done): MAME's general controls go in one MAME run, an ini
+  emulator in one write with one backup. One MAME game's controls are still written at once.
+- **A Steam Controller reaches emulators two ways** (section 2): as the keys Steam's desktop layout
+  sends, which PadAtlas learns, or taken over by PadAtlas and shown to Windows as an Xbox
+  controller, which needs the ViGEmBus driver and Steam closed.
+- **Left to do:** the I-PAC's fixed keys (section 2, item 5), the other controller files
+  (section 5), and the backlog (section 6).
+- **Emulators don't see the Steam Controller itself as a controller.** What was found on real hardware
   (15 December 2026, wireless receiver `28de:1142`, Steam running, Windows 10):
   - Windows' joystick API lists no controller for it, with or without Steam. Steam only makes a
     virtual Xbox pad for a program Steam itself starts, and only inside that program. MAME started
@@ -28,7 +35,9 @@ known.
   - PadAtlas still reads the controller itself, from its own USB interface, with Steam running. So
     PadAtlas knows which button was pressed, and the keyboard tells it which key that sent.
   - No tool that is still kept up gives the 2015 Steam Controller a gamepad mode on Windows
-    without Steam. ViGEmBus, which the others built on, was archived in 2023.
+    without Steam. ViGEmBus, which the others built on, was archived in 2023. Its driver still
+    installs and works, so PadAtlas now does the job itself (section 2, 18 December 2026): it
+    reads the controller's own reports and feeds a virtual Xbox 360 controller through ViGEmBus.
 
 ## 1. Devices you can tell apart (done)
 
@@ -87,6 +96,30 @@ with a page test using a pretend Steam Controller. Differences from the list bel
 - Any key is learnt, not only those PadAtlas can map, so a button that sends Esc can be pointed out.
 - A button pressed for the first time while choosing waits 400 ms for its key before saying it has none.
 Item 5 (I-PAC) is not started. Learning keys works on the real controller with Steam (15 December 2026).
+
+**Progress (18 December 2026):**
+- The "Use this controller as Player N" card is gone: linking on the players screen does what it
+  did (section 3).
+- Linking a controller that sends keys, with buttons whose keys aren't known yet, opens a box first
+  ([learn.js](../src/PadAtlas.App/wwwroot/js/learn.js)). It lists the buttons the controller type on
+  show fills and shows the key each sends as it is pressed, or that the emulator keeps that key for
+  itself. Done fills the player with what was learnt. "Learn its keys…" under the controller's
+  picture opens it again. Esc doesn't close it, and Enter or Space arriving with a press are
+  ignored, as a button can send any of them.
+- Taking such a controller off a player leaves that player's keys: they are the keyboard's too. So
+  its links are the user's, kept by PadAtlas, not read from the keys.
+- **A second way in: the Steam Controller as an Xbox controller**
+  ([VirtualPad.cs](../src/PadAtlas.Core/VirtualPad.cs), [xbox.js](../src/PadAtlas.App/wwwroot/js/xbox.js)).
+  With the ViGEmBus driver installed, PadAtlas feeds a virtual Xbox 360 controller from the
+  controller's own reports, so every emulator gets a controller with an analog stick and triggers
+  and there are no keys to learn. It is a choice (`SteamAsXbox` in settings), offered in a bar on
+  the players screen when a Steam Controller is found. Steam holds the controller while it runs,
+  so the bar asks for Steam to be closed and switches once it has gone; PadAtlas lets go if Steam
+  starts later, and when it closes. While it has the controller it tells it to stop typing and
+  moving the mouse. Without the driver the bar says so and its button opens the driver's download
+  page. The Steam Controller and the Xbox controller it is shown as are one row.
+  This adds the core's first dependency, `Nefarius.ViGEm.Client`.
+- It only works while PadAtlas is open, so the keys route stays for playing with PadAtlas closed.
 
 Tried and dropped: writing a Steam template (a layout file in Steam's `controller_base\templates`)
 so Steam would send the emulator's keys. Not needed once the emulator follows Steam, and that
@@ -260,6 +293,28 @@ Differences from the above:
   swapped twice) gets back what it had there, not its defaults, and the same inputs in another
   order count as no change, so nothing is left waiting.
 
+**Progress (18 December 2026):** the screen was simplified after use. Differences from the above:
+- The header is the name, the emulator choice and a Menu (theme, Emulators page, About). "Press any
+  button to connect", "Hide buttons not pressed yet" and "Show lines" are gone.
+- The detailed view is one device's page for one player, opened from that device on the players
+  screen. Neither the device nor the player is changed there, and a device with no player has no
+  page. The ticked device list and the player buttons are gone; what other devices drive the same
+  control is listed under "Other inputs". "Reset layout" and "Start detection again" are under the
+  controller's picture and act on that controller alone.
+- Links are kept for each emulator and controller type (and each MAME game), not once for all. A
+  mouse that aims the light gun was showing under that player on the arcade stick, where it drives
+  nothing. A type seen for the first time is read from its own controls.
+- The keyboard is no longer a device shared between players. Each player's card has a **Keys**
+  entry that opens that player's own keys.
+- The mouse is listed only where it is used: a type that says so (`"mouse": true`, the light gun),
+  a game that has it with MAME's mouse switched on, or a port that has it.
+- Linking a controller takes its buttons off every other player's controls.
+- While an emulator's controls are being read, what is on show is greyed and can't be clicked or
+  reached with the keyboard.
+- Inputs of a controller that isn't connected no longer count as settings changed outside PadAtlas,
+  and no longer make Update fail. Waiting changes are made again when a fresh read of MAME shows
+  they name inputs MAME doesn't list for that controller.
+
 Done when: the Picade on player 1 and the Steam Controller on player 2, swapped with one click and
 written with one Update, play Street Fighter II, and the bar says "Up to date".
 
@@ -334,6 +389,30 @@ unless you ask.
 Done when: on a fresh MAME, the Picade on player 1 with one auto-map, and the Steam Controller on
 player 2 through its keys, play Street Fighter II. One hand change survives a swap and a swap back.
 
+**Progress (18 December 2026):** built, as section 3's steps 3 and 4 say. Differences from the above:
+- **Two sets of defaults for a type.** `defaults` is for a game controller and follows MAME's own
+  order: Button 1 is A, then B, X, Y, the shoulders and the triggers. `stickDefaults` is for an
+  arcade stick, a controller whose file says `"form": "stick"` (the Picade), and keeps the
+  fight-stick rows shown above.
+- **Analog controls.** A default can name the stick or a trigger: `axis:x`, `axis:y`, `axis:rt`,
+  `axis:lt`. MAME's wheel type steers with the stick and takes the triggers as pedals. The axis is
+  written under the name MAME already uses for that control, as it differs between MAME versions,
+  and a control is left alone when MAME lists no such axis for the controller. An arcade stick has
+  no triggers, so it gets two buttons that press the pedals (`PEDAL+`, `PEDAL2+`).
+- **The light gun type** has defaults for Start and Coin only.
+- **An Xbox controller in MAME** is written under MAME's names for it (Start and Back are START and
+  SELECT, the stick clicks buttons 7 and 8, the triggers sliders 1 and 2, the d-pad a hat). The
+  page tells such a controller from the inputs MAME lists for it. A button MAME has no name for is
+  left out and named in the message.
+- **A controller file with only a layout** (saved when its buttons were moved) takes its roles and
+  form from the best fit that has them.
+- **Item 4 of "What the user sees" was not built.** A hand change is kept with the controller as
+  soon as it is made, with no offer, and with the page's other choices rather than in
+  `settings.json`.
+- **No batch `mame/write` for one game:** one game's controls are still written one at a time.
+- Still without defaults: Dolphin's D-pad and C-stick, and RetroArch's buttons for a controller of
+  its own (left to RetroArch's autoconfig).
+
 ## 5. Controller files with roles
 
 Each file gets `layout`, `labels` and `roles`. Write them from a real device where we can: press
@@ -341,9 +420,10 @@ each button and note the number.
 
 | File | Notes |
 |---|---|
-| `picade-player-x.json` | Add roles. Check the buttons 7 to 12 on the real one. |
-| `steam-controller.json` | Add roles. Its keys are learnt (section 2), not in the file, since they are whatever Steam's layout says. |
-| `xbox.json` | Xbox 360, One and Series. Windows' joystick API gives 10 buttons and one shared trigger axis, so `l2`/`r2` are axis halves. Say so in a `note`. |
+| `picade-player-x.json` | Done: roles, and `"form": "stick"`. Still to check the buttons 7 to 12 on the real one. |
+| `steam-controller.json` | Done: roles. Its keys are learnt (section 2), not in the file, since they are whatever Steam's layout says. |
+| `xbox-controller.json` | Done: layout, labels and roles, matching "Xbox" and "XInput". 17 buttons numbered as a browser numbers them, with the triggers as buttons 7 and 8. Used for a Steam Controller taken over as one, and by the MAME overlay. Not yet tried with a real Xbox One or Series controller. |
+| `generic.json` | Done: roles. |
 | `dualshock4.json`, `dualsense.json` | Different numbering from Xbox. Touchpad click and PS button. |
 | `switch-pro.json` | Nintendo's A and B are the other way round: `east` is labelled A. |
 | `8bitdo-*.json` | Each mode (X-input, D-input, Switch) reports a different name and numbering. One `match` each. |
@@ -355,11 +435,11 @@ each button and note the number.
 
 Unchanged from what was known before this plan. Listed so it is in one place.
 
-- **Release:** correct the Steam Controller PR's wording first. Its row and changelog say emulators
-  see the controller "while Steam runs"; they see it only when Steam starts them, and otherwise
-  as keys. Then merge it. Fix the README's "currently supports MAME and Dolphin" (RetroArch is
-  there). Code signing through SignPath, which is the maintainer's application to make. Then
-  submit the winget manifest.
+- **Release:** the players screen's two pull requests are merged (the second, with the simpler
+  screen and the Steam Controller as an Xbox controller, on 18 December 2026). Fix the README's
+  "currently supports MAME and Dolphin" (RetroArch is there). Code signing through SignPath, which is the maintainer's application to
+  make. Then submit the winget manifest. (The Steam Controller wording is corrected: the changelog
+  now says emulators see it as a controller only when Steam starts them.)
 - **Emulators** ([emulator-roadmap.md](emulator-roadmap.md)): check RetroArch against a running copy.
   Dolphin Wii Remote + Nunchuk (phase 1). Supermodel. Then PCSX2 and DuckStation, which section 4's
   roles table makes much easier.
@@ -374,12 +454,16 @@ Unchanged from what was known before this plan. Listed so it is in one place.
 
 ## Questions to settle
 
-1. Before section 2: is a button-and-key pair pressed within about 100 ms reliable with Steam's
-   layout, or does Steam delay or repeat the key? Try it on the real controller.
-2. Before section 3: may PadAtlas write a `ctrlr` file of its own and add `ctrlr` to `mame.ini`, to
-   pin MAME's controller numbers? Only needed for two real controllers in MAME.
-3. Are players kept per emulator or once for all? This plan says once for all, since "the Picade is
-   player 1" is about you, not the emulator.
+1. *Settled.* Is a button-and-key pair pressed within about 100 ms reliable with Steam's layout?
+   Yes, with a wider window: one press and one key within 200 ms, decided 300 ms after the press.
+   Tried on the real controller (15 December 2026).
+2. *Open.* May PadAtlas write a `ctrlr` file of its own and add `ctrlr` to `mame.ini`, to pin
+   MAME's controller numbers? Only needed for two real controllers in MAME. A Steam Controller
+   taken over as an Xbox controller is a second controller to MAME beside the Picade, so this
+   matters more than it did when the Steam Controller could only send keys.
+3. *Settled, the other way.* Are players kept per emulator or once for all? Per emulator and
+   controller type (and per MAME game). Once for all showed devices under players they drive
+   nothing for, such as the light gun's mouse on the arcade stick.
 
 ## Sources for the Steam Controller findings
 
@@ -391,4 +475,5 @@ Unchanged from what was known before this plan. Listed so it is in one place.
 - The controller's reports: Linux's [hid-steam](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-steam.c)
   and SDL's [SDL_hidapi_steam.c](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_steam.c)
   (status and connect reports).
-- [ViGEmBus](https://github.com/nefarius/ViGEmBus), archived in 2023.
+- [ViGEmBus](https://github.com/nefarius/ViGEmBus), archived in 2023. PadAtlas uses its driver
+  through the `Nefarius.ViGEm.Client` package.
