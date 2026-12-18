@@ -1,5 +1,5 @@
 // Tests of the page itself, in a real browser. The web host is started on a spare port with a
-// settings folder of the test's own (PADATLAS_HOME), pointing at pretend Dolphin and RetroArch
+// settings folder of the test's own (PADATLAS_HOME), pointing at pretend Dolphin, RetroArch and Supermodel
 // folders, and a headless Edge or Chrome is driven over its debugging connection. The tests are
 // the page/*.test.js files. MAME can't be pretended with a folder, so for those tests the page's
 // MAME requests are answered from what a real MAME reported (page/mame-mock.js, page/fixtures).
@@ -189,6 +189,31 @@ public sealed class PageTests
         Check.Equal(Sandbox.RetroArchLines.Length + 3, lines.Length);
     }
 
+    [Test, DisplayName("page: Supermodel, and what it wrote to Supermodel.ini")]
+    public void Supermodel()
+    {
+        var box = RunPage("supermodel.test.js", "", mockMame: false);
+        var lines = File.ReadAllLines(box.SupermodelIni);
+        foreach (var want in new[] { "InputGuard = \"JOY1_BUTTON4\"", "InputEscape = \"KEY_Q\"", "InputPunch = \"KEY_A,JOY1_BUTTON1,MOUSE_LEFT_BUTTON\"", "InputJoyLeft = \"JOY1_LEFT\"",
+                                     "[ Global ]", "InputPunch2 = \"JOY2_BUTTON1\"", "InputKick = \"KEY_ALT+KEY_S\"", "InputSteeringLeft = \"KEY_LEFT\"      ; digital, turn wheel left" })
+            Check.True(lines.Contains(want), $"missing line: {want}\n        the file:\n          {string.Join("\n          ", lines)}");
+        Check.Equal(Sandbox.SupermodelLines.Length + 1, lines.Length);
+        Check.Equal("InputStart1 = \"KEY_9\"", lines[^1], "a game's own section is left alone, and the new line went into [ Global ]");
+    }
+
+    /// <summary>
+    /// Drops the names, controller files and keys the web host keeps for devices. One host serves
+    /// every page test, so what one test saved (the pretend controller renamed) was still there for
+    /// whichever test ran next, and the tests run in no set order.
+    /// </summary>
+    static void ForgetDevices()
+    {
+        using var state = JsonDocument.Parse(Post("/api/state", Key).Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        if (!state.RootElement.TryGetProperty("devices", out var devices)) return;
+        foreach (var d in devices.EnumerateObject().Select(d => d.Name).ToList())
+            Post("/api/device/save", Key, body: JsonSerializer.Serialize(new { key = d, name = "", controller = "", keys = new Dictionary<string, string>() })).EnsureSuccessStatusCode();
+    }
+
     /// <summary>
     /// Opens the page afresh, runs one test script in it and fails if any of its checks did. Every
     /// check is written to the test's output, so a report shows what was covered.
@@ -198,6 +223,7 @@ public sealed class PageTests
         if (_noBrowser is not null) Skip.Test(_noBrowser);
         var (cdp, box) = (_cdp!, _box!);
         box.Reset();
+        ForgetDevices();
         if (_injected is not null) cdp.Send("Page.removeScriptToEvaluateOnNewDocument", new { identifier = _injected });
         // Before the page's own script: a clean start, the helpers and, where wanted, the pretend MAME
         var first = "try { localStorage.clear(); } catch { }\n" + _helpers + (mockMame ? "\n{\n" + _mock + "\n}" : "");
@@ -300,7 +326,7 @@ public sealed class PageTests
     }
 }
 
-/// <summary>The folders a page test run uses: PadAtlas's own settings, a pretend Dolphin and RetroArch, and the browser's data.</summary>
+/// <summary>The folders a page test run uses: PadAtlas's own settings, a pretend Dolphin, RetroArch and Supermodel, and the browser's data.</summary>
 sealed class Sandbox : IDisposable
 {
     public static readonly string[] RetroArchLines =
@@ -309,10 +335,23 @@ sealed class Sandbox : IDisposable
         "input_player2_a = \"l\"", "some_other_setting = \"keep me\"",
     ];
 
+    public static readonly string[] SupermodelLines =
+    [
+        "; Supermodel Configuration File", "[ Global ]", "New3DEngine = true",
+        "InputStart1 = \"KEY_1,JOY1_BUTTON9\"", "InputStart2 = \"KEY_2,JOY2_BUTTON9\"", "InputCoin1 = \"KEY_3,JOY1_BUTTON10\"",
+        "InputJoyUp = \"KEY_UP,JOY1_UP\"", "InputJoyLeft = \"JOY1_POV1_LEFT\"", "InputPunch = \"KEY_A,JOY1_BUTTON1\"", "InputPunch2 = \"JOY2_BUTTON1\"",
+        "InputKick = \"KEY_ALT+KEY_S\"", "InputGuard = \"NONE\"",
+        "InputSteeringLeft = \"KEY_LEFT\"      ; digital, turn wheel left", "InputTrigger = \"KEY_A,JOY1_BUTTON1,MOUSE_LEFT_BUTTON\"",
+        "[ scud ]", "InputStart1 = \"KEY_9\"",
+    ];
+
     readonly string _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "padatlas-page-" + Guid.NewGuid().ToString("N"))).FullName;
     public string Home => Path.Combine(_root, "home");
     public string Dolphin => Path.Combine(_root, "dolphin");
     public string RetroArch => Path.Combine(_root, "retroarch");
+    // Beside the others' folder, not in it, and not set up: its own test adds it, so the tests that count emulators see two
+    public string Supermodel => _root + "-supermodel";
+    public string SupermodelIni => Path.Combine(Supermodel, "Config", "Supermodel.ini");
     public string BrowserData => Path.Combine(_root, "browser");
 
     public Sandbox()
@@ -332,19 +371,22 @@ sealed class Sandbox : IDisposable
     /// <summary>Puts the pretend emulators back as a test expects to find them.</summary>
     public void Reset()
     {
-        foreach (var dir in new[] { Dolphin, RetroArch, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        foreach (var dir in new[] { Dolphin, RetroArch, Supermodel, Path.Combine(Home, "config") }) if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(Dolphin);
         File.WriteAllText(Path.Combine(Dolphin, "Dolphin.exe"), "");
         File.WriteAllText(Path.Combine(Dolphin, "portable.txt"), "");         // settings beside the program
         Directory.CreateDirectory(RetroArch);
         File.WriteAllText(Path.Combine(RetroArch, "retroarch.exe"), "");
         File.WriteAllLines(Path.Combine(RetroArch, "retroarch.cfg"), RetroArchLines);
+        Directory.CreateDirectory(Path.Combine(Supermodel, "Config"));
+        File.WriteAllText(Path.Combine(Supermodel, "supermodel.exe"), "");
+        File.WriteAllLines(SupermodelIni, SupermodelLines);
     }
 
     public void Dispose()
     {
         for (var i = 0; i < 10; i++)      // the browser can take a moment to let go of its files
-            try { Directory.Delete(_root, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
+            try { if (Directory.Exists(Supermodel)) Directory.Delete(Supermodel, true); Directory.Delete(_root, true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); }
     }
 }
 

@@ -9,6 +9,8 @@ export const short = s => { const t = s.replace(/\s*\(.*$/, ''); return t.length
 // Templates in a config file: "Button {n0}" is filled in with values, or read back to get the number
 export const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m);
 export const nums = n => ({ n0: n, n1: n + 1 });
+// A key from a config file for one port: {port} is its number; {portAfter1} is too, but nothing for port 1
+export const keyAt = (key, port) => key.replace('{portAfter1}', port === 1 ? '' : port).replace('{port}', port);
 export const rxEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function unfill(t, text) {
   if (!t) return null;

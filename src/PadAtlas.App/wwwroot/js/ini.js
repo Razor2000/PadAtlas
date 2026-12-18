@@ -4,7 +4,7 @@ import { emuDef, keyCode, typeDef } from './config.js';
 import { ctlLabel, device, iniDevice, padDevices, roleDef } from './devices.js';
 import { has } from './mame.js';
 import { MOUSE_BUTTONS, data, state } from './state.js';
-import { $, fill, nums, unfill } from './util.js';
+import { $, fill, keyAt, nums, unfill } from './util.js';
 
 // Some emulators name a controller's buttons by what they are, as SDL does ("FaceSouth", "DPadUp"),
 // where others number them. Their config files give the name for each role ("padNames"), and which of
@@ -43,7 +43,8 @@ export function iniAlt(raw, pad, syn) {
   const devStr = i > 0 ? body.slice(0, i) : pad.device, name = i > 0 ? body.slice(i + sep.length) : body;
   let n;
   if (devStr && (devStr === syn.keyboardDevice || devStr === syn.mouseDevice)) {
-    if (devStr === syn.mouseDevice && (n = unfill(syn.mouseButton, name)) !== null) { a.dev = 'mouse'; a.ctl = MOUSE_BUTTONS[n] || null; }
+    if (devStr === syn.mouseDevice && (n = (syn.mouseButtons || []).indexOf(name)) >= 0) { a.dev = 'mouse'; a.ctl = MOUSE_BUTTONS[n] || null; }
+    else if (devStr === syn.mouseDevice && (n = unfill(syn.mouseButton, name)) !== null) { a.dev = 'mouse'; a.ctl = MOUSE_BUTTONS[n] || null; }
     else if (devStr === syn.mouseDevice && syn.mouseOther && new RegExp(syn.mouseOther).test(name)) a.dev = 'mouse';
     else if (devStr === syn.keyboardDevice) { a.dev = 'kb'; a.ctl = keyCode(state.target, name) || null; }
   } else {
@@ -52,7 +53,7 @@ export function iniAlt(raw, pad, syn) {
       a.dev = d.id;
       if ((a.ctl = padCtl(syn, d, name))) { /* a named button */ }
       else if ((n = unfill(syn.padButton, name)) !== null) a.ctl = 'b' + n;
-      else a.ctl = Object.keys(syn.padStick || {}).find(k => syn.padStick[k] === name) || null;
+      else a.ctl = Object.keys(syn.padStick || {}).find(k => syn.padStick[k] === name) || Object.keys(syn.padHat || {}).find(k => syn.padHat[k] === name) || null;
     }
   }
   if (a.dev && a.ctl) a.text = ctlLabel(a.dev, a.ctl);
@@ -77,7 +78,7 @@ export function perDeviceRows(pad, type, syn) {
   const dirOf = (table, v) => Object.keys(table || {}).find(k => table[k] === v) || null;
   const p = portPad(pad);
   return type.controls.map(c => {
-    const key = c.key.replace('{port}', pad.port), alts = [];
+    const key = keyAt(c.key, pad.port), alts = [];
     const add = (suffix, dev, ctl, v, what) =>
       alts.push({ raw: v, slot: key + suffix, dev, ctl, gone: false, text: ctl ? ctlLabel(dev, ctl) : `${what} ${v}` });
     let v, n;
@@ -110,10 +111,22 @@ export function perDeviceWrites(row, d, ctl) {
 export function iniRows(pad, type, syn) {
   if (syn.style === 'perDevice') return perDeviceRows(pad, type, syn);
   const or = syn.or.trim();
-  return type.controls.map(c => ({
-    alts: (pad.map[c.key] || '').split(or).map(s => s.trim()).filter(Boolean).map(raw => iniAlt(raw, pad, syn)),
-    dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key: c.key.replace('{port}', pad.port), ctl: c.key } }));
+  return type.controls.map(c => {
+    const key = keyAt(c.key, pad.port);
+    return { alts: unwrap(syn, pad.map[key]).split(or).map(s => s.trim()).filter(Boolean).map(raw => iniAlt(raw, pad, syn)),
+      dst: 't-' + c.target, name: c.name, edit: { kind: 'ini', key, ctl: c.key } };
+  });
 }
+// Some emulators put one pair of quotes round a control's whole value and write a word for "nothing"
+// (Supermodel: "KEY_1,JOY1_BUTTON9" and "NONE"). The inputs inside what was read, and a value from inputs.
+function unwrap(syn, value) {
+  const [pre, post] = (syn.wrap || '{value}').split('{value}');
+  let v = (value || '').trim();
+  if (pre && v.startsWith(pre)) v = v.slice(pre.length);
+  if (post && v.endsWith(post)) v = v.slice(0, -post.length);
+  return syn.none && v.trim() === syn.none ? '' : v;
+}
+export const iniValue = (syn, inputs) => (syn.wrap || '{value}').replace('{value}', () => inputs.filter(Boolean).join(syn.or) || syn.none || '');
 
 // How an "ini" emulator writes one of a device's controls, from the syntax in its config file
 export function iniCode(d, ctl) {
@@ -121,18 +134,22 @@ export function iniCode(d, ctl) {
   let name;
   if (d.kind === 'keyboard') { name = def.keys[ctl]; if (!name) throw new Error(`That key has no ${def.name} name yet. Add it to "keys" in the emulator's config file.`); }
   else if (d.kind === 'mouse') {
-    if (!MOUSE_BUTTONS.includes(ctl) || !syn.mouseButton) throw new Error(`Mouse movement can't drive this control in ${def.name}.`);
-    name = fill(syn.mouseButton, nums(MOUSE_BUTTONS.indexOf(ctl)));
+    const i = MOUSE_BUTTONS.indexOf(ctl);
+    if (i >= 0 && (syn.mouseButtons || [])[i]) name = syn.mouseButtons[i];       // named, not numbered
+    else if (i < 0 || !syn.mouseButton) throw new Error(i < 0 ? `Mouse movement can't drive this control in ${def.name}.` : `That mouse button can't drive this control in ${def.name}.`);
+    else name = fill(syn.mouseButton, nums(i));
   }
   else if ((name = padName(syn, d, ctl))) { /* a named button */ }
   else if (/^b\d+$/.test(ctl) && syn.padButton) name = fill(syn.padButton, nums(+ctl.slice(1)));
   else if (/^b\d+$/.test(ctl) && syn.padNames && Object.keys(syn.padNames).length)
     throw new Error(`${def.name} names a controller's buttons by what they are, and PadAtlas doesn't know what this one is on ${d.label}. Say what its buttons are for in the controller's config file ("roles").`);
+  else if (d.hat && syn.padHat && syn.padHat[ctl]) name = syn.padHat[ctl];
   else if (syn.padStick && syn.padStick[ctl]) name = syn.padStick[ctl];
   else throw new Error(`That can't drive this control in ${def.name}.`);
   const mine = iniDevice(d), own = data.pad.device || mine;
   const quote = s => syn.quote.replace('{input}', () => s);
-  return { code: quote(mine === own ? name : fill(syn.onOtherDevice, { device: mine, input: name })), device: data.pad.device ? '' : mine };
+  // An emulator with no device of the port's own names the device in every input ("deviceAlways")
+  return { code: quote(mine === own && !syn.deviceAlways ? name : fill(syn.onOtherDevice, { device: mine, input: name })), device: data.pad.device ? '' : mine };
 }
 
 // The lines one change touches, [{ key, value }]: replacing what device d does for a control (ctl
@@ -143,6 +160,6 @@ export function iniWrites(row, d, ctl, keep) {
   if (syn.style === 'perDevice') return perDeviceWrites(row, d, ctl);
   const c = ctl ? iniCode(d, ctl) : { code: '', device: '' }, out = [];
   if (c.device && typeDef().deviceKey) out.push({ key: typeDef().deviceKey, value: c.device });
-  out.push({ key: row.edit.key, value: [...keep, c.code].filter(Boolean).join(syn.or) });
+  out.push({ key: row.edit.key, value: iniValue(syn, [...keep, c.code]) });
   return out;
 }

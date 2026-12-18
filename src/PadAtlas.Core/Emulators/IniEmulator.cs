@@ -82,7 +82,7 @@ public static partial class IniEmulator
     /// <summary>The section a port's settings are in, with its brackets, or "" for a file that has no sections.</summary>
     static string Section(EmulatorDef def, TypeDef type, int port) =>
         port < 1 || port > type.Ports ? throw new AppException($"{def.Name} has controller ports 1 to {type.Ports}.")
-        : string.IsNullOrEmpty(type.Section) ? "" : $"[{type.Section.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))}]";
+        : string.IsNullOrEmpty(type.Section) ? "" : SectionName($"[{type.Section.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))}]");
 
     /// <summary>
     /// Every key the config file lets this port use for a control: its key and its "also" keys, and,
@@ -90,9 +90,54 @@ public static partial class IniEmulator
     /// </summary>
     static HashSet<string> Keys(EmulatorDef def, TypeDef type, ControlDef control, int port)
     {
-        string At(string key) => key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture));
+        string At(string key) => KeyAt(key, port);
         string[] suffixes = def.Syntax is { Style: "perDevice" } s ? [s.KeyboardSuffix, s.PadButtonSuffix, s.PadAxisSuffix] : [""];
         return [.. suffixes.Select(s => At(control.Key) + s), .. control.Also.Select(At)];
+    }
+
+    /// <summary>
+    /// A key from the config file for one port. {port} is the port's number; {portAfter1} is the
+    /// number too, but nothing for port 1, for an emulator whose first player's keys have none
+    /// (Supermodel's InputPunch and InputPunch2).
+    /// </summary>
+    public static string KeyAt(string key, int port)
+    {
+        var n = port.ToString(CultureInfo.InvariantCulture);
+        return key.Replace("{portAfter1}", port == 1 ? "" : n).Replace("{port}", n);
+    }
+
+    /// <summary>A section's name without spaces inside its brackets: Supermodel writes "[ Global ]".</summary>
+    static string SectionName(string line)
+    {
+        var close = line.IndexOf(']');
+        return line.StartsWith('[') && close > 0 ? $"[{line[1..close].Trim()}]" : line;
+    }
+
+    /// <summary>Where a comment starts in what follows a line's "=": the first comment mark outside double quotes, or -1.</summary>
+    static int CommentAt(string value, string? comment)
+    {
+        if (string.IsNullOrEmpty(comment)) return -1;
+        var quoted = false;
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (value[i] == '"') quoted = !quoted;
+            else if (!quoted && string.CompareOrdinal(value, i, comment, 0, comment.Length) == 0) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>A value without the comment that follows it on its line, where the emulator's files have such comments.</summary>
+    static string StripComment(string value, string? comment) =>
+        CommentAt(value, comment) is var at and >= 0 ? value[..at].TrimEnd() : value;
+
+    /// <summary>The comment that follows a value on its line, with the spaces before it, to put back after a new value.</summary>
+    static string CommentOf(string value, string? comment)
+    {
+        var at = CommentAt(value, comment);
+        if (at < 0) return "";
+        var from = at;
+        while (from > 0 && char.IsWhiteSpace(value[from - 1])) from--;
+        return value[from..];
     }
 
     /// <summary>All "key = value" lines of an ini file, by section name (with its brackets).</summary>
@@ -105,7 +150,7 @@ public static partial class IniEmulator
         foreach (var raw in File.ReadAllLines(file))
         {
             var line = raw.Trim();
-            if (line.StartsWith('[')) { all[line] = current = []; continue; }
+            if (line.StartsWith('[')) { all[SectionName(line)] = current = []; continue; }
             var eq = line.IndexOf('=');
             if (eq > 0) current[line[..eq].Trim()] = line[(eq + 1)..].Trim();
         }
@@ -122,7 +167,7 @@ public static partial class IniEmulator
         var found = ini.GetValueOrDefault(section) ?? [];
         // Only the keys the config file names are passed on: a settings file can hold a great deal else
         var wanted = type.Controls.SelectMany(c => Keys(def, type, c, port)).ToHashSet();
-        var map = found.Where(kv => wanted.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var map = found.Where(kv => wanted.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => StripComment(kv.Value, def.Syntax?.Comment));
         var device = type.DeviceKey is null ? null : found.GetValueOrDefault(type.DeviceKey);
 
         // Some emulators only use a port once a controller is plugged into it, which is a setting of its own
@@ -164,8 +209,8 @@ public static partial class IniEmulator
         var (lines, ending) = ReadLines(file);
         if (device is not null && type.DeviceKey is not null && Read(def, typeId, dir, port).Device.Length == 0)
             SetLine(lines, section, type.DeviceKey, device, first: true);
-        var also = key == control.Key.Replace("{port}", port.ToString(CultureInfo.InvariantCulture)) ? control.Also.Select(k => k.Replace("{port}", port.ToString(CultureInfo.InvariantCulture))) : [];
-        foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false);
+        var also = key == KeyAt(control.Key, port) ? control.Also.Select(k => KeyAt(k, port)) : [];
+        foreach (var k in new[] { key }.Concat(also)) SetLine(lines, section, k, value, first: false, def.Syntax?.Comment);
         WriteLines(file, lines, ending);
         return backup;
     }
@@ -188,7 +233,7 @@ public static partial class IniEmulator
         foreach (var c in changes)
         {
             var section = Section(def, type, c.Port);
-            string At(string key) => key.Replace("{port}", c.Port.ToString(CultureInfo.InvariantCulture));
+            string At(string key) => KeyAt(key, c.Port);
             var control = type.Controls.FirstOrDefault(x => Keys(def, type, x, c.Port).Contains(c.Key));
             if (control is not null && ValueRx().IsMatch(c.Value))
             {
@@ -206,7 +251,7 @@ public static partial class IniEmulator
         var backup = Path.Combine(Path.GetDirectoryName(file)!, Backups.Folder);
         Backups.Take(file, backup);
         var (all, ending) = ReadLines(file);
-        foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey);
+        foreach (var (section, key, value) in lines) SetLine(all, section, key, value, first: key == type.DeviceKey, def.Syntax?.Comment);
         WriteLines(file, all, ending);
         return backup;
     }
@@ -251,9 +296,9 @@ public static partial class IniEmulator
     internal static void WriteLines(string file, List<string> lines, string ending) =>
         File.WriteAllText(file, string.Concat(lines.Select(l => l + ending)));
 
-    static void SetLine(List<string> lines, string section, string key, string value, bool first)
+    static void SetLine(List<string> lines, string section, string key, string value, bool first, string? comment = null)
     {
-        var start = section.Length == 0 ? -1 : lines.FindIndex(l => l.Trim() == section);      // -1: the part before any section
+        var start = section.Length == 0 ? -1 : lines.FindIndex(l => SectionName(l.Trim()) == section);      // -1: the part before any section
         if (start < 0 && section.Length > 0) { lines.Add(section); start = lines.Count - 1; }
         var end = lines.FindIndex(start + 1, l => l.TrimStart().StartsWith('['));
         if (end < 0) end = lines.Count;
@@ -261,7 +306,7 @@ public static partial class IniEmulator
         for (var i = start + 1; i < end; i++)
         {
             var eq = lines[i].IndexOf('=');
-            if (eq > 0 && lines[i][..eq].Trim() == key) { lines[i] = text; return; }
+            if (eq > 0 && lines[i][..eq].Trim() == key) { lines[i] = text + CommentOf(lines[i][(eq + 1)..], comment); return; }
         }
         // The device leads its section; everything else goes at the end of it
         lines.Insert(first ? start + 1 : end, text);

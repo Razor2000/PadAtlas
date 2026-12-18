@@ -15,7 +15,7 @@
 import { api } from './api.js';
 import { emuDef, general, isMame, typeDef } from './config.js';
 import { device, devices, iniDevice, mameOf, roleDef } from './devices.js';
-import { iniRows, iniWrites } from './ini.js';
+import { iniRows, iniValue, iniWrites } from './ini.js';
 import { generic, isAnalogAxis, isXinput, mameAlts, mameCodes, mameRows, playerFields } from './mame.js';
 import { forget, lineOf, overlay, padIndexKey, pendingOf, queue, queueLine, setLine, waiting } from './pending.js';
 import { emulatorKey, sendsKeys, sendsOf } from './sends.js';
@@ -211,7 +211,7 @@ function fillPort(d, pad) {
       if (!had.length) return;
       const keep = row.alts.filter(a => !owns(d, a) && !a.gone).map(a => a.raw);
       // one line holding every device's inputs (Dolphin), or a line for each kind of device (RetroArch)
-      const writes = syn.style === 'perDevice' ? had.flatMap(a => perDeviceLine(row, a)) : [{ key: row.edit.key, value: [...keep, ...had.map(a => a.raw)].join(syn.or) }];
+      const writes = syn.style === 'perDevice' ? had.flatMap(a => perDeviceLine(row, a)) : [{ key: row.edit.key, value: iniValue(syn, [...keep, ...had.map(a => a.raw)]) }];
       if (put(pad, writes)) out.set++;
     });
     return out;

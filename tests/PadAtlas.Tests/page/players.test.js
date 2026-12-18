@@ -109,7 +109,7 @@ T.check('and off player 3\'s, where it was; the button changed by hand goes with
 // A device with no player has no page yet
 await pick(PAD_KEY, 0);
 T.click(T.q('#homeDevices [data-opendev="joy1"]')); await T.wait(100);
-T.check('a controller that isn\'t linked doesn\'t open: it says to pick a player first', home() && /Pick a player for Picade first/.test(T.toast()), T.toast());
+T.check('a controller that isn\'t linked doesn\'t open: it says to pick a player first', home() && /Pick a player for Picade Player X USB first/.test(T.toast()), T.toast());
 
 // The keyboard isn't a device to link: each player has their own keys, as an entry on their card
 // that is always there and can't be taken off

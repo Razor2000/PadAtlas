@@ -7,7 +7,7 @@ navigator.getGamepads = () => [window.PAD];
 // The page opens on the players screen; the tests start on the controller's own page, for player 1,
 // unless they say otherwise. Links are kept for each emulator and controller type the tests open on.
 const START = { 1: ['joy1'] };
-localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', links: { 'mame|arcade': START, 'mame|game|sf2ce': START, 'dolphin|gc': START, 'dolphin|wii': START, 'retroarch|retropad': START } }));
+localStorage.setItem('padatlas.v1', JSON.stringify({ view: 'detail', links: { 'mame|arcade': START, 'mame|game|sf2ce': START, 'dolphin|gc': START, 'dolphin|wii': START, 'retroarch|retropad': START, 'supermodel|arcade': START, 'supermodel|wheel': START, 'supermodel|gun': START } }));
 
 window.T = (() => {
   const results = [];

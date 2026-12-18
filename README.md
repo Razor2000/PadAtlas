@@ -14,7 +14,7 @@ emulators.
 
 PadAtlas is a controller mapper: it shows and edits the button mapping (also called input mapping,
 remapping, key bindings or binds) between a gamepad, joypad, arcade stick, keyboard or mouse and
-the controls of MAME, Dolphin and RetroArch. The name is "pad", the short word for a game
+the controls of MAME, Dolphin, RetroArch and Supermodel. The name is "pad", the short word for a game
 controller in much of the world, and "atlas", a book of maps.
 
 PadAtlas opens on your controllers and the players they play as. Click one to open its own page: the
@@ -25,7 +25,7 @@ control it drives, and both ends light up when you press it. The mappings are re
 emulator's own settings. Click a control to change it, then press the input you want or click it in
 the picture of your device; "Set all controls…" asks for each of a player's controls in turn.
 
-> Early version. It currently supports MAME, Dolphin and RetroArch on Windows.
+> Early version. It currently supports MAME, Dolphin, RetroArch and Supermodel on Windows.
 
 ## Installing
 
@@ -60,8 +60,8 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
   replaces what that one device does for the control and leaves the others alone. For MAME you can
   apply it to one game or to all games. A control with several parts, such as the stick, asks for
   each part in turn.
-- **Writes when you say so.** Changes to an emulator's controls (MAME's general ones, Dolphin's
-  and RetroArch's) wait in a bar under the header, which says what will change. "Update" writes
+- **Writes when you say so.** Changes to an emulator's controls (MAME's general ones, Dolphin's,
+  RetroArch's and Supermodel's) wait in a bar under the header, which says what will change. "Update" writes
   them all in one go, and the bar notices when the emulator's own settings no longer match what
   PadAtlas wrote.
 - **Sets a whole player in one go.** "Set all controls…" walks through every control for the
@@ -127,6 +127,7 @@ Elsewhere, `PadAtlas-web.zip` is the [web host](#without-a-window-the-web-host).
 |---|---|---|
 | MAME | Runs MAME briefly, with no window, and a small Lua script that lists the inputs and what they are mapped to. For the general controls it runs `pong`, a machine built into MAME that needs no ROMs. | The same way: the script sets the mapping and MAME saves its own `cfg` files on exit, so PadAtlas never writes MAME's file format. The game is then re-read to confirm the change was kept. |
 | Dolphin (and any ini-file emulator) | Reads `[GCPad1]` to `[GCPad4]` in `GCPadNew.ini`, or `[Wiimote1]` to `[Wiimote4]` in `WiimoteNew.ini` for a Wii Remote (beside the exe in portable mode, otherwise in your user profile). | Edits that one line in place. A control on the port's own device is written as `` `Button 0` ``, one on another device in full, as `` `DInput/0/Keyboard Mouse:Q` ``. |
+| Supermodel | Reads the `[ Global ]` section of `Config\Supermodel.ini`, beside the program. Player 1's controls have no number in their names and player 2's end in 2. | Edits that one line in place, keeping any comment after the value. All a control's inputs go in one pair of quotes, each naming its device: `"KEY_A,JOY1_BUTTON1,MOUSE_LEFT_BUTTON"`, or `"NONE"`. |
 
 PadAtlas refuses to change an emulator's settings while that emulator is running, because both
 overwrite their settings when they exit.
@@ -218,6 +219,18 @@ window, then **Add in-game overlay** beside MAME; **Remove in-game overlay** tak
   and 7 for the triggers. Checked
   against RetroArch 1.22.2 on Windows: it reads and keeps everything PadAtlas writes to its file.
   Not yet checked by playing a game with a controller.
+- Supermodel: the fighting games' stick and buttons for players 1 and 2, the driving games' wheel,
+  pedals, gears and view buttons, and The Lost World's light guns (trigger, off-screen, and aiming
+  by keys). Not yet: steering, pedals or gun aiming on an axis (a real wheel, a stick pushed part
+  way, the mouse as the gun's aim), which stay as Supermodel has them; Spikeout's and Virtua
+  Striker's own buttons; the analog joystick, twin sticks, analog guns, ski, fishing and Magical
+  Truck controls; and settings a game has in a section of its own. Controllers are numbered in
+  PadAtlas's order, which may not be the order Supermodel's input system lists them in, and buttons
+  as PadAtlas sees them: for an Xbox controller Supermodel's DirectInput numbers Back and Start 7
+  and 8 and sees the triggers as an axis, where PadAtlas would write 9 and 10, and buttons 7 and 8
+  for the triggers. Checked against Supermodel 0.4 (the 18 December 2026 build) on Windows: PadAtlas
+  reads its settings file, a write changes only its own lines, and Supermodel reads them back
+  (`-print-inputs`). Not yet checked by playing a game.
 - An emulator that doesn't keep its controls in an ini file needs code as well as a config file.
 - A config file changed by hand is picked up when the app starts, or when you click **Reload
   config files** on the Emulators page; the app doesn't watch the folder.
@@ -259,7 +272,7 @@ About a hundred checks, in under a minute, run by [TUnit](https://tunit.dev) (re
 - **The page, in a real browser** (`PageTests.cs` and `page/*.test.js`): a headless Edge or Chrome
   opens the page from the web host and uses it. Changing one control by key, by clicking a drawn
   button and by pressing a controller button; "Set all controls"; the shared-input warning;
-  players and ports; analog controls; saving a layout. For Dolphin and RetroArch the page talks to
+  players and ports; analog controls; saving a layout. For Dolphin, RetroArch and Supermodel the page talks to
   the real web host and the test then reads the settings file to see what was written. MAME can't
   be stood in for by a folder, so its requests are answered from what a real MAME reported
   (`page/fixtures`), and the test checks what the page asked MAME to do.

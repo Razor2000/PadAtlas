@@ -172,7 +172,7 @@ export function iniDevice(d) {
   if (d.kind === 'mouse') return syn.mouseDevice;
   const k = sameNameIndex(d);
   const known = ((data.pad && data.pad.knownDevices) || []).find(x => x.endsWith('/' + d.name));
-  return known && k === 0 ? known : fill(syn.padDevice, { index0: k, index1: k + 1, name: d.name });
+  return known && k === 0 ? known : fill(syn.padDevice, { index0: k, index1: k + 1, name: d.name, n: d.n });
 }
 
 // The config file for a controller: the one whose "match" fits the most of its name ("*" fits anything)
