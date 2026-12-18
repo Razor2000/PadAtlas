@@ -435,9 +435,9 @@ each button and note the number.
 
 Unchanged from what was known before this plan. Listed so it is in one place.
 
-- **Release:** merge the players screen's second pull request (the simpler screen and the Steam
-  Controller as an Xbox controller). Fix the README's "currently supports MAME and Dolphin"
-  (RetroArch is there). Code signing through SignPath, which is the maintainer's application to
+- **Release:** the players screen's two pull requests are merged (the second, with the simpler
+  screen and the Steam Controller as an Xbox controller, on 18 December 2026). Fix the README's
+  "currently supports MAME and Dolphin" (RetroArch is there). Code signing through SignPath, which is the maintainer's application to
   make. Then submit the winget manifest. (The Steam Controller wording is corrected: the changelog
   now says emulators see it as a controller only when Steam starts them.)
 - **Emulators** ([emulator-roadmap.md](emulator-roadmap.md)): check RetroArch against a running copy.
