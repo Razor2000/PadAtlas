@@ -202,6 +202,19 @@ public sealed class PageTests
     }
 
     /// <summary>
+    /// Drops the names, controller files and keys the web host keeps for devices. One host serves
+    /// every page test, so what one test saved (the pretend controller renamed) was still there for
+    /// whichever test ran next, and the tests run in no set order.
+    /// </summary>
+    static void ForgetDevices()
+    {
+        using var state = JsonDocument.Parse(Post("/api/state", Key).Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        if (!state.RootElement.TryGetProperty("devices", out var devices)) return;
+        foreach (var d in devices.EnumerateObject().Select(d => d.Name).ToList())
+            Post("/api/device/save", Key, body: JsonSerializer.Serialize(new { key = d, name = "", controller = "", keys = new Dictionary<string, string>() })).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
     /// Opens the page afresh, runs one test script in it and fails if any of its checks did. Every
     /// check is written to the test's output, so a report shows what was covered.
     /// </summary>
@@ -210,6 +223,7 @@ public sealed class PageTests
         if (_noBrowser is not null) Skip.Test(_noBrowser);
         var (cdp, box) = (_cdp!, _box!);
         box.Reset();
+        ForgetDevices();
         if (_injected is not null) cdp.Send("Page.removeScriptToEvaluateOnNewDocument", new { identifier = _injected });
         // Before the page's own script: a clean start, the helpers and, where wanted, the pretend MAME
         var first = "try { localStorage.clear(); } catch { }\n" + _helpers + (mockMame ? "\n{\n" + _mock + "\n}" : "");
