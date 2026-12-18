@@ -1104,8 +1104,11 @@ public class CoreTests
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file, "[ControlMapping]\r\nUp = 1-19,20-19,10-19\r\nCross = 1-54,20-96,10-189\r\nPause = 1-111\r\n", new System.Text.UTF8Encoding(bom));
 
+            // Beside the program is where PPSSPP keeps it on Windows. Elsewhere it is in the user's own folder, which a test leaves alone
+            if (!OperatingSystem.IsWindows()) def.ConfigFolders = [Path.GetDirectoryName(file)!];
+
             var pad = IniEmulator.Read(def, "psp", tmp.Path, 1);
-            Check.Equal(file, pad.File, "beside the program, in memstick");
+            Check.Equal(file, pad.File, OperatingSystem.IsWindows() ? "beside the program, in memstick" : "where the test said");
             Check.Equal("1-54,20-96,10-189", pad.Map["Cross"]);
             Check.True(!pad.Map.ContainsKey("Pause"), "PPSSPP's own controls aren't passed on");
 
